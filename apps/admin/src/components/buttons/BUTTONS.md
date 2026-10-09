@@ -9,7 +9,7 @@ import { Button, EColors, ESizes } from "@/components";
 
 <Button
   colors={EColors.SECONDARY}
-  sizes={ESizes.MD}
+  size={ESizes.MD}
 >
   Secondary Button
 </Button>
@@ -124,21 +124,21 @@ Use a preset from `ESizes`:
 ```tsx
 import { Button, ESizes } from "@/components";
 
-<Button sizes={ESizes.XS}>Extra Small</Button>
-<Button sizes={ESizes.SM}>Small</Button>
-<Button sizes={ESizes.MD}>Medium (default)</Button>
-<Button sizes={ESizes.LG}>Large</Button>
-<Button sizes={ESizes.XL}>Extra Large</Button>
+<Button size={ESizes.XS}>Extra Small</Button>
+<Button size={ESizes.SM}>Small</Button>
+<Button size={ESizes.MD}>Medium (default)</Button>
+<Button size={ESizes.LG}>Large</Button>
+<Button size={ESizes.XL}>Extra Large</Button>
 ```
 
 Icon button sizes use equal padding on all sides to produce a square button:
 
 ```tsx
-<Button sizes={ESizes.XS_ICON}><MyIcon /></Button>
-<Button sizes={ESizes.SM_ICON}><MyIcon /></Button>
-<Button sizes={ESizes.MD_ICON}><MyIcon /></Button>
-<Button sizes={ESizes.LG_ICON}><MyIcon /></Button>
-<Button sizes={ESizes.XL_ICON}><MyIcon /></Button>
+<Button size={ESizes.XS_ICON}><MyIcon /></Button>
+<Button size={ESizes.SM_ICON}><MyIcon /></Button>
+<Button size={ESizes.MD_ICON}><MyIcon /></Button>
+<Button size={ESizes.LG_ICON}><MyIcon /></Button>
+<Button size={ESizes.XL_ICON}><MyIcon /></Button>
 ```
 
 <br />
@@ -156,7 +156,84 @@ Styles are generated using Panda CSS's `css()` function and combined at render t
 
 `hollow` is a plain conditional in `cx()`: if `props.hollow` is true, the matching `hollowStyles` entry is added after the base color class, which overrides the background and text color. There are no compound variants.
 
-To add a new color, add an entry to `EColors` and `TColors` in `colors-and-sizes.ts`, then add matching entries to `colorStyles` and `hollowStyles` in `Button.tsx`. TypeScript will surface missing keys via the `Record<TColors, string>` type annotations.
+The `class` prop is not accepted. To apply one-off styles, add a new variant instead. Panda CSS resolves conflicting atomic classes by stylesheet order rather than DOM order, so a passed class is not guaranteed to override the component's built-in styles.
+
+<br />
+
+## Adding new variants
+
+All variants are defined in two files: `colors-and-sizes.ts` holds the enum values, and `Button.tsx` maps each value to a Panda CSS class string. The lookup objects are typed as `Record<EColors, string>`, `Record<ESizes, string>`, and `Record<EWidth, string>`, so TypeScript will error on any missing entry and point you to both places.
+
+### Adding a color
+
+1. Add the value to `EColors` in `colors-and-sizes.ts`:
+
+```ts
+export enum EColors {
+  // ...existing values
+  BRAND = "brand",
+}
+```
+
+2. Add entries to both `colorStyles` and `hollowStyles` in `Button.tsx`:
+
+```ts
+const colorStyles: Record<EColors, string> = {
+  // ...existing entries
+  [EColors.BRAND]: css({
+    backgroundColor: "brand",
+    color: "brand.contrast",
+    borderColor: "brand",
+    _hover: { outlineColor: "brand" },
+    _focusVisible: { outlineColor: "brand" },
+  }),
+};
+
+const hollowStyles: Record<EColors, string> = {
+  // ...existing entries
+  [EColors.BRAND]: css({ backgroundColor: "transparent", color: "brand" }),
+};
+```
+
+### Adding a size
+
+1. Add the value to `ESizes` in `colors-and-sizes.ts`:
+
+```ts
+export enum ESizes {
+  // ...existing values
+  TWO_XL = "2xl",
+}
+```
+
+2. Add an entry to `sizeStyles` in `Button.tsx`:
+
+```ts
+const sizeStyles: Record<ESizes, string> = {
+  // ...existing entries
+  [ESizes.TWO_XL]: css({ fontSize: "{sizes.7}", py: "{sizes.5}", px: "{sizes.9}", gap: "{sizes.7}" }),
+};
+```
+
+### Adding a width
+
+1. Add the value to `EWidth` in `colors-and-sizes.ts`:
+
+```ts
+export enum EWidth {
+  // ...existing values
+  Half = "half",
+}
+```
+
+2. Add an entry to `widthStyles` in `Button.tsx`:
+
+```ts
+const widthStyles: Record<EWidth, string> = {
+  // ...existing entries
+  [EWidth.Half]: css({ width: "50%" }),
+};
+```
 
 <br />
 
@@ -165,10 +242,10 @@ To add a new color, add an entry to `EColors` and `TColors` in `colors-and-sizes
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
 | `colors` | `TColors` | `EColors.PRIMARY` | Button color variant |
-| `sizes` | `TSizes` | `ESizes.MD` | Button size variant |
+| `size` | `TSizes` | `ESizes.MD` | Button size variant |
 | `hollow` | `boolean` | `false` | When true, the background is transparent and the text color matches the border color |
 | `width` | `EWidth` | `EWidth.Auto` | `Auto` sizes to content; `Full` sets `width: 100%`; `FitContent` sets `width: fit-content` |
 | `disabled` | `boolean` | `false` | Disables the button |
 | `isLoading` | `boolean` | `false` | When set alongside `disabled`, shows a loading indicator across the bottom of the button |
 | `onClick` | `EventHandlerUnion<HTMLButtonElement, MouseEvent>` | — | Click handler; forwarded directly |
-| `...rest` | `ComponentProps<"button">` | — | All other native button attributes, spread onto the DOM element |
+| `...rest` | `Omit<ComponentProps<"button">, "class">` | — | All standard button attributes except `class`, spread onto the DOM element |

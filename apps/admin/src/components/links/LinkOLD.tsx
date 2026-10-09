@@ -1,6 +1,6 @@
 import { omit } from "solid-js";
 import type { ComponentProps } from "@solidjs/web";
-import styles from "./Link.module.css";
+import styles from "./LinkOLD.module.css";
 import {
   EWidth,
   getBtnColors,
@@ -8,7 +8,7 @@ import {
   getElementWidth,
   TColors,
   TSizes,
-} from "../colors-and-sizes";
+} from "../colors-and-sizes-OLD";
 
 export type TLinkColors = {
   fg: string;
