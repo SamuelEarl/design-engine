@@ -38,9 +38,26 @@ import { Button, EColors, EWidth } from "@/components";
 
 <Button hollow>Primary Hollow</Button>
 <Button colors={EColors.SECONDARY} hollow>Secondary Hollow</Button>
+<Button colors={EColors.WHITE} hollow>White Hollow</Button>
 
 <Button width={EWidth.Full}>Full width</Button>
 ```
+
+<br />
+
+## White button
+
+`EColors.WHITE` is a white button with no visible border — the border effect comes from the `shadow.button` token already applied in `buttonBase`. Background color shifts on hover and active give tactile feedback.
+
+```tsx
+<Button colors={EColors.WHITE}>Continue with Email</Button>
+```
+
+| State   | Background     |
+|---------|----------------|
+| Default | white          |
+| Hover   | `slate.100`     |
+| Active  | `slate.200`     |
 
 <br />
 
@@ -117,6 +134,7 @@ import { Button, EColors } from "@/components";
 <Button colors={EColors.DANGER}>Danger</Button>
 <Button colors={EColors.INFO}>Info</Button>
 <Button colors={EColors.WARNING}>Warning</Button>
+<Button colors={EColors.WHITE}>White</Button>
 ```
 
 Use a preset from `ESizes`:

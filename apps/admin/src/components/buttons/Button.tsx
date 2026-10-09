@@ -15,6 +15,7 @@ type ButtonProps = Omit<ComponentProps<"button">, "class"> & {
 };
 
 const buttonBase = css({
+  position: "relative",
   display: "flex",
   alignItems: "center",
   justifyContent: "center",
@@ -22,14 +23,15 @@ const buttonBase = css({
   borderRadius: "default",
   borderWidth: "{borderWidths.default}",
   borderStyle: "solid",
+  shadow: "button",
   outlineStyle: "solid",
   outlineOffset: "{sizes.outlineOffset}",
   outlineColor: "transparent",
   outlineWidth: "0",
   cursor: "pointer",
   transition: "outline-color 150ms ease",
-  _hover: { outlineWidth: "{borderWidths.default}" },
-  _focusVisible: { outlineWidth: "{borderWidths.default}" },
+  // _hover: { outlineWidth: "{borderWidths.default}" },
+  // _focusVisible: { outlineWidth: "{borderWidths.default}" },
   _disabled: disabledStyles,
 });
 
@@ -44,9 +46,9 @@ const colorStyles: Record<EColors, string> = {
   [EColors.SECONDARY]: css({
     backgroundColor: "secondary",
     color: "secondary.contrast",
-    borderColor: "slate.300",
-    _hover: { outlineColor: "slate.300" },
-    _focusVisible: { outlineColor: "slate.300" },
+    borderColor: "canvas.border",
+    _hover: { outlineColor: "canvas.border" },
+    _focusVisible: { outlineColor: "canvas.border" },
   }),
   [EColors.TERTIARY]: css({
     backgroundColor: "tertiary",
@@ -83,6 +85,17 @@ const colorStyles: Record<EColors, string> = {
     _hover: { outlineColor: "warning" },
     _focusVisible: { outlineColor: "warning" },
   }),
+  [EColors.WHITE]: css({
+    backgroundColor: "secondary",
+    color: "secondary.contrast",
+    borderColor: "transparent",
+    _hover: { 
+      // outlineColor: "canvas.border",
+      backgroundColor: "{colors.slate.100}",
+    },
+    _active: { backgroundColor: "{colors.slate.200}" },
+    _focusVisible: { outlineColor: "canvas.border" },
+  }),
 };
 
 const hollowStyles: Record<EColors, string> = {
@@ -93,6 +106,7 @@ const hollowStyles: Record<EColors, string> = {
   [EColors.DANGER]:    css({ backgroundColor: "transparent", color: "danger" }),
   [EColors.INFO]:      css({ backgroundColor: "transparent", color: "info" }),
   [EColors.WARNING]:   css({ backgroundColor: "transparent", color: "warning" }),
+  [EColors.WHITE]:     css({ backgroundColor: "transparent", color: "secondary.contrast" }),
 };
 
 const sizeStyles: Record<ESizes, string> = {
