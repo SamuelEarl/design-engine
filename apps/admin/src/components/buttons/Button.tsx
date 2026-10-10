@@ -21,8 +21,8 @@ const buttonBase = css({
   justifyContent: "center",
   fontWeight: "normal",
   borderRadius: "default",
-  // borderWidth: "default",
-  borderWidth: "{size.4}",
+  borderWidth: "default",
+  // borderWidth: "{size.4}",
   borderStyle: "solid",
   shadow: "button",
   outlineStyle: "solid",
@@ -89,8 +89,8 @@ const colorStyles: Record<EColors, string> = {
   [EColors.WHITE]: css({
     backgroundColor: "secondary",
     color: "secondary.contrast",
-    // borderColor: "transparent",
-    borderColor: "black",
+    borderColor: "transparent",
+    // borderColor: "black",
     _hover: { 
       // outlineColor: "canvas.border",
       backgroundColor: "{colors.slate.100}",
