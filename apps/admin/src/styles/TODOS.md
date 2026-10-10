@@ -46,7 +46,28 @@ Trivial — just `(...classes: (string | undefined | false)[]) => classes.filter
 
 Once the above is in place, migrate `Button.tsx`, `Card.tsx`, `AuthShell.tsx`, and `Counter.tsx` off Panda. This includes replacing `css()` and `cx()` imports and rewriting any variant/recipe logic.
 
-**8. Remove Panda**
+**8. Research specificity handling**
+
+Two approaches worth studying before deciding how the custom engine handles specificity:
+
+- **Panda / `@layer`:** Panda wraps generated CSS in `@layer` rules. Layered styles have lower specificity than un-layered styles, so user overrides always win regardless of selector order. Panda uses layers named `reset`, `base`, `tokens`, `recipes`, and `utilities`.
+- **StyleX:** Meta's StyleX takes a different approach — it uses atomic class names and a deterministic merge function (`stylex()`) to resolve conflicts at the call site rather than relying on cascade order or specificity rules. The last property passed to the merge wins, with no reliance on `@layer` or selector specificity.
+
+Decide which model fits the custom engine before the build-time phase begins.
+
+**9. Add tests for the CSS engine**
+
+The engine has no tests yet. Good candidates:
+
+- `toClassName()` — token map lookups, raw value fallback, pseudo separator format
+- `flattenEntries()` — nested key flattening, expansion keys (`padding-x` → two entries)
+- `processStyleObj()` — base styles, pseudo-state styles, full `css()` output string
+- `buildTokenMap()` — correct reverse mapping for colors and sizes
+- The injected CSS rule text for a known input (selector format, property name, value)
+
+The engine uses `document` and `CSS.escape()`, so tests will need jsdom or a similar DOM environment. Vitest with jsdom is already used elsewhere in the project.
+
+**10. Remove Panda**
 
 Once all components are migrated, remove `@pandacss/dev` and the generated `~/styled-system/` directory, and delete `panda.config.ts`.
 

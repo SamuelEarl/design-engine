@@ -1,4 +1,32 @@
 import { propertyAliases, propertyExpansions, pseudoSelectors } from "./mappings";
+import { colorPalette, sizes } from "./theme";
+
+// Builds a reverse map from raw CSS values to their theme token names.
+// "oklch(0.968 0.007 247.896)" → "slate-100", "0.25rem" → "size-1", etc.
+// Used in toClassName() so class names read as "bg-slate-100" instead of "bg-oklch(...)".
+function buildTokenMap(): Map<string, string> {
+  const map = new Map<string, string>();
+
+  function walk(obj: Record<string, unknown>, prefix: string): void {
+    for (const [key, val] of Object.entries(obj)) {
+      const path = prefix ? `${prefix}-${key}` : key;
+      if (typeof val === "string") {
+        map.set(val, path);
+      } else if (typeof val === "object" && val !== null) {
+        walk(val as Record<string, unknown>, path);
+      }
+    }
+  }
+
+  walk(colorPalette as Record<string, unknown>, "");
+  for (const [key, val] of Object.entries(sizes)) {
+    map.set(val, `size-${key}`);
+  }
+
+  return map;
+}
+
+const tokenMap = buildTokenMap();
 
 // Tracks the single <style> element we inject rules into.
 let styleEl: HTMLStyleElement | null = null;
@@ -23,11 +51,13 @@ function toCSSProperty(prop: string): string {
 }
 
 // Generates a class name from a property-value pair.
-// Format: "bg: oklch(0.968 0.007 247.896)" → "bg-oklch(0.968_0.007_247.896)"
-// With a pseudo name: "hover:bg-oklch(0.968_0.007_247.896)"
+// Theme token values are replaced with their token name: "oklch(0.968 0.007 247.896)" → "slate-100".
+// Raw values not in the token map have spaces replaced with underscores.
+// Pseudo names use "--" as the separator: "hover--bg-slate-100".
 function toClassName(prop: string, value: string, pseudoName?: string): string {
-  const base = `${prop}-${value.replace(/ /g, "_")}`;
-  return pseudoName ? `${pseudoName}:${base}` : base;
+  const tokenName = tokenMap.get(value) ?? value.replace(/ /g, "_");
+  const base = `${prop}-${tokenName}`;
+  return pseudoName ? `${pseudoName}--${base}` : base;
 }
 
 // Recursively flattens a nested style object into [prop, value] pairs.

@@ -15,7 +15,7 @@ A hand-rolled atomic CSS engine that replaces Panda CSS. It generates class name
 
 ```ts
 css({ bg: colors.slate[100], padding: { x: sizes[3] } })
-// → "bg-oklch(0.968_0.007_247.896) padding-left-0.75rem padding-right-0.75rem"
+// → "bg-slate-100 padding-left-size-3 padding-right-size-3"
 ```
 
 The class names are injected into a single `<style>` element in `<head>`. A rule is only written once, no matter how many times the same class is generated.
@@ -58,16 +58,16 @@ _focus   → :focus
 _disabled → :disabled
 ```
 
-The class name for a pseudo-state property gets the pseudo name as a prefix:
+The class name for a pseudo-state property gets the pseudo name as a prefix, separated by `--`:
 
 ```
-_hover: { ol: { width: "1px" } }  →  hover:ol-width-1px
+_hover: { ol: { width: "1px" } }  →  hover--ol-width-1px
 ```
 
 The injected CSS rule:
 
 ```css
-.hover\:ol-width-1px:hover { outline-width: 1px }
+.hover--ol-width-1px:hover { outline-width: 1px }
 ```
 
 ## Adding CSS property support
@@ -136,13 +136,14 @@ fields: {
 ## Class name format
 
 ```
-<property>-<value>
+<property>-<token-name-or-value>
 ```
 
-Spaces in values become underscores. Special characters (parentheses, dots) are escaped in the CSS selector but kept as-is in the HTML class attribute — the browser handles matching them correctly.
+Theme token values (colors and sizes) are replaced with their token name. Raw values not in the token map have spaces replaced with underscores.
 
 Examples:
-- `bg: oklch(0.968 0.007 247.896)` → `bg-oklch(0.968_0.007_247.896)`
+- `bg: colors.slate[100]` → `bg-slate-100`
+- `fg: colors.slate[800]` → `fg-slate-800`
+- `padding: { y: sizes[1] }` → `padding-top-size-1 padding-bottom-size-1`
 - `bd: { width: "1px" }` → `bd-width-1px`
-- `padding: { x: "0.75rem" }` → `padding-left-0.75rem padding-right-0.75rem`
-- `_hover: { ol: { width: "1px" } }` → `hover:ol-width-1px`
+- `_hover: { ol: { width: "1px" } }` → `hover--ol-width-1px`
