@@ -1,5 +1,11 @@
 # CSS Engine TODOs
 
+* `cssOverrides` prop that will be passed as the second param to the css() function (or maybe a third param or even later?).
+* I need to add support for media queries and determine how I want to include those. I like the `@md` syntax, but I will have to wrap the key in quotes, like this: `"@md"`.
+* Incorporate autoprefixer (or an equivalent). See what other PostCSS plugins I should incorporate from my `postcss.config.ts` files. Or maybe I could use LightningCSS instead of PostCSS.
+* Is there a way to tie PostCSS (or LightningCSS) into my CSS Engine so I can take advantage of the plugins?
+* Shorthand vs. Longhand Resolution: StyleX understands CSS properties. If you merge a generic style like margin with a specific one like marginTop, StyleX always ensures the more specific property wins (marginTop), regardless of what order you wrote them in.
+
 ## Goal
 
 Replace Panda CSS with a hand-rolled atomic CSS engine. The engine will own class name generation, CSS rule injection, and the variant/recipe system.
