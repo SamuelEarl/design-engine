@@ -13,10 +13,10 @@ type ButtonProps = Omit<ComponentProps<"button">, "class"> & {
 };
 
 const hollowBtnStyles = {
-  primary: { backgroundColor: "transparent", color: "primary" },
-  secondary: { backgroundColor: "transparent", color: "secondary" },
-  tertiary: { backgroundColor: "transparent", color: "tertiary" },
-  white: { backgroundColor: "transparent", color: "secondary.contrast" },
+  primary: { backgroundColor: theme.colors.transparent, color: theme.colors.primary.base },
+  secondary: { backgroundColor: theme.colors.transparent, color: theme.colors.secondary.base },
+  tertiary: { backgroundColor: theme.colors.transparent, color: theme.colors.tertiary.base },
+  white: { backgroundColor: theme.colors.transparent, color: theme.colors.secondary.contrast },
 };
 
 const loadingStyles = {
@@ -32,14 +32,18 @@ export function Button(props: ButtonProps) {
   return (
     <button
       {...rest}
+      // `props.isLoading = true` always implies a disabled state.
+      // So when `props.isLoading` is true, then both the disabled styles and the 
+      // loadingStyles (which are additional disabled styles) will be applied.
+      disabled={props.isLoading || props.disabled}
       class={css(
         theme.elements.buttons.base,
         theme.elements.buttons[props.color],
-        props.hollow ? hollowBtnStyles[props.color ?? "primary"] : {},
+        props.hollow ? hollowBtnStyles[props.color] : {},
         theme.elements.sizes[props.size ?? "md"],
         props.width ? { width: props.width } : {},
         props.isLoading ? loadingStyles : {},
-        props.cssOverrides ? props.cssOverrides : {},
+        props.cssOverrides ?? {},
       )}
     />
   );

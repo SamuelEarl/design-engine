@@ -1,5 +1,7 @@
 # CSS Engine TODOs
 
+**I need to do a code review of the CSS Engine. (I can ask Claude Code in plan mode, "Are there any other issues with the CSS engine?")**
+
 ## Goal
 
 Replace Panda CSS with a hand-rolled atomic CSS engine. The engine will own class name generation, CSS rule injection, and the variant/recipe system.

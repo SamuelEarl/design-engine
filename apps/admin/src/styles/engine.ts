@@ -71,6 +71,7 @@ export function flattenEntries(
   return Object.entries(obj).flatMap(([key, val]) => {
     const fullKey = prefix ? `${prefix}-${key}` : key;
     if (typeof val === "object" && val !== null) {
+      if (Array.isArray(val)) return [];
       return flattenEntries(val as Record<string, unknown>, fullKey);
     }
     const strVal = String(val);
@@ -85,11 +86,16 @@ export function generateAtomicRules(styleObjs: Record<string, unknown>[]): CSSRu
   const rules: CSSRule[] = [];
 
   for (const obj of styleObjs) {
+    const isSubRecipe = (v: unknown) =>
+      typeof v === "object" && v !== null && !Array.isArray(v) && "base" in (v as Record<string, unknown>);
+
     const baseObj = "base" in obj
       ? {
           ...(obj.base as Record<string, unknown>),
           ...Object.fromEntries(
-            Object.entries(obj).filter(([k]) => k !== "base" && !k.startsWith("_") && !k.startsWith("@")),
+            Object.entries(obj).filter(([k, v]) =>
+              k !== "base" && !k.startsWith("_") && !k.startsWith("@") && !isSubRecipe(v),
+            ),
           ),
         }
       : Object.fromEntries(
@@ -134,6 +140,23 @@ export function generateAtomicRules(styleObjs: Record<string, unknown>[]): CSSRu
   }
 
   return rules;
+}
+
+// Generates @keyframes blocks from the theme keyframes object.
+export function generateKeyframesCSS(keyframesObj: Record<string, Record<string, Record<string, unknown>>>): string {
+  return Object.entries(keyframesObj)
+    .map(([name, frames]) => {
+      const stops = Object.entries(frames)
+        .map(([stop, props]) => {
+          const declarations = flattenEntries(props)
+            .map(([prop, value]) => `${toCSSProperty(prop)}:${value}`)
+            .join(";");
+          return `${stop}{${declarations}}`;
+        })
+        .join("");
+      return `@keyframes ${name}{${stops}}`;
+    })
+    .join("\n");
 }
 
 // Serialises atomic rules to CSS text, deduplicating by class name.

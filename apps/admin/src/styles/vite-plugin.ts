@@ -1,9 +1,9 @@
 import { resolve } from "node:path";
 import { writeFileSync, existsSync } from "node:fs";
 import type { Plugin, ResolvedConfig } from "vite";
-import { elements } from "./theme";
+import { elements, keyframes } from "./theme";
 import { global } from "./global";
-import { generateGlobalCSS, generateAtomicCSS } from "./engine";
+import { generateGlobalCSS, generateAtomicCSS, generateKeyframesCSS } from "./engine";
 
 function buildAllCSS(): string {
   const globalCSS = generateGlobalCSS(global as Record<string, unknown>);
@@ -25,7 +25,8 @@ function buildAllCSS(): string {
   }
 
   const atomicCSS = generateAtomicCSS(recipes);
-  return [globalCSS, atomicCSS].filter(Boolean).join("\n");
+  const keyframesCSS = generateKeyframesCSS(keyframes as Record<string, Record<string, Record<string, unknown>>>);
+  return [globalCSS, keyframesCSS, atomicCSS].filter(Boolean).join("\n");
 }
 
 export function cssEnginePlugin(): Plugin {
