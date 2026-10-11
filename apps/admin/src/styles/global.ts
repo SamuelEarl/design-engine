@@ -1,17 +1,19 @@
 import { theme } from "./theme";
 
-export const global = {
+const { canvas, colors, sizes } = theme;
+
+export const base = {
   html: {
     // Set the base font size on the html tag to ensure that the `sizes` values use a 16px base value.
     // Setting the base font size on the html tag will change the root size, so everything that is expressed in `rem` will scale with it.
     fontSize: "16px",
   },
   body: {
-    backgroundColor: theme.canvas.background,
-    fontFamily: theme.canvas.fonts.family.body,
+    backgroundColor: canvas.backgroundColor,
+    fontFamily: canvas.fonts.family.body,
     fontSize: "100%",
-    lineHeight: theme.sizes[6],
-    color: theme.canvas.fonts.colors.body,
+    lineHeight: sizes[6],
+    color: canvas.fonts.colors.body,
     fontWeight: "normal",
     scrollBehavior: "smooth",
     // Reserves space for the scrollbar so 100vw and the page content don't shift when a scrollbar appears.
@@ -28,63 +30,76 @@ export const global = {
       width: "7px",
     },
     "&::-webkit-scrollbar-track": {
-      backgroundColor: theme.canvas.background,
+      backgroundColor: canvas.backgroundColor,
     },
     "&::-webkit-scrollbar-thumb": {
-      backgroundColor: theme.colors.tertiary,
+      backgroundColor: colors.tertiary,
     },
     "&::-webkit-scrollbar-thumb:hover": {
-      backgroundColor: `color-mix(in srgb, ${theme.colors.tertiary}, white 20%)`,
+      backgroundColor: `color-mix(in srgb, ${colors.tertiary}, white 20%)`,
       cursor: "pointer",
     },
   },
   "h1, h2, h3, h4, h5, h6": {
-    marginBottom: theme.sizes.base,
-    fontFamily: theme.canvas.fonts.family.heading,
-    color: theme.canvas.fonts.colors.heading,
+    marginBottom: sizes.base,
+    fontFamily: canvas.fonts.family.heading,
+    color: canvas.fonts.colors.heading,
     fontWeight: "bold",
   },
-  h1: { fontSize: theme.sizes[10], lineHeight: theme.sizes[12],
-  h2: { fontSize: theme.sizes[8], lineHeight: theme.sizes[10],
-  h3: { fontSize: theme.sizes[6], lineHeight: theme.sizes[8],
-  h4: { fontSize: theme.sizes[4], lineHeight: theme.sizes[6],
-  p:  { marginBottom: "{sizes.4}" },
+  h1: { fontSize: sizes[10], lineHeight: sizes[12] },
+  h2: { fontSize: sizes[8], lineHeight: sizes[10] },
+  h3: { fontSize: sizes[6], lineHeight: sizes[8] },
+  h4: { fontSize: sizes[4], lineHeight: sizes[6] },
+  p:  { marginBottom: sizes[4] },
   "ul, ol": {
     listStylePosition: "outside",
     // This margin style will keep the space between <li> elements equal, even if those <li> elements are nested.
-    margin: "{sizes.4} 0",
-    paddingLeft: "{sizes.8}",
+    margin: {
+      y: sizes[4],
+      x: sizes[0],
+    },
+    paddingLeft: sizes[8],
   },
   ul: { listStyleType: "disc" },
   ol: { listStyleType: "decimal" },
-  li: { marginBottom: "{sizes.4}" },
+  li: { marginBottom: sizes[4] },
   br: {
     // Firefox adds a line-height to <br> tags, so this removes that.
-    lineHeight: "0",
-    marginBottom: "{sizes.4}",
+    lineHeight: sizes[0],
+    marginBottom: sizes[4],
   },
   hr: {
-    margin: "{sizes.8} 0",
+    margin: {
+      y: sizes[8],
+      x: sizes[0],
+    },
     border: "none",
-    borderTop: "{borders.fields.default}",
+    borderTop: canvas.border,
   },
   // <pre> or triple backticks.
   "pre, code": {
-    fontFamily: "{fonts.monospace}",
-    lineHeight: "{sizes.7}",
-    borderRadius: "{radii.default}",
-    backgroundColor: "{colors.fields.background.DEFAULT}",
+    fontFamily: canvas.fonts.family.monospace,
+    lineHeight: sizes[7],
+    borderRadius: canvas.borderRadius.base,
+    backgroundColor: canvas.backgroundColor,
   },
   pre: {
-    padding: "{sizes.2}",
-    marginBottom: "{sizes.4}",
+    padding: sizes[2],
+    marginBottom: sizes[4],
     overflowX: "auto",
   },
   // <code> or single backticks.
-  code: { padding: "0 {sizes.0.5}" },
-  // -------------
-  // Table styles
-  // -------------
+  code: { 
+    padding: {
+      y: sizes[0],
+      x: sizes["0.5"],
+    },
+  },
+  
+};
+
+
+const tables = {
   // Usage: <div class="responsive-table">
   ".responsive-table": {
     width: "100%",
@@ -95,14 +110,30 @@ export const global = {
     borderCollapse: "collapse",
   },
   tr: {
-    borderBottom: "{borders.fields.default}",
+    borderBottom: canvas.border,
   },
   "tbody tr:last-child": {
     borderBottom: "none",
   },
-  "th, td": {
-    padding: "{sizes.2} {sizes.6}",
+  th:  {
+    padding: {
+      y: sizes[2],
+      x: sizes[6],
+    },
     textAlign: "left",
     verticalAlign: "top",
   },
+  td: {
+    padding: {
+      y: sizes[2],
+      x: sizes[6],
+    },
+    textAlign: "left",
+    verticalAlign: "top",
+  },
+};
+
+export const global = {
+  ...base,
+  ...tables,
 };
