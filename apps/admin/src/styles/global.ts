@@ -33,10 +33,10 @@ export const base = {
       backgroundColor: canvas.backgroundColor,
     },
     "&::-webkit-scrollbar-thumb": {
-      backgroundColor: colors.tertiary,
+      backgroundColor: colors.tertiary.base,
     },
     "&::-webkit-scrollbar-thumb:hover": {
-      backgroundColor: `color-mix(in srgb, ${colors.tertiary}, white 20%)`,
+      backgroundColor: `color-mix(in srgb, ${colors.tertiary.base}, white 20%)`,
       cursor: "pointer",
     },
   },

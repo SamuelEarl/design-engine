@@ -6,9 +6,21 @@ Replace Panda CSS with a hand-rolled atomic CSS engine. The engine will own clas
 
 ## Current state
 
-The runtime engine is working (`css.ts`). It accepts style objects, flattens nested keys, generates atomic class names, and injects rules into a `<style>` element at runtime. `Input.tsx` is migrated. `Button.tsx`, `Card.tsx`, `AuthShell.tsx`, and `Counter.tsx` still use Panda.
+The runtime engine is working (`css.ts` + `engine.ts`). It accepts style objects, flattens nested keys, generates atomic class names, and injects rules into a `<style>` element at runtime. `Input.tsx` is migrated. `Button.tsx`, `Card.tsx` and `AuthShell.tsx` still use Panda.
 
-**Known HMR limitation:** style changes in `App.tsx` (the root component) do not reflect in the browser without a manual refresh. SolidJS's Vite plugin cannot safely re-mount the root component in place — it would tear down the entire app and lose state — so the module is replaced but the running component tree is never re-executed. `css()` calls in root-level components never re-evaluate, and class attributes on existing DOM elements do not update. Leaf components like `Input.tsx` hot-reload correctly because they can be re-mounted in isolation. This limitation goes away with the build-time static CSS file, where the browser receives a fresh CSS file regardless of which component owns the styles.
+The Vite plugin (`vite-plugin.ts`) generates `generated.css` at build time and regenerates it whenever any `.ts` or `.tsx` file changes during dev. `App.tsx` imports `generated.css`, so Vite serves it as a `<link>` tag and sends a CSS-only HMR update whenever the file changes on disk — no page reload required.
+
+**What the static CSS file contains today:** global selector rules from `global.ts` (body font, background, typography, scrollbar styles, table styles, etc.) and atomic rules for every `elements.*` recipe in `theme.ts` (field colors, border, outline, padding, pseudo-states). These cover SSR styles and the shared component tokens.
+
+**Known HMR limitation — inline `css()` calls in root-level components:** `App.tsx` uses `css({...})` inline with literal values (hardcoded hex colors for the nav bar, link styles, etc.). These calls run at runtime in the browser, not at build time, so they are not present in `generated.css`. When you edit one of those inline style objects, the following happens:
+
+1. Vite detects the `.tsx` file change and the plugin regenerates `generated.css`. Because the inline `css()` values are not part of `global.ts` or `elements.*`, the generated file content does not change. Vite compares the old and new file content — they are identical — and sends no HMR update.
+2. Even if Vite did send a module update for `App.tsx`, SolidJS's Vite plugin cannot safely re-execute the root component in place. Re-mounting the root would tear down the entire app and lose all reactive state. So the module is replaced but the running component tree is never re-run. The `css()` call never fires again, and the class attribute on the existing DOM element does not change.
+3. The style change is invisible in the browser until you do a full manual reload.
+
+Leaf components like `Input.tsx` do not have this problem because Vite can re-mount them in isolation without disrupting the rest of the app.
+
+**Why source scanning is the fix:** if the plugin reads every `.tsx` file at build time, finds all `css({...})` call arguments, evaluates the style objects (resolving `theme.*` references against the live imported values), and writes the resulting CSS rules into `generated.css`, then any change to an inline style object causes the generated file content to change, and Vite sends a real CSS-only HMR update. The browser receives the new `.css` file and applies it immediately — no re-mount of any component required, root or otherwise. See item 2 below.
 
 ## Next phase: build-time static CSS + HMR
 
@@ -24,9 +36,16 @@ Write a Vite plugin that runs the class-name and CSS-rule generation logic (same
 
   **HMR stale-rule caveat:** if using a CSS-only update, the plugin must replace the entire file content on each change, not append to it. The runtime engine appends rules to a `<style>` element and never removes them — deleting a style from source leaves its rule in the DOM until the next full reload. A static CSS file avoids this because it is written from scratch on every change.
 
-**2. Source scanning**
+**2. Source scanning** ← required to fully fix the inline `css()` HMR limitation described above
 
-The plugin needs to find every `css(...)` call and evaluate the style objects. The values come from `theme.ts` (oklch strings, size values), so the plugin must import and evaluate `theme.ts` at build time — not parse it as a string. The simplest approach: use Vite's own module runner to load `theme.ts` inside the plugin, then call the generation logic against the resolved values.
+The plugin already imports `theme.ts` and evaluates it in Node at startup, so the theme values are available at build time. What it does not yet do is scan component source files for inline `css({...})` calls to extract their style objects.
+
+The challenge: a call like `css({ backgroundColor: "#282c34", padding: "1rem" })` has literal values that are known at parse time, but a call like `css({ color: theme.canvas.fonts.colors.body })` references imported bindings that need to be resolved. A static regex or AST walk can extract the argument text; evaluating it requires either:
+
+- A sandboxed `eval()` with the theme bindings in scope, or
+- Transforming the source file with esbuild/rollup, importing the result as a module, and intercepting the `css()` calls by temporarily swapping the function with a recorder.
+
+The simplest starting point: use `vite.ssrLoadModule()` inside the plugin to load each component file in Vite's SSR module runner, which already resolves imports against the real `theme.ts` values. Wrap `css()` with a recorder before the module executes, collect every call's arguments, then restore the original. This approach handles all import patterns without a custom evaluator.
 
 **3. Pseudo-states**
 
@@ -38,17 +57,59 @@ Example: `{ _hover: { ol: { width: "1px" } } }` → `.ol-width-1px\:hover:hover 
 
 `Button.tsx` uses Panda's `cva`-style variant patterns. Once Panda is removed, a `cva()` equivalent is needed. This is a separate utility from `css()` — it takes a base style object and a variants map, and returns a function that resolves to a class name string given a set of variant props.
 
-**5. `cx()` replacement**
+**5. `cx()` and `cssOverrides`**
 
-Trivial — just `(...classes: (string | undefined | false)[]) => classes.filter(Boolean).join(" ")`. Can live in `css.ts` or a separate file.
+Components in this project do not accept a raw `class` prop from callers. All style overrides flow through the CSS engine via a `cssOverrides` prop, which passes additional style properties into `css()` before class names are generated:
 
-**6. Token references**
+```tsx
+// Inside Input.tsx — the component merges overrides before generating classes:
+<input class={css(theme.elements.fields, props.cssOverrides)} />
 
-`apps/admin/src/styles/mixins.ts` uses Panda token syntax (`{colors.fields.background.disabled}`). These will stop working once Panda is removed. Either rewrite `mixins.ts` to use direct `theme.ts` values, or build a token resolver that maps `{...}` references to their resolved values at build time.
+// Caller — passes style properties, not class strings:
+<Input cssOverrides={{ backgroundColor: colors.slate[50] }} />
+```
+
+Because raw class strings never need to be combined with engine-generated classes, `cx()` is not needed. SolidJS v2's `class` prop already handles conditional and composed class names natively — it accepts strings, objects, and nested arrays, and skips falsy values:
+
+```tsx
+// Object form — Solid adds/removes only the affected tokens, no string rebuilding:
+<div class={{
+  [css({ color: colors.primary.base })]: isActive(),
+  [css({ color: colors.slate[500] })]: !isActive(),
+}} />
+
+// Array form — falsy entries (false, null, undefined) are skipped automatically:
+<div class={[
+  css(theme.elements.fields.base),
+  props.disabled && css(theme.elements.fields._disabled),
+]} />
+```
+
+The SolidJS v2 docs say: "Put conditional names in an object instead of constructing a string with concatenation, `filter(Boolean)`, or `join`. Solid can then add and remove the affected class tokens directly." String concatenation and `.filter().join()` patterns are explicitly discouraged.
+
+`cx()` is therefore unnecessary — both for combining engine-generated classes (use `css()` with multiple args or the native array form) and for conditional logic (use the native object/array form).
+
+**If a raw `class` prop is ever needed in the future:** some use cases genuinely require combining engine-generated class strings with external ones — integrating a third-party component, passing a layout class from a parent, or accepting Panda/Tailwind classes during a migration. If that need arises, pass the external string alongside engine output using the native array form:
+
+```tsx
+interface InputProps {
+  cssOverrides?: Record<string, unknown>;
+  class?: string; // escape hatch for external class strings
+}
+
+// Inside Input.tsx:
+<input class={[css(theme.elements.fields, props.cssOverrides), props.class]} />
+```
+
+SolidJS v2 handles the array form natively, so no `cx()` helper is needed even then.
+
+**6. Token references (resolved)**
+
+`mixins.ts` has been deleted. The `disabled` object in `theme.ts` is its replacement.
 
 **7. Migrate remaining components**
 
-Once the above is in place, migrate `Button.tsx`, `Card.tsx`, `AuthShell.tsx`, and `Counter.tsx` off Panda. This includes replacing `css()` and `cx()` imports and rewriting any variant/recipe logic.
+Once the above is in place, migrate `Button.tsx`, `Card.tsx`, and `AuthShell.tsx` off Panda. This includes replacing `css()` and `cx()` imports and rewriting any variant/recipe logic.
 
 **8. Research specificity handling**
 
@@ -65,11 +126,11 @@ The engine has no tests yet. Good candidates:
 
 - `toClassName()` — token map lookups, raw value fallback, pseudo separator format
 - `flattenEntries()` — nested key flattening, expansion keys (`padding-x` → two entries)
-- `processStyleObj()` — base styles, pseudo-state styles, full `css()` output string
-- `buildTokenMap()` — correct reverse mapping for colors and sizes
-- The injected CSS rule text for a known input (selector format, property name, value)
+- `generateAtomicRules()` — base styles, pseudo-state styles, media query styles, full rule output
+- `generateGlobalCSS()` — selector rules, `&` parent substitution, nested selectors
+- `buildTokenMap()` — first-write-wins semantics, colors win over longer canvas/elements paths
 
-The engine uses `document` and `CSS.escape()`, so tests will need jsdom or a similar DOM environment. Vitest with jsdom is already used elsewhere in the project.
+`engine.ts` has no DOM dependencies, so tests can run in Node without jsdom. `css.ts` uses `document` and the `injected` set, so tests for the injection layer still need jsdom. Vitest with jsdom is already configured in `vitest.config.ts`.
 
 **10. Remove Panda**
 
