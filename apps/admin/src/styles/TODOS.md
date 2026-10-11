@@ -14,6 +14,8 @@ Replace Panda CSS with a hand-rolled atomic CSS engine. The engine will own clas
 
 The runtime engine is working (`css.ts`). It accepts style objects, flattens nested keys, generates atomic class names, and injects rules into a `<style>` element at runtime. `Input.tsx` is migrated. `Button.tsx`, `Card.tsx`, `AuthShell.tsx`, and `Counter.tsx` still use Panda.
 
+**Known HMR limitation:** style changes in `App.tsx` (the root component) do not reflect in the browser without a manual refresh. SolidJS's Vite plugin cannot safely re-mount the root component in place — it would tear down the entire app and lose state — so the module is replaced but the running component tree is never re-executed. `css()` calls in root-level components never re-evaluate, and class attributes on existing DOM elements do not update. Leaf components like `Input.tsx` hot-reload correctly because they can be re-mounted in isolation. This limitation goes away with the build-time static CSS file, where the browser receives a fresh CSS file regardless of which component owns the styles.
+
 ## Next phase: build-time static CSS + HMR
 
 Right now the engine injects styles at runtime. Panda generates a static `.css` file at build time and Vite serves it — no JS overhead, cacheable, no flash of unstyled content. This phase replicates that behavior.
@@ -25,6 +27,8 @@ Right now the engine injects styles at runtime. Panda generates a static `.css` 
 Write a Vite plugin that runs the class-name and CSS-rule generation logic (same algorithm as `css.ts`) in Node.js instead of the browser, and outputs a static `.css` file. The plugin hooks into:
 - `buildStart` / `transform` — scan source files, extract `css()` calls, generate CSS, write the output file
 - `configureServer` — watch source files and theme files during dev; when they change, regenerate the CSS and send an HMR update via `server.ws.send({ type: 'full-reload' })` or a CSS-only update
+
+  **HMR stale-rule caveat:** if using a CSS-only update, the plugin must replace the entire file content on each change, not append to it. The runtime engine appends rules to a `<style>` element and never removes them — deleting a style from source leaves its rule in the DOM until the next full reload. A static CSS file avoids this because it is written from scratch on every change.
 
 **2. Source scanning**
 
