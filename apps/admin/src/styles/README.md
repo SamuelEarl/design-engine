@@ -2,6 +2,33 @@
 
 A hand-rolled atomic CSS engine that replaces Panda CSS. It generates class names from style objects and injects the corresponding CSS rules into the document at runtime.
 
+## Core Principles
+
+- CSS Engine uses a TypeScript representation of standard CSS.
+    - Hyphenated property keys are camelCased. This is similar to the syntax found in CSS-in-JS libraries.
+    - All property values evaluate to strings.
+- The `theme.ts` file holds the entire theme for a project, which is composed of reusable tokens (the TypeScript equivalent of CSS variables).
+    - As a best practice, `theme.ts` should only hold reusable styles.
+    - Any styles that are only used in a single component should be defined in that component and should reference the reusable styles in the `theme.ts` file.
+- Style objects are used to define the styles for an element.
+    - Style objects are passed inline to elements through a `css()` function:
+    ```ts
+    import { css, theme } from "@/css-engine";
+
+    <button
+      class={css({
+        backgroundColor: theme.colors.primary,
+        color: theme.colors.white,
+        border: theme.borderPrimary,
+        outline: theme.outlinePrimary,
+      })}
+    />
+    ```
+    - Each value in a style object references a token from the `theme.ts` file.
+- Since CSS values are strings, every property value that is passed to `css()` should return a string instead of a Boolean, object, array, etc.
+- If a reference to a theme token returns something other than a string, then a TypeScript error will occur. For example, if `theme.colors.light` returns an object, then TypeScript will throw an error, which indicates that the value reference needs to chain another nested reference to the end (e.g. `theme.colors.light.canavasSurface`).
+- Generated atomic class names use this syntax: `css_property_key-reference_path_of_css_property_value`. This means that all values in the style object (which is passed to the `css()` function) have to be references to a token in the `theme.ts` file. In other words, property values cannot be string literals. If you need to use a value that is not defined in `theme.ts`, then define a new property value in `theme.ts` and reference it in your style object.
+
 ## Files
 
 - `css.ts` — the `css()` function; the public API
