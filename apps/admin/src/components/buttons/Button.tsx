@@ -1,6 +1,6 @@
 import { omit } from "solid-js";
 import type { ComponentProps } from "@solidjs/web";
-import { css, theme } from "@/styles";
+import { css, theme } from "@/css-engine";
 import type { Width } from "@/components/types";
 
 type ButtonProps = Omit<ComponentProps<"button">, "class"> & {

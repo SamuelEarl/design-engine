@@ -154,3 +154,4 @@ Once all components are migrated, remove `@pandacss/dev` and the generated `~/st
 * Incorporate autoprefixer (or an equivalent). See what other PostCSS plugins I should incorporate from my `postcss.config.ts` files. Or maybe I could use LightningCSS instead of PostCSS.
 * Is there a way to tie PostCSS (or LightningCSS) into my CSS Engine so I can take advantage of the plugins?
 * Shorthand vs. Longhand Resolution: StyleX understands CSS properties. If you merge a generic style like margin with a specific one like marginTop, StyleX always ensures the more specific property wins (marginTop), regardless of what order you wrote them in.
+* Create a preflight.ts or normalize.ts file.

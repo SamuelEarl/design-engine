@@ -1,19 +1,19 @@
 import { theme } from "./theme";
 
-const { canvas, colors, sizes } = theme;
+const { colors, sizes } = theme;
 
 export const base = {
   html: {
     // Set the base font size on the html tag to ensure that the `sizes` values use a 16px base value.
     // Setting the base font size on the html tag will change the root size, so everything that is expressed in `rem` will scale with it.
-    fontSize: "16px",
+    fontSize: sizes.baseFontSize,
   },
   body: {
-    backgroundColor: canvas.backgroundColor,
-    fontFamily: canvas.fonts.family.body,
-    fontSize: "100%",
+    backgroundColor: colors.canvas.background,
+    fontFamily: theme.fontFamily.body,
+    fontSize: sizes["100%"],
     lineHeight: sizes[6],
-    color: canvas.fonts.colors.body,
+    color: colors.text,
     fontWeight: "normal",
     scrollBehavior: "smooth",
     // Reserves space for the scrollbar so 100vw and the page content don't shift when a scrollbar appears.
@@ -43,7 +43,8 @@ export const base = {
   "h1, h2, h3, h4, h5, h6": {
     marginBottom: sizes.base,
     fontFamily: canvas.fonts.family.heading,
-    color: canvas.fonts.colors.heading,
+    // TODO: I might use a slightly darker color for the headings. But I also might try a different fontFamily entirely.
+    color: colors.slate[950],
     fontWeight: "bold",
   },
   h1: { fontSize: sizes[10], lineHeight: sizes[12] },
@@ -73,7 +74,7 @@ export const base = {
       y: sizes[8],
       x: sizes[0],
     },
-    border: "none",
+    border: theme.borderNone,
     borderTop: canvas.border,
   },
   // <pre> or triple backticks.
