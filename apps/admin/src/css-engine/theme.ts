@@ -1,9 +1,5 @@
 import { serializeBoxShadow } from "./utils";
 
-// TODO:
-// 1. I need to decide on the API that I want.
-// 2. I will create a simple test version.
-// 3. I will work on optimizing it with Claude Code. Look at my README comments about Panda for ideas on how to optimize this code.
 
 const colorPalette = {
   // Color values taken from https://tailwindcolor.com/.
@@ -146,11 +142,10 @@ const fontFamilies = {
 };
 
 // You can set each boxShadow to a stringified boxShadow value or pass an array of boxShadow objects to the serializeBoxShadow function.
-// If you want to use the object syntax along with a single boxShadow style, then you can set a single object inside the array.
+// If you want to use the object syntax along with a single-layer boxShadow style, then you can set a single object inside the array.
 // For the string syntax, use the following guidelines to ensure that the class names are generated correctly:
 // Make sure that each boxShadow uses this format: 
 // boxShadowName: "h-offset v-offset blur spread color"
-// UPDATE: I will probably update the logic for class name generation so boxShadow classes are generated correctly no matter what format you use.
 const boxShadows = {
   // This is the string version of the `button` boxShadow:
   // button: "0 0 0 0 rgba(0, 0, 0, 0), 0 0 0 0 rgba(0, 0, 0, 0), 0 1px 2px 0 rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.08)",

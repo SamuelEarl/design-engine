@@ -155,3 +155,4 @@ Once all components are migrated, remove `@pandacss/dev` and the generated `~/st
 * Is there a way to tie PostCSS (or LightningCSS) into my CSS Engine so I can take advantage of the plugins?
 * Shorthand vs. Longhand Resolution: StyleX understands CSS properties. If you merge a generic style like margin with a specific one like marginTop, StyleX always ensures the more specific property wins (marginTop), regardless of what order you wrote them in.
 * Create a preflight.ts or normalize.ts file.
+* Read the notes above the `boxShadow` definitions in `theme.ts`. I should probably update the logic for class name generation so `boxShadow` classes are generated correctly no matter what order the values are passed in the string format.

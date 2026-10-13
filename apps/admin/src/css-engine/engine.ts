@@ -59,9 +59,9 @@ export function toCSSProperty(prop: string): string {
 }
 
 export function toClassName(prop: string, value: string, pseudoName?: string): string {
-  const tokenName = tokenMap.get(value) ?? value.replace(/ /g, "_");
-  const base = `${prop}-${tokenName}`;
-  return pseudoName ? `${pseudoName}--${base}` : base;
+  const tokenName = tokenMap.get(value) ?? value.replace(/ /g, "-");
+  const base = `${prop}_${tokenName}`;
+  return pseudoName ? `${pseudoName}__${base}` : base;
 }
 
 export function flattenEntries(
@@ -126,7 +126,7 @@ export function generateAtomicRules(styleObjs: Record<string, unknown>[]): CSSRu
         if (!mediaCSS) continue;
         const breakpointName = key.slice(1);
         for (const [prop, value] of flattenEntries(val as Record<string, unknown>)) {
-          const cls = `${breakpointName}--${toClassName(prop, value)}`;
+          const cls = `${breakpointName}__${toClassName(prop, value)}`;
           rules.push({
             cls,
             selector: `.${cssEscape(cls)}`,
