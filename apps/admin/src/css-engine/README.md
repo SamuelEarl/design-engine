@@ -18,23 +18,29 @@ A hand-rolled atomic CSS engine that replaces Panda CSS. It generates class name
     <button
       class={css({
         backgroundColor: theme.colors.primary,
-        color: theme.colors.white,
-        border: theme.borderPrimary,
-        outline: theme.outlinePrimary,
+        color: theme.colors.secondary,
+        border: theme.borders.primaryBorder,
+        outline: theme.outlines.primaryOutline,
       })}
     />
     ```
     - Each value in a style object references a token from the `theme.ts` file.
 - Since CSS values are strings, every property value that is passed to `css()` should return a string instead of a Boolean, object, array, etc.
 - If a reference to a theme token returns something other than a string, then a TypeScript error will occur. For example, if `theme.colors.light` returns an object, then TypeScript will throw an error, which indicates that the value reference needs to chain another nested reference to the end (e.g. `theme.colors.light.canavasSurface`).
-- Generated atomic class names use this syntax: `css_property_key-reference_path_of_css_property_value`. This means that all values in the style object (which is passed to the `css()` function) have to be references to a token in the `theme.ts` file. In other words, property values cannot be string literals. If you need to use a value that is not defined in `theme.ts`, then define a new property value in `theme.ts` and reference it in your style object.
+- Generated atomic class names use this syntax: `propertyKey_propertyValue`.
 - When customizing the tokens in the `theme.ts` file, it is recommended to name all parent objects with a plural form and the actual token value with a singular form. This will help you to identify whether you have set a string value in your style objects (required for CSS class generation) or an object value (throws a TypeScript error). For example: `theme.fontFamilies.body`, `theme.colors.backgroundColors.canvasBackgroundColor`
 
 ## Files
 
 - `css.ts` — the `css()` function; the public API
-- `theme.ts` — design values: colors, sizes, and element definitions
-- `mappings.ts` — shorthand key mappings; edit this to add CSS property support
+- `engine.ts` — core class name and CSS generation logic
+- `element-styles.ts` — element style objects used at build time
+- `global.ts` — global and base CSS styles
+- `generated.css` — build-time generated CSS output; do not edit by hand
+- `theme.ts` — design tokens: colors, sizes, borders, shadows, etc.
+- `mappings.ts` — property aliases, expansions, and pseudo-selectors
+- `utils.ts` — utility functions (e.g. `serializeBoxShadow`)
+- `vite-plugin.ts` — vite plugin that writes `generated.css` at build time
 - `index.ts` — re-exports everything
 
 ## How css() works
@@ -42,8 +48,8 @@ A hand-rolled atomic CSS engine that replaces Panda CSS. It generates class name
 `css()` accepts one or more style objects and returns a space-separated string of class names. Each property-value pair becomes its own atomic class. Later arguments override earlier ones.
 
 ```ts
-css({ bg: colors.slate[100], padding: { x: sizes[3] } })
-// → "bg-slate-100 padding-left-size-3 padding-right-size-3"
+css({ bg: colors.slate[100], padding: { h: sizes[3] } })
+// → "bg_slate-100 paddingLeft_size-3 paddingRight_size-3"
 ```
 
 The class names are injected into a single `<style>` element in `<head>`. A rule is only written once, no matter how many times the same class is generated.
@@ -63,17 +69,19 @@ css({ bg: "red", bd: { width: "1px", style: "solid" } })
 Pass an element object that has a `base` key. The engine uses `base` for the base styles and any `_`-prefixed key as a pseudo-state.
 
 ```ts
-css(theme.elements.fields)
-// base styles come from theme.elements.fields.base
+import { fieldStyles } from "@/css-engine/element-styles";
+
+css(fieldStyles)
+// base styles come from fieldStyles.base
 // _hover styles apply on :hover
-// _focus styles apply on :focus
+// _focusVisible styles apply on :focus-visible
 // _disabled styles apply on :disabled
 ```
 
 You can mix a structured object with additional overrides:
 
 ```ts
-css(theme.elements.fields, { width: "100%" })
+css(fieldStyles, { width: "100%" })
 ```
 
 ## Pseudo-states
@@ -81,21 +89,24 @@ css(theme.elements.fields, { width: "100%" })
 Keys prefixed with `_` map to CSS pseudo-classes. The mapping is in `mappings.ts`:
 
 ```ts
-_hover   → :hover
-_focus   → :focus
-_disabled → :disabled
+_hover        → :hover
+_focus        → :focus
+_focusVisible → :focus-visible
+_active       → :active
+_disabled     → :disabled
+_placeholder  → ::placeholder
 ```
 
-The class name for a pseudo-state property gets the pseudo name as a prefix, separated by `--`:
+The class name for a pseudo-state property gets the pseudo name as a prefix, separated by `__`:
 
 ```
-_hover: { ol: { width: "1px" } }  →  hover--ol-width-1px
+_hover: { outlineWidth: "1px" }  →  hover__outlineWidth_1px
 ```
 
 The injected CSS rule:
 
 ```css
-.hover--ol-width-1px:hover { outline-width: 1px }
+.hover__outlineWidth_1px:hover { outline-width: 1px }
 ```
 
 ## Adding CSS property support
@@ -125,15 +136,19 @@ Use these when one shorthand key needs to expand into multiple CSS properties.
 ```ts
 // mappings.ts
 export const propertyExpansions: Record<string, string[]> = {
-  "padding-x": ["padding-left", "padding-right"],
-  "padding-y": ["padding-top", "padding-bottom"],
+  "padding-h": ["paddingLeft", "paddingRight"],
+  "padding-v": ["paddingTop", "paddingBottom"],
+  "padding-t": ["paddingTop"],
+  "padding-b": ["paddingBottom"],
+  "padding-l": ["paddingLeft"],
+  "padding-r": ["paddingRight"],
   // add new expansions here:
-  // "gap-x": ["column-gap"],
-  // "gap-y": ["row-gap"],
+  // "gap-h": ["columnGap"],
+  // "gap-v": ["rowGap"],
 };
 ```
 
-The key is the flattened theme key (e.g. `padding-x`, which comes from `{ padding: { x: ... } }`). The value is an array of CSS property names to expand into.
+The key is the flattened theme key (e.g. `padding-h`, which comes from `{ padding: { h: ... } }`). The value is an array of CSS property names to expand into.
 
 ### Adding a new pseudo-state
 
@@ -164,14 +179,36 @@ fields: {
 ## Class name format
 
 ```
-<property>-<token-name-or-value>
+{propertyKey}_{propertyValue}
 ```
 
-Theme token values (colors and sizes) are replaced with their token name. Raw values not in the token map have spaces replaced with underscores.
+The property key and value are separated by a single underscore.
 
-Examples:
-- `bg: colors.slate[100]` → `bg-slate-100`
-- `fg: colors.slate[800]` → `fg-slate-800`
-- `padding: { y: sizes[1] }` → `padding-top-size-1 padding-bottom-size-1`
-- `bd: { width: "1px" }` → `bd-width-1px`
-- `_hover: { ol: { width: "1px" } }` → `hover--ol-width-1px`
+**Property key**
+
+- Stays camelCase: `backgroundColor`, `outlineWidth`, `paddingLeft`.
+
+**Property value**
+
+- If the value matches a theme token, it is replaced with the token name. Token path segments are joined with hyphens: `slate-200`, `size-4`, `boxShadows-surface`.
+- If the value has no matching token, the raw CSS value is used with spaces replaced by hyphens: `0.25rem-0.75rem`.
+
+**Variants**
+
+- Pseudo-state classes are prefixed with the pseudo name and a double underscore: `hover__`, `focusVisible__`.
+- Responsive classes (media queries) are prefixed with the breakpoint name and a double underscore: `mdMin__`, `lgMin__`.
+
+Examples from the project:
+
+| Style object property | Class name |
+| --------------------- | ---------- |
+| `backgroundColor: colors.slate[200]` | `backgroundColor_slate-200` |
+| `outlineWidth: theme.sizes[0]` | `outlineWidth_size-0` |
+| `borderRadius: theme.borders.borderRadius` | `borderRadius_5px` |
+| `boxShadow: theme.boxShadows.surface` | `boxShadow_boxShadows-surface` |
+| `padding: { v: theme.sizes[1], h: theme.sizes[3] }` | `paddingTop_size-1 paddingBottom_size-1 paddingLeft_size-3 paddingRight_size-3` |
+| `padding: { t: sizes[1], b: sizes[2], l: sizes[3], r: sizes[4] }` | `paddingTop_size-1 paddingBottom_size-2 paddingLeft_size-3 paddingRight_size-4` |
+| `` padding: `${theme.sizes[1]} ${theme.sizes[3]}` `` | `padding_0.25rem-0.75rem` |
+| `_hover: { outlineWidth: "1px" }` | `hover__outlineWidth_1px` |
+| `_focusVisible: { backgroundColor: "transparent" }` | `focusVisible__backgroundColor_transparent` |
+| `padding: { v: sizes[2] }` (expanded) | `paddingTop_size-2 paddingBottom_size-2` |

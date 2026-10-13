@@ -49,27 +49,27 @@ export const fieldStyles = {
 export const elementSizes = {
   xs: {
     fontSize: sizes[3],
-    padding: { y: sizes[0], x: sizes[4] },
+    padding: { v: sizes[0], h: sizes[4] },
     gap: sizes[3],
   },
   sm: {
     fontSize: sizes[4],
-    padding: { y: sizes[1], x: sizes[5] },
+    padding: { v: sizes[1], h: sizes[5] },
     gap: sizes[4],
   },
   md: {
     fontSize: sizes[4],
-    padding: { y: sizes[2], x: sizes[6] },
+    padding: { v: sizes[2], h: sizes[6] },
     gap: sizes[4],
   },
   lg: {
     fontSize: sizes[5],
-    padding: { y: sizes[3], x: sizes[7] },
+    padding: { v: sizes[3], h: sizes[7] },
     gap: sizes[5],
   },
   xl: {
     fontSize: sizes[6],
-    padding: { y: sizes[4], x: sizes[8] },
+    padding: { v: sizes[4], h: sizes[8] },
     gap: sizes[6],
   },
   xsIcon: {

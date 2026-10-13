@@ -55,7 +55,7 @@ export const base = {
   "ul, ol": {
     listStylePosition: "outside",
     // This margin style will keep the space between <li> elements equal, even if those <li> elements are nested.
-    margin: `${sizes[4]} ${sizes[0]}`,
+    margin: { v: sizes[4], h: sizes[0] },
     paddingLeft: sizes[8],
   },
   ul: { listStyleType: "disc" },
@@ -67,7 +67,7 @@ export const base = {
     marginBottom: sizes[4],
   },
   hr: {
-    margin: `${sizes[8]} ${sizes[0]}`,
+    margin: { v: sizes[8], h: sizes[0] },
     border: "none",
     borderTop: theme.borders.surfaceBorder,
   },
@@ -86,8 +86,8 @@ export const base = {
   // <code> or single backticks.
   code: { 
     padding: {
-      y: sizes[0],
-      x: sizes["0.5"],
+      v: sizes[0],
+      h: sizes["0.5"],
     },
   },
   
@@ -113,16 +113,16 @@ const tables = {
   },
   th:  {
     padding: {
-      y: sizes[2],
-      x: sizes[6],
+      v: sizes[2],
+      h: sizes[6],
     },
     textAlign: "left",
     verticalAlign: "top",
   },
   td: {
     padding: {
-      y: sizes[2],
-      x: sizes[6],
+      v: sizes[2],
+      h: sizes[6],
     },
     textAlign: "left",
     verticalAlign: "top",

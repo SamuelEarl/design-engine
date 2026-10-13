@@ -12,12 +12,20 @@ export const propertyAliases: Record<string, string> = {
 };
 
 // Maps shorthand keys that have no single CSS equivalent to the multiple CSS properties they expand into.
-// Example: "padding-x" is not a CSS property — it maps to padding-left and padding-right.
+// Example: "padding-h" is not a CSS property — it maps to paddingLeft and paddingRight.
 export const propertyExpansions: Record<string, string[]> = {
-  "padding-x": ["paddingLeft", "paddingRight"],
-  "padding-y": ["paddingTop", "paddingBottom"],
-  "margin-x": ["marginLeft", "marginRight"],
-  "margin-y": ["marginTop", "marginBottom"],
+  "padding-h": ["paddingLeft", "paddingRight"],
+  "padding-v": ["paddingTop", "paddingBottom"],
+  "padding-t": ["paddingTop"],
+  "padding-b": ["paddingBottom"],
+  "padding-l": ["paddingLeft"],
+  "padding-r": ["paddingRight"],
+  "margin-h": ["marginLeft", "marginRight"],
+  "margin-v": ["marginTop", "marginBottom"],
+  "margin-t": ["marginTop"],
+  "margin-b": ["marginBottom"],
+  "margin-l": ["marginLeft"],
+  "margin-r": ["marginRight"],
 };
 
 // Maps "_"-prefixed theme keys to their CSS pseudo-class selectors.
