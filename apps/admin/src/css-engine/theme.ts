@@ -37,12 +37,19 @@ const semanticColors = {
   // warning: colorPalette.yellow[400],
   // danger: colorPalette.red[700],
   // info: colorPalette.blue[700],
-  canvas: {
-    background: colorPalette.slate[100],
-    trim: colorPalette.slate[200],
+  backgroundColors: {
+    canvasBackgroundColor: colorPalette.slate[100],
+    surfaceBackgroundColor: colorPalette.white,
+    fieldBackgroundColor: colorPalette.slate[100],
   },
-  surface: colorPalette.white,
-  text: colorPalette.slate[800],
+  borderColors: {
+    surfaceBorderColor: colorPalette.slate[200],
+    fieldBorderColor: colorPalette.slate[200],
+  },
+  outlineColors: {
+    fieldOutlineColor: colorPalette.slate[200],
+  },
+  textColor: colorPalette.slate[800],
 };
 
 export const colors = { ...colorPalette, ...semanticColors };
@@ -87,25 +94,6 @@ const gridSystemSizes = {
   25:  "6.25rem",
 };
 
-// These tokens are required in order for the atomic classes to be generated accurately.
-const variousUnitSizes = {
-  // PIXELS
-  // These are commonly used values for styles that are NOT related to layout and don't need to be based on rem values:
-  // Examples: borderWidth, outlineWidth, boxShadows
-  "1px": "1px",
-  "2px": "2px",
-  "3px": "3px",
-  "4px": "4px",
-  "5px": "5px",
-  // PERCENTAGES
-  "100%": "100%",
-  // VIEW SIZES
-  // vw
-  "100vw": "100vw",
-  // vh
-  "100vh": "100vh",
-};
-
 const semanticSizes = {
   // 1rem (or 16px) is used in a lot of places, so `base` is an alias for that value.
   base: gridSystemSizes[4],
@@ -115,62 +103,54 @@ const semanticSizes = {
 
 export const sizes = {
   ...gridSystemSizes,
-  ...variousUnitSizes,
   ...semanticSizes,
 };
 
-// Place these in alphabetical order.
-const textualValues = {
-  block: "block",
-  inline: "inline",
-  none: "none",
-  solid: "solid",
-};
-
 const borderParts = {
-  borderWidth: sizes["1px"],
-  borderStyle: textualValues.solid,
-  borderColor: colors.canvas.trim,
-  borderRadius: sizes["5px"],
+  borderWidth: "1px",
+  borderStyle: "solid",
+  borderRadius: "5px",
 };
 
 const borderDefaults = `${borderParts.borderWidth} ${borderParts.borderStyle}`;
 
 const borders = {
-  border: `${borderDefaults} ${borderParts.borderColor}`,
-  borderPrimary: `${borderDefaults} ${colors.primary}`,
-  borderSecondary: `${borderDefaults} ${colors.secondary}`,
-  borderTertiary: `${borderDefaults} ${colors.tertiary}`,
-  borderNone: textualValues.none,
+  surfaceBorder: `${borderDefaults} ${colors.borderColors.surfaceBorderColor}`,
+  fieldBorder: `${borderDefaults} ${colors.borderColors.fieldBorderColor}`,
+  primaryBorder: `${borderDefaults} ${colors.primary}`,
+  secondaryBorder: `${borderDefaults} ${colors.secondary}`,
+  tertiaryBorder: `${borderDefaults} ${colors.tertiary}`,
   ...borderParts,
 };
 
 const outlineParts = {
-  outlineWidth: sizes["1px"],
-  outlineStyle: textualValues.solid,
-  outlineColor: colors.canvas.trim,
-  outlineOffset: sizes["2px"],
+  outlineWidth: "1px",
+  outlineStyle: "solid",
+  outlineOffset: "2px",
 };
 
 const outlineDefaults = `${outlineParts.outlineWidth} ${outlineParts.outlineStyle}`;
 
 const outlines = {
-  outline: `${outlineDefaults} ${outlineParts.outlineColor}`,
-  outlinePrimary: `${outlineDefaults} ${colors.primary}`,
-  outlineSecondary: `${outlineDefaults} ${colors.secondary}`,
-  outlineTertiary: `${outlineDefaults} ${colors.tertiary}`,
-  outlineNone: textualValues.none,
+  fieldOutline: `${outlineDefaults} ${colors.borderColors.fieldBorderColor}`,
+  primaryOutline: `${outlineDefaults} ${colors.primary}`,
+  secondaryOutline: `${outlineDefaults} ${colors.secondary}`,
+  tertiaryOutline: `${outlineDefaults} ${colors.tertiary}`,
   ...outlineParts,
 };
 
-const fontFamily = {
+const fontFamilies = {
   heading: "'Inter Variable', sans-serif",
   body: "'Inter Variable', sans-serif",
   monospace: "Courier Prime, monospace",
 };
 
 // You can set each boxShadow to a stringified boxShadow value or pass an array of boxShadow objects to the serializeBoxShadow function.
-// box-shadow: none|h-offset v-offset blur spread color |inset|initial|inherit;
+// If you want to use the object syntax along with a single boxShadow style, then you can set a single object inside the array.
+// For the string syntax, use the following guidelines to ensure that the class names are generated correctly:
+// Make sure that each boxShadow uses this format: 
+// boxShadowName: "h-offset v-offset blur spread color"
+// UPDATE: I will probably update the logic for class name generation so boxShadow classes are generated correctly no matter what format you use.
 const boxShadows = {
   // This is the string version of the `button` boxShadow:
   // button: "0 0 0 0 rgba(0, 0, 0, 0), 0 0 0 0 rgba(0, 0, 0, 0), 0 1px 2px 0 rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.08)",
@@ -187,7 +167,7 @@ const boxShadows = {
     { hOffset: 0, vOffset: 1, blur: 2,  spread: -1, color: "rgba(0, 0, 0, 0.08)" },
     { hOffset: 0, vOffset: 2, blur: 8,  spread:  0, color: "rgba(0, 0, 0, 0.1)" },
   ]),
-  popups: serializeBoxShadow([
+  popup: serializeBoxShadow([
     { hOffset: 0, vOffset: 0, blur:  0, spread: 0, color: "rgba(0, 0, 0, 0)" },
     { hOffset: 0, vOffset: 0, blur:  0, spread: 0, color: "rgba(0, 0, 0, 0)" },
     { hOffset: 0, vOffset: 0, blur:  0, spread: 1, color: "rgba(0, 0, 0, 0.08)" },
@@ -227,13 +207,11 @@ export const keyframes = {
 export const theme = {
   colors,
   sizes,
-  ...textualValues,
-  ...borders,
-  ...outlines,
-  fontFamily,
+  borders,
+  outlines,
+  fontFamilies,
   boxShadows,
   mediaQueries,
   animations,
   keyframes,
-  fields,
 };

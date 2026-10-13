@@ -140,9 +140,9 @@ Once all components are migrated, remove `@pandacss/dev` and the generated `~/st
 
 ## Files to know
 
-- `apps/admin/src/styles/css.ts` — the runtime engine; the build-time plugin reuses its generation logic
-- `apps/admin/src/styles/theme.ts` — source of all design values; must be importable in the Vite plugin context
-- `apps/admin/src/styles/mixins.ts` — uses Panda token syntax; needs rewriting before Panda is removed
+- `apps/admin/src/css-engine/css.ts` — the runtime engine; the build-time plugin reuses its generation logic
+- `apps/admin/src/css-engine/theme.ts` — source of all design values; must be importable in the Vite plugin context
+- `apps/admin/src/css-engine/mixins.ts` — uses Panda token syntax; needs rewriting before Panda is removed
 - `apps/admin/src/components/buttons/Button.tsx` — most complex migration; uses variants and `_disabled` conditions
 - `vite.config.ts` (root or admin app) — where the new plugin gets registered
 

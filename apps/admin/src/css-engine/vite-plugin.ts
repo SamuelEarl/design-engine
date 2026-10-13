@@ -1,7 +1,8 @@
 import { resolve } from "node:path";
 import { writeFileSync, existsSync } from "node:fs";
 import type { Plugin, ResolvedConfig } from "vite";
-import { elements, keyframes } from "./theme";
+import * as elementStyles from "./element-styles";
+import { keyframes } from "./theme";
 import { global } from "./global";
 import { generateGlobalCSS, generateAtomicCSS, generateKeyframesCSS } from "./engine";
 
@@ -10,11 +11,12 @@ function buildAllCSS(): string {
 
   // Collect all element recipe objects (fields, buttons.primary, etc.)
   const recipes: Record<string, unknown>[] = [];
-  for (const group of Object.values(elements)) {
+  for (const group of Object.values(elementStyles)) {
     if (group && typeof group === "object" && "base" in group) {
       // Top-level recipe (e.g. elements.fields)
       recipes.push(group as Record<string, unknown>);
-    } else if (group && typeof group === "object") {
+    }
+    else if (group && typeof group === "object") {
       // Nested recipes (e.g. elements.buttons.{primary,secondary,tertiary})
       for (const recipe of Object.values(group as Record<string, unknown>)) {
         if (recipe && typeof recipe === "object") {
@@ -36,7 +38,7 @@ export function cssEnginePlugin(): Plugin {
     name: "css-engine",
 
     configResolved(config: ResolvedConfig) {
-      outPath = resolve(config.root, "src/styles/generated.css");
+      outPath = resolve(config.root, "src/css-engine/generated.css");
       if (!existsSync(outPath)) {
         writeFileSync(outPath, "/* generated */\n", "utf-8");
       }

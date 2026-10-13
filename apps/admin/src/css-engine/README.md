@@ -28,6 +28,7 @@ A hand-rolled atomic CSS engine that replaces Panda CSS. It generates class name
 - Since CSS values are strings, every property value that is passed to `css()` should return a string instead of a Boolean, object, array, etc.
 - If a reference to a theme token returns something other than a string, then a TypeScript error will occur. For example, if `theme.colors.light` returns an object, then TypeScript will throw an error, which indicates that the value reference needs to chain another nested reference to the end (e.g. `theme.colors.light.canavasSurface`).
 - Generated atomic class names use this syntax: `css_property_key-reference_path_of_css_property_value`. This means that all values in the style object (which is passed to the `css()` function) have to be references to a token in the `theme.ts` file. In other words, property values cannot be string literals. If you need to use a value that is not defined in `theme.ts`, then define a new property value in `theme.ts` and reference it in your style object.
+- When customizing the tokens in the `theme.ts` file, it is recommended to name all parent objects with a plural form and the actual token value with a singular form. This will help you to identify whether you have set a string value in your style objects (required for CSS class generation) or an object value (throws a TypeScript error). For example: `theme.fontFamilies.body`, `theme.colors.backgroundColors.canvasBackgroundColor`
 
 ## Files
 

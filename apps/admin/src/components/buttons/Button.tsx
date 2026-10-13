@@ -1,22 +1,85 @@
 import { omit } from "solid-js";
 import type { ComponentProps } from "@solidjs/web";
-import { css, theme } from "@/css-engine";
+import { css, theme, elementStyles } from "@/css-engine";
 import type { Width } from "@/components/types";
 
-type ButtonProps = Omit<ComponentProps<"button">, "class"> & {
-  color: Exclude<keyof typeof theme.elements.buttons, "base">;
-  size?: keyof typeof theme.elements.sizes;
-  hollow?: boolean;
-  width?: Width;
-  isLoading?: boolean;
-  cssOverrides?: Record<string, unknown>;
+const { colors } = theme;
+
+const btnStyles = {
+  base: {
+    position: "relative",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    fontWeight: "normal",
+    borderRadius: theme.borders.borderRadius,
+    borderWidth: theme.borders.borderWidth,
+    borderStyle: theme.borders.borderStyle,
+    boxShadow: theme.boxShadows.button,
+    outlineWidth: theme.outlines.outlineWidth,
+    outlineStyle: theme.outlines.outlineStyle,
+    outlineColor: "transparent",
+    outlineOffset: "3px", // theme.outlines.outlineOffset,
+    cursor: "pointer",
+    transition: "outline-color 150ms ease",
+    // _hover: { outlineWidth: canvas.outline.width },
+    // _focusVisible: { outlineWidth: canvas.outline.width },
+    _disabled: elementStyles.disabledStyles,
+  },
+  primary: {
+    base: {
+      backgroundColor: colors.primary,
+      color: colors.secondary,
+      borderColor: colors.primary,
+    },
+    _hover: { outlineColor: colors.primary },
+    _focusVisible: { outlineColor: colors.primary },
+  },
+  secondary: {
+    base: {
+      backgroundColor: colors.secondary,
+      color: colors.primary,
+      borderColor: colors.secondary,
+    },
+    _hover: { outlineColor: colors.secondary },
+    _focusVisible: { outlineColor: colors.secondary },
+  },
+  tertiary: {
+    base: {
+      backgroundColor: colors.tertiary,
+      color: colors.secondary,
+      borderColor: colors.tertiary,
+    },
+    _hover: { outlineColor: colors.tertiary },
+    _focusVisible: { outlineColor: colors.tertiary },
+  },
+  white: {
+    base: {
+      backgroundColor: colors.secondary,
+      color: colors.primary,
+      borderColor: "transparent",
+    },
+    _hover: {
+      // backgroundColor: colors.slate[200],
+      // outlineColor: colors.slate[300],
+      boxShadow: theme.boxShadows.surface,
+    },
+    _active: {
+      // backgroundColor: colors.slate[200],
+      boxShadow: theme.boxShadows.surface,
+    },
+    _focusVisible: {
+      // outlineColor: colors.slate[200],
+      boxShadow: theme.boxShadows.surface,
+    },
+  },
 };
 
 const hollowBtnStyles = {
-  primary: { backgroundColor: theme.colors.transparent, color: theme.colors.primary.base },
-  secondary: { backgroundColor: theme.colors.transparent, color: theme.colors.secondary.base },
-  tertiary: { backgroundColor: theme.colors.transparent, color: theme.colors.tertiary.base },
-  white: { backgroundColor: theme.colors.transparent, color: theme.colors.secondary.contrast },
+  primary: { backgroundColor: "transparent", color: colors.primary },
+  secondary: { backgroundColor: "transparent", color: colors.secondary },
+  tertiary: { backgroundColor: "transparent", color: colors.tertiary },
+  white: { backgroundColor: "transparent", color: colors.secondary },
 };
 
 const loadingStyles = {
@@ -24,6 +87,15 @@ const loadingStyles = {
     background: "linear-gradient(currentColor 0 0) 0 100%/0% 3px no-repeat",
     animation: "loading-line 2s linear infinite",
   },
+};
+
+type ButtonProps = Omit<ComponentProps<"button">, "class"> & {
+  color: Exclude<keyof typeof btnStyles, "base">;
+  size?: keyof typeof elementStyles.elementSizes;
+  hollow?: boolean;
+  width?: Width;
+  isLoading?: boolean;
+  cssOverrides?: Record<string, unknown>;
 };
 
 export function Button(props: ButtonProps) {
@@ -37,10 +109,10 @@ export function Button(props: ButtonProps) {
       // loadingStyles (which are additional disabled styles) will be applied.
       disabled={props.isLoading || props.disabled}
       class={css(
-        theme.elements.buttons.base,
-        theme.elements.buttons[props.color],
+        btnStyles.base,
+        btnStyles[props.color],
         props.hollow ? hollowBtnStyles[props.color] : {},
-        theme.elements.sizes[props.size ?? "md"],
+        elementStyles.elementSizes[props.size ?? "md"],
         props.width ? { width: props.width } : {},
         props.isLoading ? loadingStyles : {},
         props.cssOverrides ?? {},

@@ -1,0 +1,95 @@
+import { theme } from "./theme";
+
+const { colors, sizes } = theme;
+
+
+export const disabledStyles = {
+  backgroundColor: colors.slate[100],
+  color: colors.slate[400],
+  borderColor: colors.slate[100],
+  pointerEvents: "none",
+};
+
+
+export const fieldStyles = {
+  base: {
+    backgroundColor: colors.slate[200],
+    color: colors.slate[900],
+    // fields should have the same border width as buttons so they align properly with each other.
+    // field borders will blend with the background, so no hover or focus styles.
+    border: theme.borders.fieldBorder,
+    borderRadius: theme.borders.borderRadius,
+    outlineWidth: theme.sizes[0],
+    outlineStyle: theme.outlines.outlineStyle,
+    outlineColor: colors.outlineColors.fieldOutlineColor,
+    outlineOffset: theme.outlines.outlineOffset,
+  },
+  _placeholder: { color: colors.slate[500] },
+  _hover: {
+    // outlineWidth: "1px",
+    boxShadow: theme.boxShadows.surface,
+  },
+  // --------------------------------------------------------------------------------
+  // NOTE:
+  // `:focus` (_focus) targets mouse users who click on interactive elements.
+  // `:focus-visible` (_focusVisible) keyboard users who tab to interactive elements.
+  // NOTE: For <input> and <textarea> elements, browsers treat :focus and :focus-visible almost identically because users always need to see where they are typing.
+  // --------------------------------------------------------------------------------
+  // For keyboard users who tab to interactive elements:
+  // Change the backgroundColor to transparent and add an outline.
+  _focusVisible: {
+    backgroundColor: "transparent",
+    // outlineWidth: "1px",
+    boxShadow: theme.boxShadows.surface,
+  },
+  _disabled: disabledStyles,
+};
+
+
+export const elementSizes = {
+  xs: {
+    fontSize: sizes[3],
+    padding: { y: sizes[0], x: sizes[4] },
+    gap: sizes[3],
+  },
+  sm: {
+    fontSize: sizes[4],
+    padding: { y: sizes[1], x: sizes[5] },
+    gap: sizes[4],
+  },
+  md: {
+    fontSize: sizes[4],
+    padding: { y: sizes[2], x: sizes[6] },
+    gap: sizes[4],
+  },
+  lg: {
+    fontSize: sizes[5],
+    padding: { y: sizes[3], x: sizes[7] },
+    gap: sizes[5],
+  },
+  xl: {
+    fontSize: sizes[6],
+    padding: { y: sizes[4], x: sizes[8] },
+    gap: sizes[6],
+  },
+  xsIcon: {
+    fontSize: sizes[3],
+    padding: sizes[0],
+  },
+  smIcon: {
+    fontSize: sizes[4],
+    padding: sizes[1],
+  },
+  mdIcon: {
+    fontSize: sizes[4],
+    padding: sizes[2],
+  },
+  lgIcon: {
+    fontSize: sizes[5],
+    padding: sizes[3],
+  },
+  xlIcon: {
+    fontSize: sizes[6],
+    padding: sizes[4],
+  },
+};

@@ -9,11 +9,11 @@ export const base = {
     fontSize: sizes.baseFontSize,
   },
   body: {
-    backgroundColor: colors.canvas.background,
-    fontFamily: theme.fontFamily.body,
-    fontSize: sizes["100%"],
+    backgroundColor: colors.backgroundColors.canvasBackgroundColor,
+    fontFamily: theme.fontFamilies.body,
+    fontSize: "100%",
     lineHeight: sizes[6],
-    color: colors.text,
+    color: colors.textColor,
     fontWeight: "normal",
     scrollBehavior: "smooth",
     // Reserves space for the scrollbar so 100vw and the page content don't shift when a scrollbar appears.
@@ -21,28 +21,28 @@ export const base = {
     // For bookmark links: Put some margin above every section with an `id` attribute so the headings don't get hidden behind the header when a user clicks on a bookmark link.
     "& [id]": {
       // TODO: If you change the height of the header (mostly for desktop screens), then set the first value in this calc() function to match the height of your header.
-      scrollMarginTop: "calc(60px + 15px)",
+      scrollMarginTop: `calc(${sizes[15]} + ${sizes.base})`,
     },
     // -----------------
     // Scrollbar styles
     // -----------------
     "&::-webkit-scrollbar": {
-      width: "7px",
+      width: sizes[2],
     },
     "&::-webkit-scrollbar-track": {
-      backgroundColor: canvas.backgroundColor,
+      backgroundColor: colors.backgroundColors.canvasBackgroundColor,
     },
     "&::-webkit-scrollbar-thumb": {
-      backgroundColor: colors.tertiary.base,
+      backgroundColor: colors.tertiary,
     },
     "&::-webkit-scrollbar-thumb:hover": {
-      backgroundColor: `color-mix(in srgb, ${colors.tertiary.base}, white 20%)`,
+      backgroundColor: `color-mix(in srgb, ${colors.tertiary}, white 20%)`,
       cursor: "pointer",
     },
   },
   "h1, h2, h3, h4, h5, h6": {
     marginBottom: sizes.base,
-    fontFamily: canvas.fonts.family.heading,
+    fontFamily: theme.fontFamilies.heading,
     // TODO: I might use a slightly darker color for the headings. But I also might try a different fontFamily entirely.
     color: colors.slate[950],
     fontWeight: "bold",
@@ -55,10 +55,7 @@ export const base = {
   "ul, ol": {
     listStylePosition: "outside",
     // This margin style will keep the space between <li> elements equal, even if those <li> elements are nested.
-    margin: {
-      y: sizes[4],
-      x: sizes[0],
-    },
+    margin: `${sizes[4]} ${sizes[0]}`,
     paddingLeft: sizes[8],
   },
   ul: { listStyleType: "disc" },
@@ -70,19 +67,16 @@ export const base = {
     marginBottom: sizes[4],
   },
   hr: {
-    margin: {
-      y: sizes[8],
-      x: sizes[0],
-    },
-    border: theme.borderNone,
-    borderTop: canvas.border,
+    margin: `${sizes[8]} ${sizes[0]}`,
+    border: "none",
+    borderTop: theme.borders.surfaceBorder,
   },
   // <pre> or triple backticks.
   "pre, code": {
-    fontFamily: canvas.fonts.family.monospace,
+    fontFamily: theme.fontFamilies.monospace,
     lineHeight: sizes[7],
-    borderRadius: canvas.borderRadius.base,
-    backgroundColor: canvas.backgroundColor,
+    borderRadius: theme.borders.borderRadius,
+    backgroundColor: colors.backgroundColors.fieldBackgroundColor,
   },
   pre: {
     padding: sizes[2],
@@ -99,7 +93,8 @@ export const base = {
   
 };
 
-
+// I might extract these table styles out into a separate component, 
+// so I am keeping the styles separate here for now.
 const tables = {
   // Usage: <div class="responsive-table">
   ".responsive-table": {
@@ -111,7 +106,7 @@ const tables = {
     borderCollapse: "collapse",
   },
   tr: {
-    borderBottom: canvas.border,
+    borderBottom: theme.borders.fieldBorder,
   },
   "tbody tr:last-child": {
     borderBottom: "none",
