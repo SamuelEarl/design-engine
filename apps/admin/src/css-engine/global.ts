@@ -9,7 +9,7 @@ export const base = {
     fontSize: sizes.baseFontSize,
   },
   body: {
-    backgroundColor: colors.backgroundColors.canvasBackgroundColor,
+    backgroundColor: colors.pageColors.canvasBackgroundColor,
     fontFamily: theme.fontFamilies.body,
     fontSize: "100%",
     lineHeight: sizes[6],
@@ -30,7 +30,7 @@ export const base = {
       width: sizes[2],
     },
     "&::-webkit-scrollbar-track": {
-      backgroundColor: colors.backgroundColors.canvasBackgroundColor,
+      backgroundColor: colors.pageColors.canvasBackgroundColor,
     },
     "&::-webkit-scrollbar-thumb": {
       backgroundColor: colors.tertiary,
@@ -76,7 +76,7 @@ export const base = {
     fontFamily: theme.fontFamilies.monospace,
     lineHeight: sizes[7],
     borderRadius: theme.borders.borderRadius,
-    backgroundColor: colors.backgroundColors.fieldBackgroundColor,
+    backgroundColor: colors.pageColors.canvasBackgroundColor,
   },
   pre: {
     padding: sizes[2],

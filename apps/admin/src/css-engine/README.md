@@ -25,10 +25,13 @@ A hand-rolled atomic CSS engine that replaces Panda CSS. It generates class name
     />
     ```
     - Each value in a style object references a token from the `theme.ts` file.
-- Since CSS values are strings, every property value that is passed to `css()` should return a string instead of a Boolean, object, array, etc.
+- Every TypeScript propery key/value pair in a style object must convert to its CSS equivalent. 
+    - Property Keys: Any property keys that are normally written in kebab-case in CSS must be written in camelCase in TypeScript (e.g. `background-color` > `backgroundColor`, `font-family` > `fontFamily`) so that the TypeScript version can be converted to the correct CSS equivalent. All other property keys (that are not written in kebab-case) must be written as they are normally written in CSS.
+    - Property Values: All values must be written as strings. References to anything other than a string (e.g. object, array, Boolean) will cause errors.
+    - I will create a linter to check for proper key and value names as well as other selectors (e.g. "& [id]", "h1, h2, h3, h4, h5, h6"). Or maybe Panda CSS already has one that will work for this project that I can copy and tweak.
 - If a reference to a theme token returns something other than a string, then a TypeScript error will occur. For example, if `theme.colors.light` returns an object, then TypeScript will throw an error, which indicates that the value reference needs to chain another nested reference to the end (e.g. `theme.colors.light.canavasSurface`).
 - Generated atomic class names use this syntax: `propertyKey_propertyValue`.
-- When customizing the tokens in the `theme.ts` file, it is recommended to name all parent objects with a plural form and the actual token value with a singular form. This will help you to identify whether you have set a string value in your style objects (required for CSS class generation) or an object value (throws a TypeScript error). For example: `theme.fontFamilies.body`, `theme.colors.backgroundColors.canvasBackgroundColor`
+- When customizing the tokens in the `theme.ts` file, it is recommended to name all parent objects with a plural form and the actual token value with a singular form. This will help you to identify whether you have set a string value in your style objects (required for CSS class generation) or an object value (throws a TypeScript error). For example: `theme.fontFamilies.body`, `theme.colors.pageColors.canvasBackgroundColor`
 
 ## Files
 
@@ -191,7 +194,7 @@ The property key and value are separated by a single underscore.
 **Property value**
 
 - If the value matches a theme token, it is replaced with the token name. Token path segments are joined with hyphens: `slate-200`, `size-4`, `boxShadows-surface`.
-- If the value has no matching token, the raw CSS value is used with spaces replaced by hyphens: `0.25rem-0.75rem`.
+- If the value has no matching token, it is wrapped in square brackets with spaces replaced by hyphens: `[0.25rem-0.75rem]`.
 
 **Variants**
 
@@ -204,11 +207,13 @@ Examples from the project:
 | --------------------- | ---------- |
 | `backgroundColor: colors.slate[200]` | `backgroundColor_slate-200` |
 | `outlineWidth: theme.sizes[0]` | `outlineWidth_size-0` |
-| `borderRadius: theme.borders.borderRadius` | `borderRadius_5px` |
+| `borderRadius: theme.borders.borderRadius` | `borderRadius_borders-borderRadius` |
 | `boxShadow: theme.boxShadows.surface` | `boxShadow_boxShadows-surface` |
 | `padding: { v: theme.sizes[1], h: theme.sizes[3] }` | `paddingTop_size-1 paddingBottom_size-1 paddingLeft_size-3 paddingRight_size-3` |
 | `padding: { t: sizes[1], b: sizes[2], l: sizes[3], r: sizes[4] }` | `paddingTop_size-1 paddingBottom_size-2 paddingLeft_size-3 paddingRight_size-4` |
-| `` padding: `${theme.sizes[1]} ${theme.sizes[3]}` `` | `padding_0.25rem-0.75rem` |
-| `_hover: { outlineWidth: "1px" }` | `hover__outlineWidth_1px` |
+| `` padding: `${theme.sizes[1]} ${theme.sizes[3]}` `` | `padding_[0.25rem-0.75rem]` |
+| `_hover: { outlineWidth: "1px" }` | `hover__outlineWidth_borders-borderWidth` |
 | `_focusVisible: { backgroundColor: "transparent" }` | `focusVisible__backgroundColor_transparent` |
 | `padding: { v: sizes[2] }` (expanded) | `paddingTop_size-2 paddingBottom_size-2` |
+
+*NOTE: The `tokenMap` uses first-write-wins, so `"1px"` enters the map via `borders.borderWidth` before `outlines.outlineWidth` is processed. Writing `outlineWidth: "1px"` and `outlineWidth: theme.outlines.outlineWidth` both produce `outlineWidth_borders-borderWidth` — same value, same class name.*

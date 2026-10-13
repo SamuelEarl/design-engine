@@ -5,6 +5,7 @@ import type { Width } from "@/components/types";
 
 const { colors } = theme;
 
+// TODO: All of the button styles should probably be defined inside the button component and they can be exported from there and used in the Link component also (for the useBtnStyles prop).
 const btnStyles = {
   base: {
     position: "relative",

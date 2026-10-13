@@ -33,17 +33,10 @@ const semanticColors = {
   // warning: colorPalette.yellow[400],
   // danger: colorPalette.red[700],
   // info: colorPalette.blue[700],
-  backgroundColors: {
-    canvasBackgroundColor: colorPalette.slate[100],
+  pageColors: {
+    canvasBackgroundColor: colorPalette.slate[200],
     surfaceBackgroundColor: colorPalette.white,
-    fieldBackgroundColor: colorPalette.slate[100],
-  },
-  borderColors: {
     surfaceBorderColor: colorPalette.slate[200],
-    fieldBorderColor: colorPalette.slate[200],
-  },
-  outlineColors: {
-    fieldOutlineColor: colorPalette.slate[200],
   },
   textColor: colorPalette.slate[800],
 };
@@ -111,8 +104,8 @@ const borderParts = {
 const borderDefaults = `${borderParts.borderWidth} ${borderParts.borderStyle}`;
 
 const borders = {
-  surfaceBorder: `${borderDefaults} ${colors.borderColors.surfaceBorderColor}`,
-  fieldBorder: `${borderDefaults} ${colors.borderColors.fieldBorderColor}`,
+  surfaceBorder: `${borderDefaults} ${colors.pageColors.surfaceBorderColor}`,
+  fieldBorder: `${borderDefaults} ${colors.pageColors.canvasBackgroundColor}`,
   primaryBorder: `${borderDefaults} ${colors.primary}`,
   secondaryBorder: `${borderDefaults} ${colors.secondary}`,
   tertiaryBorder: `${borderDefaults} ${colors.tertiary}`,
@@ -128,7 +121,7 @@ const outlineParts = {
 const outlineDefaults = `${outlineParts.outlineWidth} ${outlineParts.outlineStyle}`;
 
 const outlines = {
-  fieldOutline: `${outlineDefaults} ${colors.borderColors.fieldBorderColor}`,
+  fieldOutline: `${outlineDefaults} ${colors.pageColors.canvasBackgroundColor}`,
   primaryOutline: `${outlineDefaults} ${colors.primary}`,
   secondaryOutline: `${outlineDefaults} ${colors.secondary}`,
   tertiaryOutline: `${outlineDefaults} ${colors.tertiary}`,
