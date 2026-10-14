@@ -39,11 +39,13 @@ A hand-rolled atomic CSS engine that replaces Panda CSS. It generates class name
 - `engine.ts` — core class name and CSS generation logic
 - `element-styles.ts` — element style objects used at build time
 - `global.ts` — global and base CSS styles
-- `generated.css` — build-time generated CSS output; do not edit by hand
+- `css/main.css` — entry point imported by `App.tsx`; imports `preflight.css` and `generated.css`
+- `css/generated.css` — build-time generated CSS output; do not edit by hand
+- `css/preflight.css` — CSS reset/preflight styles
 - `theme.ts` — design tokens: colors, sizes, borders, shadows, etc.
 - `mappings.ts` — property aliases, expansions, and pseudo-selectors
 - `utils.ts` — utility functions (e.g. `serializeBoxShadow`)
-- `vite-plugin.ts` — vite plugin that writes `generated.css` at build time
+- `vite-plugin.ts` — vite plugin that writes `css/generated.css` at build time
 - `index.ts` — re-exports everything
 
 ## How css() works

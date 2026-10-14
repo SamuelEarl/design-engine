@@ -38,7 +38,7 @@ export function cssEnginePlugin(): Plugin {
     name: "css-engine",
 
     configResolved(config: ResolvedConfig) {
-      outPath = resolve(config.root, "src/css-engine/generated.css");
+      outPath = resolve(config.root, "src/css-engine/css/generated.css");
       if (!existsSync(outPath)) {
         writeFileSync(outPath, "/* generated */\n", "utf-8");
       }
