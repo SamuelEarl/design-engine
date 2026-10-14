@@ -150,9 +150,7 @@ Once all components are migrated, remove `@pandacss/dev` and the generated `~/st
 ## Additional TODO Items
 
 * `cssOverrides` prop that will be passed as the second param to the css() function (or maybe a third param or even later?).
-* I need to add support for media queries and determine how I want to include those. I like the `@md` syntax, but I will have to wrap the key in quotes, like this: `"@md"`.
-* Incorporate autoprefixer (or an equivalent). See what other PostCSS plugins I should incorporate from my `postcss.config.ts` files. Or maybe I could use LightningCSS instead of PostCSS.
+* Incorporate autoprefixer (or an equivalent). See what other PostCSS plugins I should incorporate. Or maybe I could use LightningCSS instead of PostCSS.
 * Is there a way to tie PostCSS (or LightningCSS) into my CSS Engine so I can take advantage of the plugins?
 * Shorthand vs. Longhand Resolution: StyleX understands CSS properties. If you merge a generic style like margin with a specific one like marginTop, StyleX always ensures the more specific property wins (marginTop), regardless of what order you wrote them in.
-* Create a preflight.ts or normalize.ts file.
-* Read the notes above the `boxShadow` definitions in `theme.ts`. I should probably update the logic for class name generation so `boxShadow` classes are generated correctly no matter what order the values are passed in the string format.
+* Read the notes above the `boxShadow` definitions in `theme.ts`. Should I update the logic for class name generation so `boxShadow` classes are generated correctly no matter what order the values are passed in the string format?
