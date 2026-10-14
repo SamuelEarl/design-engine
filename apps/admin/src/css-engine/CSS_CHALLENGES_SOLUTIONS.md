@@ -1,4 +1,4 @@
-# CSS Challenges
+# CSS Challenges & (Possible) Solutions
 
 _I might add this to the README file. Or maybe I will reference it in the README so these notes don't accidentally get overwritten._
 
@@ -95,7 +95,7 @@ TODO: Clean up the following notes, which describe reasons for using a framework
         * Atomic classes are global class names in a global stylesheet. They avoid conflicts because the same class always means the same declaration.
 
 
-## Scoped Styles vs Atomit Styles
+## Scoped Styles vs Atomic Styles
 
 How do scoped CSS and atomic classes differ in how they address specificity and cascading issues, which often lead to unwanted style conflicts and overrides?
 

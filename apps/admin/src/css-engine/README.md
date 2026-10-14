@@ -114,6 +114,95 @@ The injected CSS rule:
 .hover__outlineWidth_1px:hover { outline-width: 1px }
 ```
 
+## Fonts
+
+> Planned. The engine does not generate `@font-face` rules yet. Today `App.tsx` imports `@fontsource-variable/inter` directly.
+
+Fonts follow the same rule as style objects: TypeScript that mirrors CSS one-to-one.
+
+### The CSS being generated
+
+A browser loads a custom font through an `@font-face` rule:
+
+```css
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-weight: 100 900;          /* variable font: every weight in one file */
+  font-display: swap;            /* show fallback text until the font loads */
+  src: url(./files/inter-latin-wght-normal.woff2) format('woff2-variations');
+  unicode-range: U+0000-00FF, U+0131, ...;   /* only download for these characters */
+}
+```
+
+Fontsource packages split a font into one file per alphabet (latin, latin-ext, cyrillic, greek, ...). The `unicode-range` descriptor tells the browser to download a file only when the page uses those characters. Each file needs its own `@font-face` rule.
+
+### Declaring a font in theme.ts
+
+Each `@font-face` rule is an object with camelCase descriptor keys. csstype's `AtRule.FontFace` type catches key typos in the editor.
+
+```ts
+import type { AtRule } from "csstype";
+
+const inter = {
+  fontFamily: "Inter Variable",
+  fontStyle: "normal",
+  fontWeight: "100 900",
+  fontDisplay: "swap",
+} satisfies AtRule.FontFace;
+
+export const fontFaces: AtRule.FontFace[] = [
+  {
+    ...inter,
+    src: "url(@fontsource-variable/inter/files/inter-latin-wght-normal.woff2) format('woff2-variations')",
+    unicodeRange: "U+0000-00FF, U+0131, U+0152-0153, ...",
+  },
+  {
+    ...inter,
+    src: "url(@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2) format('woff2-variations')",
+    unicodeRange: "U+0100-02BA, U+02BD-02C5, ...",
+  },
+];
+```
+
+The admin app loads the latin and latin-ext files. Together they cover English and Western and Central European accented letters. Other alphabets render in the fallback font. Copy the exact `unicodeRange` values from the package's `index.css`.
+
+### Using a font
+
+Build each font stack from the declared family name, so the name is typed in one place:
+
+```ts
+const fontFamilies = {
+  heading: `'${inter.fontFamily}', sans-serif`,
+  body:    `'${inter.fontFamily}', sans-serif`,
+};
+```
+
+Style objects then use `theme.fontFamilies.body` like any other token.
+
+### Monospace font
+
+The theme ships without a monospace font. `<pre>` and `<code>` use the browser's built-in monospace font until you add one. To add one, declare its files in `fontFaces` and add a `monospace` stack:
+
+```ts
+const fontFamilies = {
+  heading: `'${inter.fontFamily}', sans-serif`,
+  body:    `'${inter.fontFamily}', sans-serif`,
+  monospace: `'${jetBrainsMono.fontFamily}', monospace`,
+};
+```
+
+`global.ts` sets `fontFamily` on `pre` and `code` only when `fontFamilies.monospace` exists.
+
+### What the engine does
+
+1. The Vite plugin writes each `fontFaces` entry as an `@font-face` rule at the top of `css/generated.css`.
+2. `generated.css` is imported through `main.css`, so Vite processes its `url(...)` paths. Vite copies each `.woff2` file into the build with a hashed name and rewrites the URL. If Vite can't resolve a package path inside `url()`, the plugin resolves it to a file path first. The `theme.ts` syntax is the same either way.
+3. css-tree validates each descriptor value, the same as style values.
+4. The build fails if the first name in a `fontFamilies` stack has no matching `fontFaces` entry and isn't a generic family (`serif`, `sans-serif`, `monospace`, `ui-monospace`, `system-ui`, ...).
+
+Fontsource packages stay installed only as the source of the font files. Do not also import them in `App.tsx`, or the font is declared twice.
+
 ## Adding CSS property support
 
 All mappings live in `mappings.ts`. There are two types.
