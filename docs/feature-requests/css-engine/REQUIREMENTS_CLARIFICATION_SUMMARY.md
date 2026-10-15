@@ -1,8 +1,18 @@
+Session Date: 14 Oct 2026
+
 # CSS engine requirements clarification summary
 
 Source: `docs/feature-requests/css-engine/FEATURE_REQUEST.md`
 Engine: `apps/admin/src/css-engine`
-Date: 2026-10-13
+PRD: [#17](https://github.com/SamuelEarl/headless-horseman-solidjs/issues/17)
+
+This file covers two sessions:
+- **Session 1 (13 Oct 2026)** set the original scope: validation, standard property names, dark mode, and theme fonts. PRD #17 was written from it.
+- **Session 2 (14 Oct 2026)** brought source scanning into scope, so all CSS is generated at build time. It replaces a few session 1 decisions. Each one is marked **Replaced in session 2** where it appears.
+
+Where the two sessions conflict, session 2 wins.
+
+# Session 1 (13 Oct 2026)
 
 ## Problem
 
@@ -49,7 +59,7 @@ It also parses selectors. Running it in the Vite plugin checks the final values 
 
 - **Two color layers.** The palette (primitive tokens) holds raw colors named by appearance (`slate[200]`, `brand[600]`) and is the same in every mode. Brand colors live here. Semantic tokens are named by job (`canvas`, `surface`, `text`, `primary`) and point at palette colors. Only semantic tokens change per mode, and components use only semantic tokens.
 - **Dark mode is not inverted light mode.** Use dark gray instead of pure black. Show elevation with lighter surfaces instead of shadows. Use a lighter shade of brand colors on dark backgrounds. Use off-white text. Check WCAG contrast in both modes (4.5:1 body text, 3:1 UI parts).
-- **Switching.** `prefers-color-scheme` follows the OS. A toggle saves an override and sets `<html data-theme="...">`. An inline script in `index.html` applies it before first paint to avoid a flash of the wrong theme. `color-scheme` makes native controls and scrollbars match.
+- **Switching.** `prefers-color-scheme` follows the OS. A toggle saves an override and sets `<html data-theme="...">`. An inline script applies it before first paint to avoid a flash of the wrong theme. `color-scheme` makes native controls and scrollbars match.
 - **Theme file shape across design systems.** Panda, Chakra v3, and StyleX `defineVars` put light and dark values side by side per token. GitHub Primer, Material 3, Radix Colors, and shadcn/Tailwind setups use separate objects or blocks per mode. Separate objects scale better past two themes.
 
 ## Decisions
@@ -58,7 +68,7 @@ It also parses selectors. Running it in the Vite plugin checks the final values 
 
 - `csstype` types `css()` arguments in the editor. It catches unknown keys and non-string values.
 - The `css-tree` lexer validates every resolved declaration and every selector in the Vite plugin, and the build fails on any error.
-- A dev-only runtime check in `css()` runs the same validation on inline `css()` calls. The plugin can't see those calls until source scanning (TODOS item 2) exists.
+- ~~A dev-only runtime check in `css()` runs the same validation on inline `css()` calls. The plugin can't see those calls until source scanning (TODOS item 2) exists.~~ **Replaced in session 2.** The scanner lets the plugin see every `css()` call, so the build validates everything, and css-tree never ships to the browser. See session 2, decision 6.
 - No ESLint plugin in this feature. A linter may come later, only for policy rules such as requiring theme tokens.
 
 Rejected: types plus a linter only, because a linter can't see resolved theme values. Also rejected: building a linter from the start.
@@ -73,12 +83,14 @@ Rejected: types plus a linter only, because a linter can't see resolved theme va
 
 Types require `string`, and css-tree checks validity. Raw values like `"100%"` or `"#282c34"` are allowed. Using theme tokens stays a convention. Rejected: tokens-only typing, because composite strings and `calc()` would all need an escape-hatch wrapper.
 
+Session 2 adds a limit: a value can't come from a prop or signal. See session 2, decision 3.
+
 ### 4. Light/dark: palette plus semantic tokens as CSS variables, with a light/dark/system toggle
 
 - The palette is shared across modes. Semantic tokens change per mode.
 - The plugin emits `:root` variables for light, a `[data-theme="dark"]` block, and a `@media (prefers-color-scheme: dark)` block for System.
 - In style objects, semantic tokens resolve to `var(--colors-<name>)`. Class names stay the same across modes, for example `backgroundColor_canvas` with `background-color: var(--colors-canvas)`.
-- An inline script in `index.html` applies the saved choice before first paint. `color-scheme` is set per mode.
+- An inline script applies the saved choice before first paint. `color-scheme` is set per mode. **Replaced in session 2:** the script goes in `apps/admin/src/Document.tsx`, not `index.html`. There is no `index.html`, and `Document.tsx` renders the HTML shell.
 - `primary: black` and `secondary: white` describe appearance, not job. Rename or repoint them by role.
 
 Rejected: `light-dark()` values, because the function works only for colors, produces long class names, and is harder to read in DevTools.
@@ -109,7 +121,7 @@ css({ backgroundColor: theme.colors.canvas });
 // resolves to "var(--colors-canvas)"
 ```
 
-Trade-off: a token's light and dark values sit in two places, so comparing contrast means checking both. A build-time contrast check can cover this later.
+Trade-off: a token's light and dark values sit in two places, so comparing contrast means checking both. A build-time contrast check can cover this later (#23).
 
 ### 6. Toggle UI: icon button in the nav bar with a Light / Dark / System menu
 
@@ -122,7 +134,7 @@ Rejected: a cycle button (users can't see the options), a toggle on the login sc
 ### 7. Persistence: localStorage now, account later
 
 - **This feature (UI slice):** the choice is saved in `localStorage`, and the pre-paint script reads it. No API or DB work. Stub seam: `localStorage` stands in for the User record. A new device starts on System.
-- **Later API + DB slice:** save the choice on the User record and sync it across devices. `localStorage` stays as the pre-paint cache. The rule for when the account value and the local value disagree is settled in that slice.
+- **Later API + DB slice (#18):** save the choice on the User record and sync it across devices. `localStorage` stays as the pre-paint cache. The rule for when the account value and the local value disagree is settled in that slice.
 
 ### 8. Fonts: theme.ts declares `@font-face` rules and the plugin generates them
 
@@ -145,37 +157,263 @@ The full syntax is documented in the "Fonts" section of `apps/admin/src/css-engi
 - `fontFamilies.monospace` is optional. Developers who customize `theme.ts` in their own deployment add one by declaring it in `fontFaces`.
 - `global.ts` sets `fontFamily` on `pre` and `code` only when `fontFamilies.monospace` exists. Otherwise the browser's built-in monospace font applies.
 
-### 10. The dev runtime check throws
+### 10. ~~The dev runtime check throws~~ (replaced in session 2)
 
-When `css()` finds an invalid key, value, or selector in dev, it throws an error naming the property, the value, and css-tree's reason. Vite's error overlay shows it. The check and css-tree are removed from production builds through `import.meta.env.DEV`.
+~~When `css()` finds an invalid key, value, or selector in dev, it throws an error naming the property, the value, and css-tree's reason. Vite's error overlay shows it. The check and css-tree are removed from production builds through `import.meta.env.DEV`.~~
+
+**Replaced in session 2** by the class-exists check. See session 2, decision 6.
 
 ## Slices
 
-Build in this order. Each slice can merge on its own, and each later slice is checked by the earlier ones.
+**Replaced in session 2.** See session 2, decision 8 for the current seven-slice order. Session 1's five slices map onto it as follows:
 
-1. **Standard keys and types.** Add `csstype` as a direct devDependency. Type `css()`, `cssOverrides`, `global.ts`, and `element-styles.ts` with csstype `Properties<string>` plus the engine keys, with values limited to `string`. Delete `propertyAliases` and `propertyExpansions`. Switch to `paddingBlock`, `paddingInline`, `marginBlock`, and `marginInline`. Update the README sections on aliases, expansions, and `{ v, h }`.
-2. **Validation.** Add `css-tree`. Validate every resolved declaration and selector in `vite-plugin.ts` `buildAllCSS()` and fail the build. Run the same check inside `css()` behind `import.meta.env.DEV`, and throw.
-3. **Fonts.** Add `fontFaces` to `theme.ts` (latin and latin-ext). Generate `@font-face` rules in `engine.ts` and `vite-plugin.ts`. Add the font-stack check. Remove the Fontsource import from `App.tsx`. Make `monospace` optional in `global.ts`.
-4. **Palette and semantic split.** Split `theme.ts` colors into `palette` and a `light` semantic object. The plugin emits `:root` variables, and semantic tokens resolve to `var(--colors-<name>)`. Update `buildTokenMap()` in `engine.ts` so those values map to short class names. Repoint `primary` and `secondary` by role. The UI should look unchanged.
-5. **Dark mode and toggle.** Add `dark: typeof light`. The plugin emits the `[data-theme="dark"]` and `@media (prefers-color-scheme: dark)` blocks plus `color-scheme`. Add the nav bar icon button and Light/Dark/System menu in `LayoutRoot`. Save the choice in `localStorage`, and add the pre-paint inline script to `index.html`.
+| Session 1 slice | Session 2 slice | Change |
+|---|---|---|
+| 1. Standard keys and types | 1 | Adds the branded `ClassNames` return type |
+| 2. Validation | 2 | Drops the runtime css-tree check in `css()` |
+| (none) | 3. Merge and layers | New |
+| (none) | 4. Static extraction | New |
+| 3. Fonts | 5 | Unchanged |
+| 4. Palette and semantic split | 6 | Unchanged |
+| 5. Dark mode and toggle | 7 | Pre-paint script in `Document.tsx` |
 
-## Out of scope
+## Out of scope (session 1, updated)
 
-- Source scanning of inline `css()` calls (TODOS item 2)
-- A `cva()` equivalent for variants
-- Migrating `Button.tsx`, `Card.tsx`, and `AuthShell.tsx` off Panda
-- An ESLint plugin
-- Saving the theme preference on the User record
-- A build-time contrast check
+- ~~Source scanning of inline `css()` calls (TODOS item 2)~~ **Now in scope** as session 2's slice 4. #19 is closed.
+- A `cva()` equivalent for variants (#20)
+- ~~Migrating `Button.tsx`, `Card.tsx`, and `AuthShell.tsx` off Panda~~ **Stale.** All three already import `css` from `@/css-engine`. Removing `pandacss()` from the Vite config is in session 2's slice 3. #21 is closed.
+- An ESLint plugin (#22)
+- Saving the theme preference on the User record (#18)
+- A build-time contrast check (#23)
 
-## Verification
+Session 2 adds:
+- A StyleX-style helper for dynamic values (#24)
+- Compiling style objects to class names at build time, the StyleX approach (#25)
+
+## Verification (session 1 slice numbers)
 
 - **Slice 1:** `pnpm --filter @headless-horseman/admin typecheck` fails on `backgroundColr` and on an object value like `theme.colors.pageColors`, and passes on the migrated code.
-- **Slice 2:** `pnpm build` fails on `width: "10pxx"` in `global.ts` and on a malformed selector. In `pnpm dev`, an invalid inline `css()` value shows Vite's error overlay. Vitest unit tests cover the validator.
-- **Slice 3:** the built `dist` folder contains hashed `.woff2` files and `@font-face` rules. DevTools Network shows Inter loading. A `fontFamilies` name with no `fontFaces` entry fails the build.
-- **Slice 4:** `generated.css` contains `:root` variables, and classes like `backgroundColor_canvas` use `var(--colors-canvas)`. The UI looks unchanged.
-- **Slice 5:** the toggle switches modes in the browser. A reload keeps the choice with no flash. System follows the OS setting. The login screen follows the saved mode.
+- **Slice 2:** `pnpm build` fails on `width: "10pxx"` in `global.ts` and on a malformed selector. Vitest unit tests cover the validator. ~~In `pnpm dev`, an invalid inline `css()` value shows Vite's error overlay.~~ **Replaced in session 2:** in `pnpm dev`, an invalid inline value fails the plugin on save, and the class-exists check covers anything the scanner missed.
+- **Slice 3 (now 5):** the built `dist` folder contains hashed `.woff2` files and `@font-face` rules. DevTools Network shows Inter loading. A `fontFamilies` name with no `fontFaces` entry fails the build.
+- **Slice 4 (now 6):** `generated.css` contains `:root` variables, and classes like `backgroundColor_canvas` use `var(--colors-canvas)`. The UI looks unchanged.
+- **Slice 5 (now 7):** the toggle switches modes in the browser. A reload keeps the choice with no flash. System follows the OS setting. The login screen follows the saved mode.
 
 ## Domain docs
 
 No `CONTEXT.md` changes. Every resolved term is a CSS engine detail, not domain language. No ADRs. None of the decisions met all three criteria (hard to reverse, surprising without context, and the result of a real trade-off).
+
+# Session 2 (14 Oct 2026)
+
+## Goal
+
+Bring source scanning of inline `css()` calls (formerly enhancement #19) into PRD #17. All CSS should come from one generated stylesheet in dev and prod, so styles behave the same in every environment and work with SSR. The session also answered how Panda and StyleX get CSS into the browser and how they handle dynamic values.
+
+## Decisions
+
+### 1. All CSS is generated at build time
+
+`css()` never writes CSS rules in the browser, in dev or prod. The plugin writes every rule into `generated.css`. In dev it rewrites the file on save, and Vite sends a CSS-only update. This also fixes the TODOS limit where editing an inline style in a root component like `App.tsx` needed a full reload.
+
+Rejected:
+- **Running the app to collect the CSS from each `css()` call.** It only collects code paths that ran, so any branch that didn't run during collection ships unstyled with no error. Scanning over-collects, which costs a few bytes. Running the code under-collects, which breaks UI.
+- **Keeping rules written in the browser plus SSR collection** (the Emotion approach). It's simpler, but it isn't one static file and it doesn't validate inline calls at build time.
+- **A scanner with a runtime fallback.** It means two systems, and dev, prod, and SSR could differ again.
+- **vanilla-extract-style modules for all styles.** The user wants to keep inline `css()` and `cssOverrides`.
+
+### 2. Two sources of styles
+
+**Inline styles: the literal-only scanner.** It reads every `.ts` and `.tsx` file under `src/` and covers:
+- object literals and string literals in `css()` calls
+- `cssOverrides={{...}}` JSX attributes, read where the parent writes them
+- `const` objects in the same file that those calls use, such as `btnStyles` in `Button.tsx`
+
+Allowed expressions are literals, `theme.*` references, ternaries, `&&`, and lookups by key on an object literal or a same-file `const`. Every branch and every key is generated.
+
+The scanner doesn't follow imports, with two exceptions:
+- `theme` from `@/css-engine` resolves to its real values.
+- Exports of style modules resolve to their real values, because the plugin has already run those modules.
+
+Calls to local helper functions aren't followed. A `css()` call that uses an object imported from any other kind of file fails the build with "move this style to a `.styles.ts` file".
+
+The scanner uses the TypeScript compiler API, which is already a devDependency and gives file and line numbers. The theme is evaluated by running it, not by reading its source, so helpers like `serializeBoxShadow()` keep working (this is the hybrid approach from the session). StyleX uses similar limits: its style objects may contain only literals and simple constants.
+
+**Shared styles: style modules.**
+- Any file matching a glob is a style module. The glob is a plugin option and defaults to `src/**/*.styles.ts`. In dev the plugin watches for new files.
+- The plugin imports each style module in Node and walks all its exports.
+- An object is a **style** if it has a CSS property key with a string value, or an engine key (`base`, `_`-prefixed pseudo-states, `@`-prefixed breakpoints). Otherwise it's a **group**, and the walk looks inside it. This replaces today's check for a `base` key, which skips `disabledStyles` because it has no `base`.
+- Rename `element-styles.ts` to `elements.styles.ts`.
+- `theme.ts` and `global.ts` keep their names. They are config files the plugin loads by name. `theme.ts` holds tokens, and `global.ts` holds selector rules written into the `base` layer.
+
+Prototype from the session, showing how the walk classifies exports:
+
+```ts
+// elements.styles.ts
+export const disabledStyles = { backgroundColor: colors.slate[100], pointerEvents: "none" }; // style
+export const fieldStyles = { base: { ... }, _focus: { ... } };                              // style
+export const elementSizes = { sm: { ... }, md: { ... }, lg: { ... } };                       // group
+```
+
+### 3. Dynamic values
+
+A prop or signal in a style value fails the build. The error names the file, the line, the expression, and the two fixes. There are no exceptions, and there's no `staticCss` list. A `staticCss` list would need a way to mark a call as covered, which brings the confusion back.
+
+Example error from the session:
+
+```
+css-engine: can't resolve a style value at build time
+  src/components/ProgressBar.tsx:8:28
+  width: `${pct()}%`
+  The value depends on pct(), which is only known at runtime.
+  Fix: use a CSS variable set in `style`, or a lookup object.
+```
+
+**Fix A: a CSS variable in `style`.** Use it for open-ended values such as percentages, pixel positions, and colors a user picks. It works with SSR because the server renders the `style` attribute.
+
+```tsx
+<div class={css({ width: "var(--progress)" })} style={{ "--progress": `${pct()}%` }} />
+```
+
+**Fix B: a lookup object.** Use it when the value comes from a fixed set. `satisfies` makes the typecheck fail if the union gains a value with no style.
+
+```ts
+// elements.styles.ts, shared by Button and Input
+export const widthStyles = {
+  "auto":        { width: "auto" },
+  "100%":        { width: "100%" },
+  "fit-content": { width: "fit-content" },
+} satisfies Record<Width, Style>;
+
+// Button.tsx and Input.tsx replace `props.width ? { width: props.width } : {}` with:
+css(..., props.width && widthStyles[props.width])
+```
+
+**The README gets a "Dynamic values" section in slice 4.** The user asked for this explicitly because dynamic values are confusing. It covers:
+- why the scanner can't see runtime values, using the progress-bar example
+- the build error
+- Fix A, with an example
+- Fix B, with the `paddingFor()` helper rewritten as a `cellPadding` lookup object
+- why there's no `staticCss`
+- the dev check as a backstop
+
+### 4. Merge: last argument wins
+
+`css()` merges its arguments by property and condition before it computes class names. The last argument wins for each property and condition. `_hover.outlineColor` and the plain `outlineColor` merge separately. `css()` returns a branded `ClassNames` string and accepts falsy arguments (`false`, `undefined`, `null`) and `ClassNames` values alongside style objects.
+
+This fixes a bug in today's engine. `css()` returns every class (`[...new Set(rules.map(r => r.cls))]`) and never drops earlier classes for the same property. A hollow button gets both `backgroundColor_primary` and `backgroundColor_transparent`, and whichever rule comes later in the stylesheet wins, not the later argument. Today that depends on which component rendered first. With a static file it would depend on which file the scanner read first.
+
+`css()` still runs in the browser. It merges and computes class names, so the theme and naming code still ship. This is the Panda approach. The StyleX approach, which compiles style objects to class-name maps at build time, is filed as #25 with a full comparison.
+
+### 5. `cssOverrides`
+
+- The parent writes a literal: `<Input cssOverrides={{ width: "auto" }} />`.
+- The scanner generates its rules at the parent call site. The build doesn't need to link an override to a component instance.
+- The component passes the prop to `css()` last, so the parent's values win by the merge rule. StyleX recommends the same order for styles passed as props.
+- Passing a class string from `css()` instead was discussed but not adopted. It only becomes needed if #25 is built.
+
+### 6. Dev check
+
+This replaces session 1's decision 10. In dev, `css()` checks that each class it returns has a rule in the generated stylesheet, and throws if one doesn't. Vite's error overlay shows the class and the call. The plugin sends the list of generated class names to the browser as a virtual module. Production builds leave the check out.
+
+The plugin validates every value at build time, and in dev on save, so css-tree never ships to the browser.
+
+### 7. `@layer`
+
+```css
+@layer reset, base, tokens, utilities;
+/* reset:     preflight.css
+   base:      global.ts
+   tokens:    :root and dark-mode variables
+   utilities: atomic classes in fixed groups: plain, then pseudo-states, then breakpoints */
+```
+
+- `@font-face` stays outside the layers.
+- Layers fix global selectors that beat atomic classes. For example, `global.ts`'s `"tbody tr:last-child"` has a specificity of 0,1,2 and beats any single class at 0,1,0.
+- The fixed groups make a breakpoint rule beat a plain rule for the same property when its media query matches.
+- Unlayered CSS beats all layered CSS, so remove `pandacss()` from `apps/admin/vite.config.ts` and the Panda layer line in `apps/admin/src/App.css`. `App.css` is currently commented out in `App.tsx`.
+
+### 8. Slice order (replaces session 1's slices)
+
+Each slice can merge on its own.
+
+1. **Standard keys and types.** Session 1's slice 1, plus the branded `ClassNames` return type.
+2. **Validation.** The CSS builder (`buildCSS({ theme, global, recipes })` with the plugin as a thin wrapper) and the css-tree validator. The build fails on errors. There's no runtime css-tree check.
+3. **Merge and layers.** Last-argument-wins merge in `css()`, `@layer`, fixed rule groups, and removing Panda from the Vite config and `App.css`.
+4. **Static extraction.**
+   - the literal-only scanner and style modules, including the rename to `elements.styles.ts`
+   - styles recognized by their keys
+   - `css()` stops writing rules
+   - the dev check
+   - Fix B migrations (`widthStyles`)
+   - the README "Dynamic values" section
+5. **Fonts.** Session 1's slice 3.
+6. **Palette and semantic split.** Session 1's slice 4.
+7. **Dark mode and toggle.** Session 1's slice 5, with the pre-paint script in `Document.tsx`.
+
+### 9. Test seams
+
+The seams from PRD #17 stay. They are the CSS builder, `css()`, type tests, `LayoutRoot`, and the pre-paint script. New tests at those seams:
+
+- **The CSS builder or the scanner, given source text:**
+  - a prop or signal in a value fails with the file and line
+  - every branch and key of a lookup is generated
+  - a `cssOverrides` literal is generated
+  - an import from a file that isn't a style module fails
+  - style modules are found by the glob
+  - the walk generates `disabledStyles`
+  - the layer order and rule groups are correct
+- **`css()`:**
+  - last argument wins for each property and condition
+  - falsy arguments are skipped
+  - the dev check throws on a class with no rule
+
+New verification for the new slices:
+- **Slice 3:** a hollow button renders with a transparent background whatever order its rules have in the stylesheet. A `tbody tr:last-child` rule no longer beats an atomic class.
+- **Slice 4:** no `<style>` element is created by `css()` in dev or prod. `pnpm build` fails on `` css({ width: `${pct()}%` }) `` with the file and line. Every class in the rendered pages has a rule in `generated.css`.
+
+## Current state
+
+- **No code changed in either session.** This feature is still at the requirements stage. The UI → API → DB plan is unchanged: the theme toggle (slice 7) uses `localStorage` as the stub for the User record, and #18 tracks the API and DB passes that replace it.
+- PRD #17 still has session 1's content. It needs updating in place with session 2's decisions.
+- Corrections to facts in PRD #17:
+  - `Button`, `Card`, and `AuthShell` already import `css` from `@/css-engine`.
+  - There's no `index.html`.
+  - SSR is off (`ssr: true` isn't set in `vite.config.ts`). The static stylesheet works with SSR once it's on, and no SSR work is in scope.
+- No `CONTEXT.md` changes. Every term is a CSS engine detail. No ADRs: the scanner can be replaced later (#25 describes one alternative), so it isn't hard to reverse.
+
+## Open questions
+
+None blocking. Smaller points for the PRD or the implementation:
+- the exact name and shape of the plugin option for the style-module glob
+- the name of the virtual module that sends generated class names to the browser
+- whether the scanner caches results per file in dev to keep saves fast
+
+## Next steps
+
+1. Run `/requirements-to-prd` with this file and **edit issue #17 in place** (`gh issue edit 17 --body-file ...`). Don't create a new issue. Keep its labels (`category:prd`, `status:ready-to-create-issues`) and its Ready column on project board #13.
+2. Update #17's Out of Scope list:
+   - remove source scanning
+   - remove the Panda migration
+   - add #24 and #25
+3. Don't recreate the enhancement issues listed below.
+
+## Suggested skills
+
+- `requirements-to-prd`, to update #17 in place
+- `tdd`, when implementation starts
+
+## References
+
+- PRD: https://github.com/SamuelEarl/headless-horseman-solidjs/issues/17
+- Open enhancements:
+  - #18: save the theme choice on the User record (API and DB passes)
+  - #20: variant recipes (a `cva()` equivalent)
+  - #22: ESLint policy rules
+  - #23: a build-time contrast check
+  - #24: a StyleX-style dynamic style helper
+  - #25: compiling styles to class names at build time, with a StyleX vs Panda comparison
+- Closed in session 2: #19 (now slice 4) and #21 (stale, with the rest in slice 3)
+- Session 1 version of this file: commit `5c568d5`
+- Feature request: `docs/feature-requests/css-engine/FEATURE_REQUEST.md`
+- Engine: `apps/admin/src/css-engine/` (`vite-plugin.ts`, `engine.ts`, `css.ts`, `element-styles.ts`, `theme.ts`, `global.ts`, `README.md`, `TODOS.md`)
+- Panda docs on static extraction: https://panda-css.com/llms.txt/styling
+- StyleX docs: https://stylexjs.com/docs/learn/styling-ui/defining-styles/ and https://stylexjs.com/docs/learn/styling-ui/using-styles/
