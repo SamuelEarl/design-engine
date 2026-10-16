@@ -1,4 +1,5 @@
 import { theme } from "./theme";
+import type { GlobalStyles } from "./types";
 
 const { colors, sizes } = theme;
 
@@ -91,7 +92,7 @@ export const base = {
     paddingInline: sizes["0.5"],
   },
   
-};
+} satisfies GlobalStyles;
 
 // I might extract these table styles out into a separate component, 
 // so I am keeping the styles separate here for now.
@@ -123,7 +124,7 @@ const tables = {
     textAlign: "left",
     verticalAlign: "top",
   },
-};
+} satisfies GlobalStyles;
 
 export const global = {
   ...base,

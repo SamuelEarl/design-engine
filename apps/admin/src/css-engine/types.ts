@@ -1,0 +1,34 @@
+import type { Properties } from "csstype";
+import type { pseudoSelectors } from "./mappings";
+import type { mediaQueries } from "./theme";
+
+// Standard CSS properties with camelCase keys. Values are strings only, so numbers such as
+// `fontWeight: 600` and objects such as `theme.colors.pageColors` fail the typecheck.
+export type CSSProperties = {
+  [K in keyof Properties<string>]?: Extract<Properties<string>[K], string>;
+};
+
+type PseudoState = keyof typeof pseudoSelectors;
+type Breakpoint = keyof typeof mediaQueries;
+
+// The style object that css(), cssOverrides, and the element styles accept.
+// `base` holds base styles. `_` keys come from the pseudo-selector map and `@` keys from the theme's media queries.
+export type StyleObject = CSSProperties & {
+  base?: CSSProperties;
+} & {
+  [K in PseudoState | Breakpoint]?: CSSProperties;
+};
+
+// A global style rule. Keys that contain "&" are nested selectors resolved against the parent selector.
+export type GlobalStyle = CSSProperties & {
+  [selector: `${string}&${string}`]: GlobalStyle;
+};
+
+// Global styles keyed by CSS selector.
+export type GlobalStyles = Record<string, GlobalStyle>;
+
+// Keyframes keyed by animation name, then by stop ("from", "to", "50%").
+export type Keyframes = Record<string, Record<string, CSSProperties>>;
+
+// The class string that css() returns. A plain string is not assignable to it.
+export type ClassNames = string & { readonly __brand: "ClassNames" };

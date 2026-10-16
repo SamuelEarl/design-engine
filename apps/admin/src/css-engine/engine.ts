@@ -104,7 +104,8 @@ export function generateAtomicRules(styleObjs: Record<string, unknown>[]): CSSRu
 
     for (const [key, val] of Object.entries(obj)) {
       if (key.startsWith("_")) {
-        const pseudoCSS = pseudoSelectors[key];
+        // At runtime the key can be any "_" string, so the lookup can miss.
+        const pseudoCSS: string | undefined = pseudoSelectors[key as keyof typeof pseudoSelectors];
         if (!pseudoCSS) continue;
         const pseudoName = key.slice(1);
         for (const [prop, value] of flattenEntries(val as Record<string, unknown>)) {

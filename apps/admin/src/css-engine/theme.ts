@@ -1,4 +1,5 @@
 import { serializeBoxShadow } from "./utils";
+import type { CSSProperties, Keyframes } from "./types";
 
 
 const colorPalette = {
@@ -99,7 +100,7 @@ const borderParts = {
   borderWidth: "1px",
   borderStyle: "solid",
   borderRadius: "5px",
-};
+} satisfies CSSProperties;
 
 const borderDefaults = `${borderParts.borderWidth} ${borderParts.borderStyle}`;
 
@@ -116,7 +117,7 @@ const outlineParts = {
   outlineWidth: "1px",
   outlineStyle: "solid",
   outlineOffset: "2px",
-};
+} satisfies CSSProperties;
 
 const outlineDefaults = `${outlineParts.outlineWidth} ${outlineParts.outlineStyle}`;
 
@@ -190,7 +191,7 @@ export const keyframes = {
   "loading-line": {
     to: { backgroundSize: "100% 3px" },
   },
-};
+} satisfies Keyframes;
 
 export const theme = {
   colors,

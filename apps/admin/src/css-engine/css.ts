@@ -1,4 +1,5 @@
 import { generateAtomicRules } from "./engine";
+import type { ClassNames, StyleObject } from "./types";
 
 let styleEl: HTMLStyleElement | null = null;
 const injected = new Set<string>();
@@ -11,7 +12,7 @@ function getStyleEl(): HTMLStyleElement {
   return styleEl;
 }
 
-export function css(...styleObjs: Record<string, unknown>[]): string {
+export function css(...styleObjs: StyleObject[]): ClassNames {
   const rules = generateAtomicRules(styleObjs);
 
   if (typeof document !== "undefined") {
@@ -25,5 +26,5 @@ export function css(...styleObjs: Record<string, unknown>[]): string {
     }
   }
 
-  return [...new Set(rules.map(r => r.cls))].join(" ");
+  return [...new Set(rules.map(r => r.cls))].join(" ") as ClassNames;
 }

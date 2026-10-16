@@ -28,7 +28,7 @@ A hand-rolled atomic CSS engine that replaces Panda CSS. It generates class name
 - Every TypeScript propery key/value pair in a style object must convert to its CSS equivalent. 
     - Property Keys: Any property keys that are normally written in kebab-case in CSS must be written in camelCase in TypeScript (e.g. `background-color` > `backgroundColor`, `font-family` > `fontFamily`) so that the TypeScript version can be converted to the correct CSS equivalent. All other property keys (that are not written in kebab-case) must be written as they are normally written in CSS.
     - Property Values: All values must be written as strings. References to anything other than a string (e.g. object, array, Boolean) will cause errors.
-    - I will create a linter to check for proper key and value names as well as other selectors (e.g. "& [id]", "h1, h2, h3, h4, h5, h6"). Or maybe Panda CSS already has one that will work for this project that I can copy and tweak.
+    - The style types in `types.ts` check property keys and value types. See [Style types](#style-types).
 - If a reference to a theme token returns something other than a string, then a TypeScript error will occur. For example, if `theme.colors.light` returns an object, then TypeScript will throw an error, which indicates that the value reference needs to chain another nested reference to the end (e.g. `theme.colors.light.canavasSurface`).
 - Generated atomic class names use this syntax: `propertyKey_propertyValue`.
 - When customizing the tokens in the `theme.ts` file, it is recommended to name all parent objects with a plural form and the actual token value with a singular form. This will help you to identify whether you have set a string value in your style objects (required for CSS class generation) or an object value (throws a TypeScript error). For example: `theme.fontFamilies.body`, `theme.colors.pageColors.canvasBackgroundColor`
@@ -44,13 +44,14 @@ A hand-rolled atomic CSS engine that replaces Panda CSS. It generates class name
 - `css/preflight.css` — CSS reset/preflight styles
 - `theme.ts` — design tokens: colors, sizes, borders, shadows, etc.
 - `mappings.ts` holds the pseudo-selector map
+- `types.ts` holds the style types and the `ClassNames` type
 - `utils.ts` — utility functions (e.g. `serializeBoxShadow`)
 - `vite-plugin.ts` — vite plugin that writes `css/generated.css` at build time
 - `index.ts` — re-exports everything
 
 ## How css() works
 
-`css()` accepts one or more style objects and returns a space-separated string of class names. Each property-value pair becomes its own atomic class. Later arguments override earlier ones.
+`css()` accepts one or more style objects and returns a space-separated string of class names with the type `ClassNames`. Each property-value pair becomes its own atomic class. Later arguments override earlier ones.
 
 ```ts
 css({ backgroundColor: colors.slate[100], paddingInline: sizes[3] })
@@ -124,6 +125,41 @@ The injected CSS rule:
 ```css
 .hover__outlineWidth_1px:hover { outline-width: 1px }
 ```
+
+## Style types
+
+`types.ts` defines the types that style objects use. Property keys and value keywords come from [csstype](https://github.com/frenic/csstype), so the editor autocompletes standard CSS properties.
+
+| Type | Used by | Accepts |
+| ---- | ------- | ------- |
+| `CSSProperties` | every type below | standard CSS properties with string values |
+| `StyleObject` | `css()`, `cssOverrides`, `element-styles.ts` | `CSSProperties`, plus `base`, the `_` keys in `pseudoSelectors`, and the `@` keys in `theme.mediaQueries` |
+| `GlobalStyles` | `global.ts` | CSS selectors mapped to `CSSProperties`, plus nested selector keys that contain `&` |
+| `Keyframes` | `theme.keyframes` | animation names mapped to stops (`from`, `to`, `50%`), and each stop to `CSSProperties` |
+| `ClassNames` | the return value of `css()` | a branded string. A plain string isn't assignable to it. |
+
+These mistakes fail the typecheck:
+
+```ts
+css({ backgroundColr: colors.primary })        // unknown property
+css({ backgroundColor: colors.pageColors })    // object value
+css({ fontWeight: 600 })                       // number value; write "600"
+css({ _hovr: { color: colors.primary } })      // unknown pseudo-state
+css({ "@tabletMin": { color: colors.primary } }) // unknown breakpoint
+```
+
+TypeScript checks unknown keys only in an object literal written where the type is expected. A style object declared in a `const` and passed to `css()` later skips that check. Add `satisfies` to the declaration:
+
+```ts
+export const fieldStyles = {
+  base: { ... },
+  _hover: { ... },
+} satisfies StyleObject;
+```
+
+`satisfies` also keeps keyword values such as `"solid"` from widening to `string`, which some properties (`outlineStyle`, `position`, `textAlign`) reject.
+
+The type tests are in `types.test-d.ts`. Vitest runs them through `tsc` because `typecheck.enabled` is on in `vite.config.ts`.
 
 ## How the build finds cssOverrides values
 
@@ -260,24 +296,23 @@ Add the `_`-prefixed key and its CSS pseudo-class to `pseudoSelectors`:
 
 ```ts
 // mappings.ts
-export const pseudoSelectors: Record<string, string> = {
+export const pseudoSelectors = {
   _hover: ":hover",
   _focus: ":focus",
   _disabled: ":disabled",
   // add new pseudo-states here:
-  // _active: ":active",
   // _checked: ":checked",
-};
+} satisfies Record<`_${string}`, string>;
 ```
 
-Then use the key in a style object:
+The `StyleObject` type reads its `_` keys from this map, so the new key typechecks with no other change. Then use the key in a style object:
 
 ```ts
 export const fieldStyles = {
   base: { ... },
   _hover: { ... },
-  _active: { outlineWidth: "2px" },
-};
+  _checked: { outlineWidth: "2px" },
+} satisfies StyleObject;
 ```
 
 ## Class name format

@@ -1,4 +1,5 @@
 import { theme } from "./theme";
+import type { CSSProperties, StyleObject } from "./types";
 
 const { colors, sizes } = theme;
 
@@ -8,7 +9,7 @@ export const disabledStyles = {
   color: colors.slate[400],
   borderColor: colors.slate[100],
   pointerEvents: "none",
-};
+} satisfies CSSProperties;
 
 
 export const fieldStyles = {
@@ -43,7 +44,7 @@ export const fieldStyles = {
     boxShadow: theme.boxShadows.surface,
   },
   _disabled: disabledStyles,
-};
+} satisfies StyleObject;
 
 
 export const elementSizes = {
@@ -97,4 +98,4 @@ export const elementSizes = {
     fontSize: sizes[6],
     padding: sizes[4],
   },
-};
+} satisfies Record<string, StyleObject>;

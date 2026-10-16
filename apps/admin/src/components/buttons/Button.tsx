@@ -1,6 +1,6 @@
 import { omit } from "solid-js";
 import type { ComponentProps } from "@solidjs/web";
-import { css, theme, elementStyles } from "@/css-engine";
+import { css, theme, elementStyles, type CSSProperties, type StyleObject } from "@/css-engine";
 import type { Width } from "@/components/types";
 
 const { colors } = theme;
@@ -74,21 +74,21 @@ const btnStyles = {
       boxShadow: theme.boxShadows.surface,
     },
   },
-};
+} satisfies Record<string, StyleObject>;
 
 const hollowBtnStyles = {
   primary: { backgroundColor: "transparent", color: colors.primary },
   secondary: { backgroundColor: "transparent", color: colors.secondary },
   tertiary: { backgroundColor: "transparent", color: colors.tertiary },
   white: { backgroundColor: "transparent", color: colors.secondary },
-};
+} satisfies Record<string, CSSProperties>;
 
 const loadingStyles = {
   _disabled: {
     background: "linear-gradient(currentColor 0 0) 0 100%/0% 3px no-repeat",
     animation: "loading-line 2s linear infinite",
   },
-};
+} satisfies StyleObject;
 
 type ButtonProps = Omit<ComponentProps<"button">, "class"> & {
   color: Exclude<keyof typeof btnStyles, "base">;
@@ -96,7 +96,7 @@ type ButtonProps = Omit<ComponentProps<"button">, "class"> & {
   hollow?: boolean;
   width?: Width;
   isLoading?: boolean;
-  cssOverrides?: Record<string, unknown>;
+  cssOverrides?: StyleObject;
 };
 
 export function Button(props: ButtonProps) {
