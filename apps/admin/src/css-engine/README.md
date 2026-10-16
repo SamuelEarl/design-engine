@@ -135,7 +135,7 @@ The injected CSS rule:
 | `CSSProperties` | every type below | standard CSS properties with string values |
 | `StyleObject` | `css()`, `cssOverrides`, `element-styles.ts` | `CSSProperties`, plus `base`, the `_` keys in `pseudoSelectors`, and the `@` keys in `theme.mediaQueries` |
 | `GlobalStyles` | `global.ts` | CSS selectors mapped to `CSSProperties`, plus nested selector keys that contain `&` |
-| `Keyframes` | `theme.keyframes` | animation names mapped to stops (`from`, `to`, `50%`), and each stop to `CSSProperties` |
+| `Keyframes` | `theme.keyframes` | animation names mapped to stops (`from`, `to`, `50%`, `0%, 100%`), and each stop to `CSSProperties`. Other stop names fail the typecheck. |
 | `ClassNames` | the return value of `css()` | a branded string. A plain string isn't assignable to it. |
 
 These mistakes fail the typecheck:
@@ -148,7 +148,7 @@ css({ _hovr: { color: colors.primary } })      // unknown pseudo-state
 css({ "@tabletMin": { color: colors.primary } }) // unknown breakpoint
 ```
 
-TypeScript checks unknown keys only in an object literal written where the type is expected. A style object declared in a `const` and passed to `css()` later skips that check. Add `satisfies` to the declaration:
+TypeScript checks unknown keys only in an object literal written where the type is expected. A style object declared in a `const` and passed to `css()` later can skip that check. TypeScript still rejects the object if none of its keys are CSS properties, but `{ color, backgroundColr }` passes. Add `satisfies` to the declaration:
 
 ```ts
 export const fieldStyles = {

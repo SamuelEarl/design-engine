@@ -27,8 +27,13 @@ export type GlobalStyle = CSSProperties & {
 // Global styles keyed by CSS selector.
 export type GlobalStyles = Record<string, GlobalStyle>;
 
-// Keyframes keyed by animation name, then by stop ("from", "to", "50%").
-export type Keyframes = Record<string, Record<string, CSSProperties>>;
+// A keyframe stop: "from", "to", a percentage such as "50%", or a list such as "0%, 100%".
+type KeyframeStop = "from" | "to" | `${number}%`;
+
+// Keyframes keyed by animation name, then by stop.
+export type Keyframes = Record<string, {
+  [K in KeyframeStop | `${KeyframeStop}, ${string}`]?: CSSProperties;
+}>;
 
 // The class string that css() returns. A plain string is not assignable to it.
 export type ClassNames = string & { readonly __brand: "ClassNames" };
