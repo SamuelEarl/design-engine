@@ -6,11 +6,12 @@ Source: `docs/feature-requests/css-engine/FEATURE_REQUEST.md`
 Engine: `apps/admin/src/css-engine`
 PRD: [#17](https://github.com/SamuelEarl/headless-horseman-solidjs/issues/17)
 
-This file covers two sessions:
+This file covers three sessions:
 - **Session 1 (13 Oct 2026)** set the original scope: validation, standard property names, dark mode, and theme fonts. PRD #17 was written from it.
-- **Session 2 (14 Oct 2026)** brought source scanning into scope, so all CSS is generated at build time. It replaces a few session 1 decisions. Each one is marked **Replaced in session 2** where it appears.
+- **Session 2 (14 Oct 2026)** brought source scanning into scope, so all CSS is generated at build time. It replaces a few session 1 decisions. Each one is marked **Replaced in session 2** where it appears. PRD #17 was rewritten in place from it.
+- **Session 3 (15 Oct 2026)** added shorthand and longhand handling to the merge in slice 3. PRD #17 was updated in place.
 
-Where the two sessions conflict, session 2 wins.
+Where sessions conflict, the later session wins.
 
 # Session 1 (13 Oct 2026)
 
@@ -319,11 +320,11 @@ The plugin validates every value at build time, and in dev on save, so css-tree 
 ### 7. `@layer`
 
 ```css
-@layer reset, base, tokens, utilities;
-/* reset:     preflight.css
-   base:      global.ts
-   tokens:    :root and dark-mode variables
-   utilities: atomic classes in fixed groups: plain, then pseudo-states, then breakpoints */
+@layer reset, base, tokens, atomic-classes;
+/* reset:          preflight.css
+   base:           global.ts
+   tokens:         :root and dark-mode variables
+   atomic-classes: atomic classes in fixed groups: plain, then pseudo-states, then breakpoints */
 ```
 
 - `@font-face` stays outside the layers.
@@ -373,7 +374,7 @@ New verification for the new slices:
 ## Current state
 
 - **No code changed in either session.** This feature is still at the requirements stage. The UI → API → DB plan is unchanged: the theme toggle (slice 7) uses `localStorage` as the stub for the User record, and #18 tracks the API and DB passes that replace it.
-- PRD #17 still has session 1's content. It needs updating in place with session 2's decisions.
+- ~~PRD #17 still has session 1's content. It needs updating in place with session 2's decisions.~~ **Done.** #17 was rewritten in place on 14 Oct 2026.
 - Corrections to facts in PRD #17:
   - `Button`, `Card`, and `AuthShell` already import `css` from `@/css-engine`.
   - There's no `index.html`.
@@ -417,3 +418,101 @@ None blocking. Smaller points for the PRD or the implementation:
 - Engine: `apps/admin/src/css-engine/` (`vite-plugin.ts`, `engine.ts`, `css.ts`, `element-styles.ts`, `theme.ts`, `global.ts`, `README.md`, `TODOS.md`)
 - Panda docs on static extraction: https://panda-css.com/llms.txt/styling
 - StyleX docs: https://stylexjs.com/docs/learn/styling-ui/defining-styles/ and https://stylexjs.com/docs/learn/styling-ui/using-styles/
+
+# Session 3 (15 Oct 2026)
+
+## Goal
+
+Work out how `cssOverrides` uses the last-argument-wins merge, using `Button` as the example, and close a gap the walkthrough found: the merge matched exact property names, so shorthands and longhands could still conflict.
+
+## The gap
+
+The session 2 merge keys entries by condition plus property name. It doesn't know that `background` covers `backgroundColor`, so both classes stay on the element and the stylesheet order decides. `Button` already has a case: the disabled styles set `_disabled.backgroundColor`, and the loading styles set `_disabled.background`. The same happens when a parent overrides `{ border: "none" }` on a component whose base sets `borderColor`.
+
+## Decisions
+
+### 1. Plain CSS behavior for shorthands: options 1 and 2 together
+
+Two parts, each covering the case the other misses:
+
+| Order of arguments | Part that handles it |
+|---|---|
+| Longhand, then a shorthand | **Option 1, in the merge.** A later shorthand drops the earlier longhands it covers, for the same condition only. |
+| Shorthand, then a longhand | **Option 2, in the stylesheet.** Both classes stay, because the shorthand still sets the other longhands. Within each group, rules are sorted by shorthand depth (`margin`, then `marginInline`, then `marginInlineStart`), so the longhand wins. |
+
+```ts
+css({ backgroundColor: "red" }, { background: "blue" }); // "background_blue"
+css({ margin: "0" }, { marginTop: "8px" });               // "margin_0 marginTop_8px", top is 8px
+```
+
+The result matches plain CSS with every declaration written into one rule in argument order.
+
+Rejected:
+- **StyleX's default, `property-specificity`.** A longhand always beats a shorthand whatever the order, and shorthands like `background`, `border`, and `animation` throw. The StyleX source says this mode exists for React Native compatibility, which this app doesn't need. StyleX's other mode, `application-order`, is the approach chosen here: it compiles each shorthand with `null` for every longhand it covers.
+- **Option 3, banning overlapping shorthands in the types.** It's strict and adds noise, and it isn't needed once options 1 and 2 are in place.
+
+### 2. The shorthand table
+
+- It maps each shorthand to every longhand it covers, fully expanded.
+- It's built at build time from the `computed` lists in `mdn-data`, which css-tree depends on. This was checked against `mdn-data@2.12.2`.
+- Hand-written entries fill three gaps in that data:
+  - **Logical longhands.** `margin` lists only `margin-top`, `margin-right`, `margin-bottom`, and `margin-left`. It must also cover `marginBlock`, `marginInline`, and their start and end longhands, which slice 1 migrates to.
+  - **Nested shorthands.** `border` lists `border-color`, which is itself a shorthand, so the table expands entries recursively.
+  - **Reset-only longhands.** `border` also resets `border-image`, which the data doesn't list.
+- The plugin sends the browser only the entries for shorthands that appear in the generated rules, in the same virtual module as the class list. In slice 3, before that module exists, the table ships as a module the engine imports.
+- The builder uses the same table to sort rules by depth.
+
+### 3. Known difference from plain CSS
+
+Each condition merges separately, and breakpoint rules always come last. A parent's plain `width` doesn't beat a component's `@mdMin` width at that breakpoint. To change it at every size, the parent overrides `@mdMin` too. Pseudo-states match plain CSS, because `.x:hover` has higher specificity than `.x`. Panda and StyleX behave the same way.
+
+## How `cssOverrides` uses the merge
+
+`Button` passes `props.cssOverrides` to `css()` last. The scanner generates the parent's literal at the parent's call site, and `css()` keeps one class per key, so the parent's values win. Example from the session, for `<Button color="primary" hollow cssOverrides={{ color: theme.colors.tertiary, _hover: { outlineColor: theme.colors.tertiary } }}>`:
+
+| Key | 1. base | 2. primary | 3. hollow | 7. overrides | Result |
+|---|---|---|---|---|---|
+| `backgroundColor` | | primary | transparent | | `backgroundColor_transparent` |
+| `color` | | secondary | primary | tertiary | `color_tertiary` |
+| `hover:outlineColor` | | primary | | tertiary | `hover__outlineColor_tertiary` |
+| `focusVisible:outlineColor` | | primary | | | `focusVisible__outlineColor_primary` |
+
+`base` isn't a condition, so `btnStyles.primary.base.backgroundColor` and a top-level `backgroundColor` in an override share one key.
+
+### 4. How the build finds override values
+
+From inside `Button.tsx`, `props.cssOverrides` is unknown. The scanner doesn't trace the prop into the component. It generates the rules from the `cssOverrides={{...}}` literal in the file where the parent writes it. So:
+- A component passing `props.cssOverrides` to `css()` is allowed. The dynamic-value rule applies to values inside a style object, not to a whole style object passed through a prop.
+- Forwarding the prop through a wrapper, as in `<Button cssOverrides={props.cssOverrides} />`, is allowed, because the original literal was generated where it was written.
+- `cssOverrides={{ width: props.w }}` fails the build with the dynamic-value error.
+
+### 5. README "Merging and overrides" section
+
+The user asked for the session's explanation to go in the README. It uses `Button` and the merge table above, and covers the merge rule, conditions, shorthands, layers, why `cssOverrides` goes last, and decision 4. Slice 3 writes it, and slice 4 adds the part on how the build finds override values.
+
+## Current state
+
+- No code changed. The feature is still at the requirements stage, and the UI → API → DB plan is unchanged.
+- PRD #17 was updated in place with these decisions:
+  - seven new user stories, renumbered to 90
+  - plainer wording for the `cssOverrides` story, plus stories for forwarding and for a dynamic `cssOverrides` value
+  - the README "Merging and overrides" section
+  - the shorthand table module
+  - the merge and depth-sort rules
+  - slice 3's scope
+  - new tests
+  - a manual check for the loading button
+  - notes on StyleX's modes
+- No new enhancement issues, no `CONTEXT.md` changes, and no ADRs.
+
+## Next steps
+
+1. Break PRD #17 into issues, one per slice.
+2. When slice 3 is built, check each hand-written table entry against MDN's page for that shorthand.
+
+## References
+
+- PRD: https://github.com/SamuelEarl/headless-horseman-solidjs/issues/17
+- StyleX `styleResolution` setting: https://stylexjs.com/docs/api/configuration/babel-plugin/
+- StyleX `application-order.js`: https://github.com/facebook/stylex/blob/main/packages/%40stylexjs/babel-plugin/src/shared/preprocess-rules/application-order.js
+- StyleX `property-specificity.js`: https://github.com/facebook/stylex/blob/main/packages/%40stylexjs/babel-plugin/src/shared/preprocess-rules/property-specificity.js

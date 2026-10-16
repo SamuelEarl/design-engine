@@ -114,6 +114,44 @@ The injected CSS rule:
 .hover__outlineWidth_1px:hover { outline-width: 1px }
 ```
 
+## How the build finds cssOverrides values
+
+> Planned. This describes static extraction, slice 4 of [PRD #17](https://github.com/SamuelEarl/headless-horseman-solidjs/issues/17). Today `css()` writes rules into a `<style>` element in the browser, so no scanner exists yet.
+
+### The problem from Button's side
+
+When the scanner reads `Button.tsx`, it sees this:
+
+```tsx
+class={css(
+  btnStyles.base,
+  ...
+  props.cssOverrides,   // what's in here?
+)}
+```
+
+`props.cssOverrides` is a prop. From inside `Button.tsx`, the scanner has no way to know what any parent will pass. If it had to work that out from Button's side, the build would have to find every place that renders `<Button>` and follow each `cssOverrides` value through the props into Button. That cross-file tracing is the hard, fragile part of static extraction, and the scanner doesn't do it.
+
+### The fix: generate the rules where the values are written
+
+The values aren't unknown. They're written as a literal in the parent's file:
+
+```tsx
+// SomePage.tsx
+<Button color="primary" cssOverrides={{ width: "auto" }}>Save</Button>
+```
+
+When the scanner reads `SomePage.tsx`, it finds the `cssOverrides={{...}}` attribute, resolves `width: "auto"`, and generates `width_auto` right there. It doesn't need to know which component receives the prop or what that component does with it.
+
+At runtime, Button's `css()` gets `{ width: "auto" }` as its last argument and merges it. The `width_auto` rule is already in the stylesheet, because the scanner generated it from the parent's file.
+
+So two things are true together:
+
+- In Button's file, passing a whole style object like `props.cssOverrides` to `css()` is allowed. Every value it could hold was generated wherever someone wrote it.
+- In the parent's file, the override must be scannable: a literal, a same-file `const`, or a style module export. Something like `cssOverrides={{ width: props.w }}` fails the build with the dynamic-value error. Forwarding the prop is fine, as in `<Button cssOverrides={props.cssOverrides} />` inside a wrapper component, because the original literal was generated where it was written.
+
+The dynamic-value rule applies to values inside a style object, not to a whole style object passed through a prop. That's why `props.cssOverrides` doesn't fail while `{ width: props.width }` does.
+
 ## Fonts
 
 > Planned. The engine does not generate `@font-face` rules yet. Today `App.tsx` imports `@fontsource-variable/inter` directly.
