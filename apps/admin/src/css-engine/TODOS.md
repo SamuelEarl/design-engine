@@ -53,7 +53,7 @@ The simplest starting point: use `vite.ssrLoadModule()` inside the plugin to loa
 
 `_hover`, `_focus`, `_disabled` keys in theme objects need to become CSS pseudo-class rules. The class name format for these is not yet decided. Panda uses `_hover` as a condition key that maps to `&:hover { ... }`. A simple approach: detect keys starting with `_`, strip the underscore, use the rest as the pseudo-class.
 
-Example: `{ _hover: { ol: { width: "1px" } } }` → `.ol-width-1px\:hover:hover { outline-width: 1px }`
+Example: `{ _hover: { outlineWidth: "1px" } }` → `.hover__outlineWidth_borders-borderWidth:hover { outline-width: 1px }`
 
 **4. Variant/recipe system**
 
@@ -127,7 +127,7 @@ Decide which model fits the custom engine before the build-time phase begins.
 The engine has no tests yet. Good candidates:
 
 - `toClassName()` — token map lookups, raw value fallback, pseudo separator format
-- `flattenEntries()` — nested key flattening, expansion keys (`padding-x` → two entries)
+- `flattenEntries()` — string values pass through, object values throw
 - `generateAtomicRules()` — base styles, pseudo-state styles, media query styles, full rule output
 - `generateGlobalCSS()` — selector rules, `&` parent substitution, nested selectors
 - `buildTokenMap()` — first-write-wins semantics, colors win over longer canvas/elements paths

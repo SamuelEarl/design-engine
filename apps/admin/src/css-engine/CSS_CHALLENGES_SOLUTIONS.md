@@ -179,11 +179,9 @@ That CSS would actually look like this in TypeScript:
 ```ts
 {
   base: {
-    bd: {
-      width: "1px",
-      style: "solid",
-      color: colors.slate[200],
-    },
+    borderWidth: "1px",
+    borderStyle: "solid",
+    borderColor: colors.slate[200],
     borderRadius: "5px",
   }
 }
@@ -192,10 +190,10 @@ That CSS would actually look like this in TypeScript:
 That would generate the following atomic CSS classes:
 
 ```css
-.bd-width-1px{border-width:1px}
-.bd-style-solid{border-style:solid}
-.bd-color-slate-200{border-color:oklch(0.929 0.013 255.508)}
-.borderRadius-5px{border-radius:5px}
+.borderWidth_borders-borderWidth{border-width:1px}
+.borderStyle_borders-borderStyle{border-style:solid}
+.borderColor_slate-200{border-color:oklch(0.929 0.013 255.508)}
+.borderRadius_borders-borderRadius{border-radius:5px}
 ```
 
 Thousands of these types of single-property classes (aka atomic classes) are injected into your stylesheet and only the classes that are associated with your element are applied to your element.

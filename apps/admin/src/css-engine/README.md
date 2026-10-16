@@ -5,7 +5,7 @@ A hand-rolled atomic CSS engine that replaces Panda CSS. It generates class name
 ## Core Principles
 
 - CSS Engine uses a TypeScript representation of standard CSS.
-    - Hyphenated property keys are camelCased. This is similar to the syntax found in CSS-in-JS libraries.
+    - Property keys are standard CSS property names in camelCase (`backgroundColor`, `paddingBlock`). The engine has no aliases or shorthand keys of its own.
     - All property values evaluate to strings.
 - The `theme.ts` file holds the entire theme for a project, which is composed of reusable tokens (the TypeScript equivalent of CSS variables).
     - As a best practice, `theme.ts` should only hold reusable styles.
@@ -43,7 +43,7 @@ A hand-rolled atomic CSS engine that replaces Panda CSS. It generates class name
 - `css/generated.css` — build-time generated CSS output; do not edit by hand
 - `css/preflight.css` — CSS reset/preflight styles
 - `theme.ts` — design tokens: colors, sizes, borders, shadows, etc.
-- `mappings.ts` — property aliases, expansions, and pseudo-selectors
+- `mappings.ts` holds the pseudo-selector map
 - `utils.ts` — utility functions (e.g. `serializeBoxShadow`)
 - `vite-plugin.ts` — vite plugin that writes `css/generated.css` at build time
 - `index.ts` — re-exports everything
@@ -53,8 +53,8 @@ A hand-rolled atomic CSS engine that replaces Panda CSS. It generates class name
 `css()` accepts one or more style objects and returns a space-separated string of class names. Each property-value pair becomes its own atomic class. Later arguments override earlier ones.
 
 ```ts
-css({ bg: colors.slate[100], padding: { h: sizes[3] } })
-// → "bg_slate-100 paddingLeft_size-3 paddingRight_size-3"
+css({ backgroundColor: colors.slate[100], paddingInline: sizes[3] })
+// → "backgroundColor_slate-100 paddingInline_size-3"
 ```
 
 The class names are injected into a single `<style>` element in `<head>`. A rule is only written once, no matter how many times the same class is generated.
@@ -63,11 +63,22 @@ The class names are injected into a single `<style>` element in `<head>`. A rule
 
 ### Flat
 
-Pass any object whose values are strings or nested objects of strings. Nested keys are joined with hyphens.
+Pass an object of CSS properties with string values.
 
 ```ts
-css({ bg: "red", bd: { width: "1px", style: "solid" } })
+css({ backgroundColor: "red", borderWidth: "1px", borderStyle: "solid" })
 ```
+
+A nested object as a value, such as `padding: { v: "1rem", h: "2rem" }`, is not valid CSS, and the engine throws an error that names the property. Use the standard block and inline properties instead:
+
+| Instead of | Write |
+| ---------- | ----- |
+| `padding: { v: x, h: y }` | `paddingBlock: x, paddingInline: y` |
+| `margin: { v: x, h: y }` | `marginBlock: x, marginInline: y` |
+| `bg`, `fg` | `backgroundColor`, `color` |
+| `bd-width`, `ol-color`, ... | `borderWidth`, `outlineColor`, ... |
+
+`paddingInline` and `marginInline` follow writing direction. In left-to-right text, inline start is the left side and inline end is the right side. In right-to-left text they swap.
 
 ### Structured (theme element objects)
 
@@ -241,50 +252,11 @@ const fontFamilies = {
 
 Fontsource packages stay installed only as the source of the font files. Do not also import them in `App.tsx`, or the font is declared twice.
 
-## Adding CSS property support
+## Adding a new pseudo-state
 
-All mappings live in `mappings.ts`. There are two types.
+Style keys are standard CSS property names, so a new CSS property needs no engine change. The only mapping in `mappings.ts` is for pseudo-states.
 
-### Property aliases
-
-Use these when a theme shorthand key has a direct CSS property equivalent.
-
-```ts
-// mappings.ts
-export const propertyAliases: Record<string, string> = {
-  bg: "background-color",
-  fg: "color",
-  // add new aliases here:
-  // "fs": "font-size",
-};
-```
-
-The key is the flattened theme key (e.g. `bg`, `bd-width`). The value is the CSS property name.
-
-### Property expansions
-
-Use these when one shorthand key needs to expand into multiple CSS properties.
-
-```ts
-// mappings.ts
-export const propertyExpansions: Record<string, string[]> = {
-  "padding-h": ["paddingLeft", "paddingRight"],
-  "padding-v": ["paddingTop", "paddingBottom"],
-  "padding-t": ["paddingTop"],
-  "padding-b": ["paddingBottom"],
-  "padding-l": ["paddingLeft"],
-  "padding-r": ["paddingRight"],
-  // add new expansions here:
-  // "gap-h": ["columnGap"],
-  // "gap-v": ["rowGap"],
-};
-```
-
-The key is the flattened theme key (e.g. `padding-h`, which comes from `{ padding: { h: ... } }`). The value is an array of CSS property names to expand into.
-
-### Adding a new pseudo-state
-
-Add the `_`-prefixed theme key and its CSS pseudo-class to `pseudoSelectors`:
+Add the `_`-prefixed key and its CSS pseudo-class to `pseudoSelectors`:
 
 ```ts
 // mappings.ts
@@ -298,14 +270,14 @@ export const pseudoSelectors: Record<string, string> = {
 };
 ```
 
-Then add the corresponding key to the element definition in `theme.ts`:
+Then use the key in a style object:
 
 ```ts
-fields: {
+export const fieldStyles = {
   base: { ... },
   _hover: { ... },
-  _active: { ol: { width: "2px" } },
-}
+  _active: { outlineWidth: "2px" },
+};
 ```
 
 ## Class name format
@@ -318,7 +290,7 @@ The property key and value are separated by a single underscore.
 
 **Property key**
 
-- Stays camelCase: `backgroundColor`, `outlineWidth`, `paddingLeft`.
+- Stays camelCase: `backgroundColor`, `outlineWidth`, `paddingInline`.
 
 **Property value**
 
@@ -338,11 +310,10 @@ Examples from the project:
 | `outlineWidth: theme.sizes[0]` | `outlineWidth_size-0` |
 | `borderRadius: theme.borders.borderRadius` | `borderRadius_borders-borderRadius` |
 | `boxShadow: theme.boxShadows.surface` | `boxShadow_boxShadows-surface` |
-| `padding: { v: theme.sizes[1], h: theme.sizes[3] }` | `paddingTop_size-1 paddingBottom_size-1 paddingLeft_size-3 paddingRight_size-3` |
-| `padding: { t: sizes[1], b: sizes[2], l: sizes[3], r: sizes[4] }` | `paddingTop_size-1 paddingBottom_size-2 paddingLeft_size-3 paddingRight_size-4` |
+| `paddingBlock: theme.sizes[1], paddingInline: theme.sizes[3]` | `paddingBlock_size-1 paddingInline_size-3` |
+| `paddingTop: sizes[1], paddingLeft: sizes[3]` | `paddingTop_size-1 paddingLeft_size-3` |
 | `` padding: `${theme.sizes[1]} ${theme.sizes[3]}` `` | `padding_[0.25rem-0.75rem]` |
 | `_hover: { outlineWidth: "1px" }` | `hover__outlineWidth_borders-borderWidth` |
 | `_focusVisible: { backgroundColor: "transparent" }` | `focusVisible__backgroundColor_transparent` |
-| `padding: { v: sizes[2] }` (expanded) | `paddingTop_size-2 paddingBottom_size-2` |
 
 *NOTE: The `tokenMap` uses first-write-wins, so `"1px"` enters the map via `borders.borderWidth` before `outlines.outlineWidth` is processed. Writing `outlineWidth: "1px"` and `outlineWidth: theme.outlines.outlineWidth` both produce `outlineWidth_borders-borderWidth` — same value, same class name.*

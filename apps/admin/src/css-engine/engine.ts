@@ -1,4 +1,4 @@
-import { propertyAliases, propertyExpansions, pseudoSelectors } from "./mappings";
+import { pseudoSelectors } from "./mappings";
 import { theme } from "./theme";
 
 export type CSSRule = {
@@ -54,7 +54,6 @@ for (const [key, value] of Object.entries(theme.mediaQueries)) {
 }
 
 export function toCSSProperty(prop: string): string {
-  if (prop in propertyAliases) return propertyAliases[prop];
   return prop.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`);
 }
 
@@ -64,21 +63,15 @@ export function toClassName(prop: string, value: string, pseudoName?: string): s
   return pseudoName ? `${pseudoName}__${base}` : base;
 }
 
-export function flattenEntries(
-  obj: Record<string, unknown>,
-  prefix = "",
-): [string, string][] {
-  return Object.entries(obj).flatMap(([key, val]) => {
-    const fullKey = prefix ? `${prefix}-${key}` : key;
+// Turns a declarations object into [property, value] pairs. Object and array values throw.
+export function flattenEntries(obj: Record<string, unknown>): [string, string][] {
+  return Object.entries(obj).map(([key, val]) => {
     if (typeof val === "object" && val !== null) {
-      if (Array.isArray(val)) return [];
-      return flattenEntries(val as Record<string, unknown>, fullKey);
+      throw new Error(
+        `css-engine: "${key}" has an object or array value. Use standard CSS properties with string values, such as paddingBlock and paddingInline instead of { v, h }.`,
+      );
     }
-    const strVal = String(val);
-    if (fullKey in propertyExpansions) {
-      return propertyExpansions[fullKey].map(expanded => [expanded, strVal] as [string, string]);
-    }
-    return [[fullKey, strVal]];
+    return [key, String(val)];
   });
 }
 
