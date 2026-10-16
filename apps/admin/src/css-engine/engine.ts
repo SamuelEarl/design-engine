@@ -1,5 +1,13 @@
 import { pseudoSelectors } from "./mappings";
-import { theme } from "./theme";
+
+// The parts of a theme the engine reads. Other top-level groups (borders, boxShadows, ...)
+// only feed the token map, so any extra keys are allowed.
+export type EngineTheme = {
+  colors: Record<string, unknown>;
+  sizes: Record<string, string>;
+  mediaQueries: Record<string, string>;
+  [group: string]: unknown;
+};
 
 export type CSSRule = {
   cls: string;
@@ -16,7 +24,7 @@ export function cssEscape(str: string): string {
 
 // Reverse map: raw CSS value → human-readable token name.
 // First-write-wins so short names from colors/sizes always beat longer paths.
-function buildTokenMap(): Map<string, string> {
+function buildTokenMap(theme: EngineTheme): Map<string, string> {
   const map = new Map<string, string>();
 
   function walk(obj: Record<string, unknown>, prefix: string): void {
@@ -24,13 +32,14 @@ function buildTokenMap(): Map<string, string> {
       const path = prefix ? `${prefix}-${key}` : key;
       if (typeof val === "string") {
         if (!map.has(val)) map.set(val, path);
-      } else if (typeof val === "object" && val !== null && !Array.isArray(val)) {
+      }
+      else if (typeof val === "object" && val !== null && !Array.isArray(val)) {
         walk(val as Record<string, unknown>, path);
       }
     }
   }
 
-  walk(theme.colors as Record<string, unknown>, "");
+  walk(theme.colors, "");
   for (const [key, val] of Object.entries(theme.sizes)) {
     if (!map.has(val)) map.set(val, `size-${key}`);
   }
@@ -44,23 +53,18 @@ function buildTokenMap(): Map<string, string> {
   return map;
 }
 
-const tokenMap = buildTokenMap();
-
 // "@mdMin" → "@media (min-width: 768px)", "@xsMax" → "@media (max-width: 639px)", etc.
-const mediaQueryMap = new Map<string, string>();
-for (const [key, value] of Object.entries(theme.mediaQueries)) {
-  const dimension = key.endsWith("Min") ? "min-width" : "max-width";
-  mediaQueryMap.set(key, `@media (${dimension}: ${value})`);
+function buildMediaQueryMap(theme: EngineTheme): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const [key, value] of Object.entries(theme.mediaQueries)) {
+    const dimension = key.endsWith("Min") ? "min-width" : "max-width";
+    map.set(key, `@media (${dimension}: ${value})`);
+  }
+  return map;
 }
 
 export function toCSSProperty(prop: string): string {
   return prop.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`);
-}
-
-export function toClassName(prop: string, value: string, pseudoName?: string): string {
-  const tokenName = tokenMap.get(value) ?? `[${value.replace(/ /g, "-")}]`;
-  const base = `${prop}_${tokenName}`;
-  return pseudoName ? `${pseudoName}__${base}` : base;
 }
 
 // Turns a declarations object into [property, value] pairs. Null and undefined values are
@@ -77,15 +81,27 @@ export function flattenEntries(obj: Record<string, unknown>): [string, string][]
   });
 }
 
-export function generateAtomicRules(styleObjs: Record<string, unknown>[]): CSSRule[] {
-  const rules: CSSRule[] = [];
+// Builds the theme-dependent engine functions. Class names take their token names
+// from this theme, and "@" keys resolve against its media queries.
+export function createEngine(theme: EngineTheme) {
+  const tokenMap = buildTokenMap(theme);
+  const mediaQueryMap = buildMediaQueryMap(theme);
 
-  for (const obj of styleObjs) {
-    const hasBaseStyles = (v: unknown) =>
-      typeof v === "object" && v !== null && !Array.isArray(v) && "base" in (v as Record<string, unknown>);
+  function toClassName(prop: string, value: string, pseudoName?: string): string {
+    const tokenName = tokenMap.get(value) ?? `[${value.replace(/ /g, "-")}]`;
+    const base = `${prop}_${tokenName}`;
+    return pseudoName ? `${pseudoName}__${base}` : base;
+  }
 
-    const baseObj = "base" in obj
-      ? {
+  function generateAtomicRules(styleObjs: Record<string, unknown>[]): CSSRule[] {
+    const rules: CSSRule[] = [];
+
+    for (const obj of styleObjs) {
+      const hasBaseStyles = (v: unknown) =>
+        typeof v === "object" && v !== null && !Array.isArray(v) && "base" in (v as Record<string, unknown>);
+
+      const baseObj = "base" in obj
+        ? {
           ...(obj.base as Record<string, unknown>),
           ...Object.fromEntries(
             Object.entries(obj).filter(([k, v]) =>
@@ -93,57 +109,78 @@ export function generateAtomicRules(styleObjs: Record<string, unknown>[]): CSSRu
             ),
           ),
         }
-      : Object.fromEntries(
+        : Object.fromEntries(
           Object.entries(obj).filter(([k]) => !k.startsWith("_") && !k.startsWith("@")),
         );
 
-    for (const [prop, value] of flattenEntries(baseObj)) {
-      const cls = toClassName(prop, value);
-      rules.push({ cls, selector: `.${cssEscape(cls)}`, property: toCSSProperty(prop), value });
-    }
+      for (const [prop, value] of flattenEntries(baseObj)) {
+        const cls = toClassName(prop, value);
+        rules.push({ cls, selector: `.${cssEscape(cls)}`, property: toCSSProperty(prop), value });
+      }
 
-    for (const [key, val] of Object.entries(obj)) {
-      if (key.startsWith("_")) {
-        // At runtime the key can be any "_" string, so the lookup can miss.
-        const pseudoCSS: string | undefined = pseudoSelectors[key as keyof typeof pseudoSelectors];
-        if (!pseudoCSS) continue;
-        const pseudoName = key.slice(1);
-        for (const [prop, value] of flattenEntries(val as Record<string, unknown>)) {
-          const cls = toClassName(prop, value, pseudoName);
-          rules.push({
-            cls,
-            selector: `.${cssEscape(cls)}${pseudoCSS}`,
-            property: toCSSProperty(prop),
-            value,
-          });
+      for (const [key, val] of Object.entries(obj)) {
+        if (key.startsWith("_")) {
+          // At runtime the key can be any "_" string, so the lookup can miss.
+          const pseudoCSS: string | undefined = pseudoSelectors[key as keyof typeof pseudoSelectors];
+          if (!pseudoCSS) continue;
+          const pseudoName = key.slice(1);
+          for (const [prop, value] of flattenEntries(val as Record<string, unknown>)) {
+            const cls = toClassName(prop, value, pseudoName);
+            rules.push({
+              cls,
+              selector: `.${cssEscape(cls)}${pseudoCSS}`,
+              property: toCSSProperty(prop),
+              value,
+            });
+          }
         }
-      } else if (key.startsWith("@")) {
-        const mediaCSS = mediaQueryMap.get(key);
-        if (!mediaCSS) continue;
-        const breakpointName = key.slice(1);
-        for (const [prop, value] of flattenEntries(val as Record<string, unknown>)) {
-          const cls = `${breakpointName}__${toClassName(prop, value)}`;
-          rules.push({
-            cls,
-            selector: `.${cssEscape(cls)}`,
-            property: toCSSProperty(prop),
-            value,
-            mediaQuery: mediaCSS,
-          });
+        else if (key.startsWith("@")) {
+          const mediaCSS = mediaQueryMap.get(key);
+          if (!mediaCSS) continue;
+          const breakpointName = key.slice(1);
+          for (const [prop, value] of flattenEntries(val as Record<string, unknown>)) {
+            const cls = `${breakpointName}__${toClassName(prop, value)}`;
+            rules.push({
+              cls,
+              selector: `.${cssEscape(cls)}`,
+              property: toCSSProperty(prop),
+              value,
+              mediaQuery: mediaCSS,
+            });
+          }
         }
       }
     }
+
+    return rules;
   }
 
-  return rules;
+  // Serialises atomic rules to CSS text, deduplicating by class name.
+  function generateAtomicCSS(styleObjs: Record<string, unknown>[]): string {
+    const seen = new Set<string>();
+    const lines: string[] = [];
+
+    for (const rule of generateAtomicRules(styleObjs)) {
+      if (seen.has(rule.cls)) continue;
+      seen.add(rule.cls);
+      const decl = `${rule.selector}{${rule.property}:${rule.value}}`;
+      lines.push(rule.mediaQuery ? `${rule.mediaQuery}{${decl}}` : decl);
+    }
+
+    return lines.join("\n");
+  }
+
+  return { generateAtomicRules, generateAtomicCSS };
 }
 
 // Generates @keyframes blocks from the theme keyframes object.
-export function generateKeyframesCSS(keyframesObj: Record<string, Record<string, Record<string, unknown>>>): string {
+// Stops are optional in the Keyframes type, so a missing stop is skipped.
+export function generateKeyframesCSS(keyframesObj: Record<string, Record<string, Record<string, unknown> | undefined>>): string {
   return Object.entries(keyframesObj)
     .map(([name, frames]) => {
       const stops = Object.entries(frames)
-        .map(([stop, props]) => {
+        .flatMap(([stop, props]) => {
+          if (!props) return [];
           const declarations = flattenEntries(props)
             .map(([prop, value]) => `${toCSSProperty(prop)}:${value}`)
             .join(";");
@@ -153,21 +190,6 @@ export function generateKeyframesCSS(keyframesObj: Record<string, Record<string,
       return `@keyframes ${name}{${stops}}`;
     })
     .join("\n");
-}
-
-// Serialises atomic rules to CSS text, deduplicating by class name.
-export function generateAtomicCSS(styleObjs: Record<string, unknown>[]): string {
-  const seen = new Set<string>();
-  const lines: string[] = [];
-
-  for (const rule of generateAtomicRules(styleObjs)) {
-    if (seen.has(rule.cls)) continue;
-    seen.add(rule.cls);
-    const decl = `${rule.selector}{${rule.property}:${rule.value}}`;
-    lines.push(rule.mediaQuery ? `${rule.mediaQuery}{${decl}}` : decl);
-  }
-
-  return lines.join("\n");
 }
 
 // Generates CSS text for selector-keyed global styles (global.ts).
@@ -186,7 +208,8 @@ export function generateGlobalCSS(globalObj: Record<string, unknown>): string {
           key.replace(/&/g, selector),
           val as Record<string, unknown>,
         ]);
-      } else {
+      }
+      else {
         directProps[key] = val;
       }
     }

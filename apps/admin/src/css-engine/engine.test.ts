@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { generateAtomicCSS, generateGlobalCSS, generateKeyframesCSS } from "./engine";
+import { createEngine, generateGlobalCSS, generateKeyframesCSS } from "./engine";
 import { theme } from "./theme";
 
 const { sizes } = theme;
+const { generateAtomicCSS } = createEngine(theme);
 
 describe("block and inline properties", () => {
   it("pass through unchanged in atomic rules", () => {
@@ -32,7 +33,7 @@ describe("block and inline properties", () => {
   it("pass through unchanged in media query rules", () => {
     const css = generateAtomicCSS([{ "@mdMin": { paddingInline: sizes[6] } }]);
 
-    expect(css).toContain(`{.mdMin__paddingInline_size-6{padding-inline:1.5rem}}`);
+    expect(css).toContain("{.mdMin__paddingInline_size-6{padding-inline:1.5rem}}");
   });
 });
 

@@ -1,5 +1,8 @@
-import { generateAtomicRules } from "./engine";
+import { createEngine } from "./engine";
+import { theme } from "./theme";
 import type { ClassNames, StyleObject } from "./types";
+
+const { generateAtomicRules } = createEngine(theme);
 
 let styleEl: HTMLStyleElement | null = null;
 const injected = new Set<string>();
