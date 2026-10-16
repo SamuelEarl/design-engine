@@ -63,15 +63,17 @@ export function toClassName(prop: string, value: string, pseudoName?: string): s
   return pseudoName ? `${pseudoName}__${base}` : base;
 }
 
-// Turns a declarations object into [property, value] pairs. Object and array values throw.
+// Turns a declarations object into [property, value] pairs. Null and undefined values are
+// skipped so conditional styles emit nothing. Object and array values throw.
 export function flattenEntries(obj: Record<string, unknown>): [string, string][] {
-  return Object.entries(obj).map(([key, val]) => {
-    if (typeof val === "object" && val !== null) {
+  return Object.entries(obj).flatMap(([key, val]): [string, string][] => {
+    if (val === null || val === undefined) return [];
+    if (typeof val === "object") {
       throw new Error(
         `css-engine: "${key}" has an object or array value. Use standard CSS properties with string values, such as paddingBlock and paddingInline instead of { v, h }.`,
       );
     }
-    return [key, String(val)];
+    return [[key, String(val)]];
   });
 }
 
@@ -79,7 +81,7 @@ export function generateAtomicRules(styleObjs: Record<string, unknown>[]): CSSRu
   const rules: CSSRule[] = [];
 
   for (const obj of styleObjs) {
-    const isSubRecipe = (v: unknown) =>
+    const hasBaseStyles = (v: unknown) =>
       typeof v === "object" && v !== null && !Array.isArray(v) && "base" in (v as Record<string, unknown>);
 
     const baseObj = "base" in obj
@@ -87,7 +89,7 @@ export function generateAtomicRules(styleObjs: Record<string, unknown>[]): CSSRu
           ...(obj.base as Record<string, unknown>),
           ...Object.fromEntries(
             Object.entries(obj).filter(([k, v]) =>
-              k !== "base" && !k.startsWith("_") && !k.startsWith("@") && !isSubRecipe(v),
+              k !== "base" && !k.startsWith("_") && !k.startsWith("@") && !hasBaseStyles(v),
             ),
           ),
         }

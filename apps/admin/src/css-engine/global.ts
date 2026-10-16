@@ -57,7 +57,7 @@ export const base = {
     // This margin style will keep the space between <li> elements equal, even if those <li> elements are nested.
     marginBlock: sizes[4],
     marginInline: sizes[0],
-    paddingLeft: sizes[8],
+    paddingInlineStart: sizes[8],
   },
   ul: { listStyleType: "disc" },
   ol: { listStyleType: "decimal" },

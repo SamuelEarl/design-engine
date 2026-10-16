@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { generateAtomicCSS, generateGlobalCSS } from "./engine";
+import { generateAtomicCSS, generateGlobalCSS, generateKeyframesCSS } from "./engine";
 import { theme } from "./theme";
 
 const { sizes } = theme;
@@ -21,6 +21,27 @@ describe("block and inline properties", () => {
 
     expect(css).toBe("td{padding-block:0.5rem;padding-inline:1.5rem}");
   });
+
+  it("pass through unchanged in pseudo-state rules", () => {
+    const css = generateAtomicCSS([{ _hover: { paddingBlock: sizes[2], marginInline: sizes[4] } }]);
+
+    expect(css).toContain(".hover__paddingBlock_size-2:hover{padding-block:0.5rem}");
+    expect(css).toContain(".hover__marginInline_size-4:hover{margin-inline:1rem}");
+  });
+
+  it("pass through unchanged in media query rules", () => {
+    const css = generateAtomicCSS([{ "@mdMin": { paddingInline: sizes[6] } }]);
+
+    expect(css).toContain(`{.mdMin__paddingInline_size-6{padding-inline:1.5rem}}`);
+  });
+});
+
+describe("null and undefined values", () => {
+  it("emit no rule", () => {
+    const css = generateAtomicCSS([{ width: undefined, height: null, paddingBlock: sizes[2] }]);
+
+    expect(css).toBe(".paddingBlock_size-2{padding-block:0.5rem}");
+  });
 });
 
 describe("nested value objects", () => {
@@ -34,5 +55,9 @@ describe("nested value objects", () => {
 
   it("throw for array values too", () => {
     expect(() => generateAtomicCSS([{ padding: [sizes[2], sizes[6]] }])).toThrow(/"padding" has an object or array value/);
+  });
+
+  it("throw in keyframes and name the property", () => {
+    expect(() => generateKeyframesCSS({ slide: { from: { margin: { v: sizes[0], h: sizes[4] } } } })).toThrow(/margin/);
   });
 });
