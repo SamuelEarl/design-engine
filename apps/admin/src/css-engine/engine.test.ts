@@ -43,6 +43,12 @@ describe("null and undefined values", () => {
 
     expect(css).toBe(".paddingBlock_size-2{padding-block:0.5rem}");
   });
+
+  it("skip a missing keyframe stop", () => {
+    const css = generateKeyframesCSS({ fade: { from: { opacity: "0" }, to: undefined } });
+
+    expect(css).toBe("@keyframes fade{from{opacity:0}}");
+  });
 });
 
 describe("nested value objects", () => {
