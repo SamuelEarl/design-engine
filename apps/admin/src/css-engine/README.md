@@ -67,6 +67,8 @@ css(
 
 `css()` accepts only style objects and falsy values. A `css()` result or other class string isn't a valid argument, because a class name doesn't say which property it sets, so it can't take part in the merge.
 
+A style object has no `base` key. Default-state styles are top-level keys. The types reject `base`, and if untyped code still passes one, `css()` and the build throw an error that says to remove it.
+
 ```ts
 css({ backgroundColor: colors.slate[100], paddingInline: sizes[3] })
 // → "backgroundColor_slate-100 paddingInline_size-3"

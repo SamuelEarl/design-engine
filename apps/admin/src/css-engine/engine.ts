@@ -117,6 +117,14 @@ export function createEngine(theme: EngineTheme) {
     const rules: CSSRule[] = [];
 
     for (const obj of styleObjs) {
+      // #31 removed the base key. Untyped callers can still pass one, so say so instead of the
+      // generic object-value error from flattenEntries.
+      if ("base" in obj) {
+        throw new Error(
+          "css-engine: style objects have no \"base\" key. Remove \"base\" and pass a plain style object, with default-state styles as top-level keys, such as { color: ..., _hover: { ... } }.",
+        );
+      }
+
       // Every key that isn't a "_" pseudo-state or an "@" breakpoint is a default-state CSS property.
       const plainProps = Object.fromEntries(
         Object.entries(obj).filter(([k]) => !isConditionKey(k)),

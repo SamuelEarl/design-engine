@@ -68,3 +68,9 @@ describe("nested value objects", () => {
     expect(() => collectKeyframes({ slide: { from: { margin: { v: sizes[0], h: sizes[4] } } } })).toThrow(/margin/);
   });
 });
+
+describe("a base key", () => {
+  it("throws and says to remove it", () => {
+    expect(() => generateAtomicCSS([{ base: { color: "red" } }])).toThrow(/Remove "base" and pass a plain style object/);
+  });
+});
