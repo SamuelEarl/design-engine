@@ -38,7 +38,7 @@ A hand-rolled atomic CSS engine that replaces Panda CSS. It generates class name
 - `css.ts` — the `css()` function; the public API
 - `engine.ts` — core class name and CSS generation logic; `createEngine(theme)` binds class names and media queries to a theme
 - `builder.ts` — `buildCSS({ theme, global, styles })` returns the full generated CSS text; reads no files. `styles` is keyed by where each style came from, such as `elementSizes.md`. It validates every declaration and global selector after theme values resolve. On failure it throws one error that lists every problem. `pnpm build` then fails, and `pnpm dev` shows the error in the terminal and in Vite's error overlay
-- `validator.ts` — checks declarations with the css-tree lexer and selectors with the css-tree parser. It skips custom properties and values that use `var()`, which css-tree can't match. It runs only in Node, so css-tree never reaches the browser bundle
+- `validator.ts` — checks declarations with the css-tree lexer and selectors with the css-tree parser. It skips custom properties and values that use `var()`, which css-tree can't match. It also catches what css-tree lets through: `!important` (not supported), `var()` not written in lowercase, a selector list ending in a comma, a combinator with no selector on one side (`a > > b`), and keyframe stops other than `from`, `to`, or 0% to 100%. Each theme breakpoint value must be a length, such as `900px` or `40rem`, because a media query rejects `auto` and percentages. It runs only in Node, so css-tree never reaches the browser bundle
 - `element-styles.ts` — element style objects used at build time
 - `global.ts` — global and base CSS styles
 - `css/main.css` — entry point imported by `App.tsx`; imports `preflight.css` and `generated.css`
@@ -48,7 +48,7 @@ A hand-rolled atomic CSS engine that replaces Panda CSS. It generates class name
 - `mappings.ts` holds the pseudo-selector map
 - `types.ts` holds the style types and the `ClassNames` type
 - `utils.ts` — utility functions (e.g. `serializeBoxShadow`)
-- `vite-plugin.ts` — vite plugin that loads the theme, global styles, and element styles, calls `buildCSS`, and writes `css/generated.css`
+- `vite-plugin.ts` — vite plugin that loads the theme, global styles, and element styles, calls `buildCSS`, and writes `css/generated.css`. Saving `theme.ts`, `global.ts`, or `element-styles.ts` restarts the dev server, because `vite.config.ts` imports them. If the build fails in dev, the server stays up, keeps the last good `generated.css`, and sends the error to every browser that connects. In `pnpm build` and `pnpm test` the error stops the run instead
 - `index.ts` — re-exports everything
 
 ## How css() works

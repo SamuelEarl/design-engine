@@ -2,7 +2,7 @@ import { collectGlobalRules, collectKeyframes, createEngine, serializeGlobalRule
 import type { DeclarationBlock, EngineTheme, KeyframesBlock } from "./engine";
 import type { GlobalStyles, Keyframes, StyleObject } from "./types";
 import { validate } from "./validator";
-import type { Declaration, ValidationError } from "./validator";
+import type { Declaration, SelectorInput, ValidationError } from "./validator";
 
 export type BuildInput = {
   theme: EngineTheme & { keyframes: Keyframes };
@@ -41,6 +41,22 @@ function keyframeDeclarations(blocks: KeyframesBlock[]): Declaration[] {
   );
 }
 
+function keyframeStops(blocks: KeyframesBlock[]): SelectorInput[] {
+  return blocks.flatMap(({ name, stops }) =>
+    stops.map(({ selector }) => ({ selector, source: `keyframe "${name}" stop "${selector}"` })),
+  );
+}
+
+// Each breakpoint value becomes "@media (min-width: <value>)" or "max-width". The property name
+// only labels the error message. The Min/Max rule matches buildMediaQueryMap in engine.ts.
+function mediaQueryDeclarations(mediaQueries: Record<string, string>): Declaration[] {
+  return Object.entries(mediaQueries).map(([key, value]) => ({
+    property: key.endsWith("Min") ? "min-width" : "max-width",
+    value,
+    source: `media query "${key}"`,
+  }));
+}
+
 function styleDeclarations(styles: Record<string, StyleObject>, engine: ReturnType<typeof createEngine>): Declaration[] {
   return Object.entries(styles).flatMap(([name, style]) =>
     engine.generateAtomicRules([style]).map(({ property, value, condition }) => ({
@@ -66,7 +82,8 @@ function formatErrors(errors: ValidationError[]): string {
 
 // Turns the theme, global styles, and style objects into the full stylesheet text.
 // It reads no files and imports no config, so tests can pass in a small theme.
-// It validates every declaration and global selector after theme values resolve, and throws one error that lists every failure.
+// It validates every declaration, global selector, keyframe stop, and breakpoint value after theme values resolve,
+// and throws one error that lists every failure.
 export function buildCSS({ theme, global, styles }: BuildInput): string {
   const engine = engineFor(theme);
   const globalRules = collectGlobalRules(global);
@@ -79,6 +96,8 @@ export function buildCSS({ theme, global, styles }: BuildInput): string {
       ...styleDeclarations(styles, engine),
     ],
     selectors: globalRules.map(({ selector }) => ({ selector, source: globalSource(selector) })),
+    keyframeStops: keyframeStops(keyframes),
+    mediaQueries: mediaQueryDeclarations(theme.mediaQueries),
   });
   if (errors.length > 0) throw new Error(formatErrors(errors));
 

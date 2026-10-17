@@ -121,6 +121,41 @@ describe("buildCSS", () => {
       expect(message).toContain("Mismatch");
     });
 
+    // The Keyframes type rejects a typo like "fromm", but it allows any number before "%".
+    it("fails on an invalid keyframe stop and names the keyframe", () => {
+      const message = buildError({
+        theme: { ...theme, keyframes: { fade: { "150%": { opacity: "0" } } } },
+        global: {},
+        styles: {},
+      });
+
+      expect(message).toContain("keyframe \"fade\" stop \"150%\"");
+      expect(message).toContain("\"150%\" is not a keyframe stop");
+    });
+
+    it("fails on a malformed breakpoint value and names the breakpoint", () => {
+      const message = buildError({
+        theme: { ...theme, mediaQueries: { "@mdMin": "900pxx", "@mdMax": "1200pxx" } },
+        global: {},
+        styles: {},
+      });
+
+      expect(message).toContain("media query \"@mdMin\": min-width: 900pxx");
+      expect(message).toContain("media query \"@mdMax\": max-width: 1200pxx");
+    });
+
+    it("fails on a breakpoint that isn't a length", () => {
+      const message = buildError({
+        theme: { ...theme, mediaQueries: { "@mdMin": "auto", "@mdMax": "50%" } },
+        global: {},
+        styles: {},
+      });
+
+      expect(message).toContain("media query \"@mdMin\": min-width: auto");
+      expect(message).toContain("media query \"@mdMax\": max-width: 50%");
+      expect(message).toContain("A breakpoint must be a length");
+    });
+
     it("catches a bad token value where a style uses it", () => {
       const badTheme = { ...theme, sizes: { ...theme.sizes, 3: "1remm" } };
       const message = buildError({
