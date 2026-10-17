@@ -67,6 +67,21 @@ function styleDeclarations(styles: Record<string, StyleObject>, engine: ReturnTy
   );
 }
 
+// The cascade layers, lowest priority first. reset holds the preflight, which main.css imports into it.
+// tokens stays empty until the theme has CSS variables.
+const layers = ["reset", "base", "tokens", "atomic-classes"] as const;
+type Layer = typeof layers[number];
+const layerOrder = `@layer ${layers.join(", ")};`;
+
+function joinNonEmpty(parts: string[]): string {
+  return parts.filter(Boolean).join("\n");
+}
+
+// Wraps CSS text in a layer block. Empty text gets no block.
+function wrapInLayer(name: Layer, css: string): string {
+  return css ? `@layer ${name}{\n${css}\n}` : "";
+}
+
 // css-tree's reason can span several lines, so each line is indented under its heading.
 function formatErrors(errors: ValidationError[]): string {
   const entries = errors.map((error) => {
@@ -104,5 +119,9 @@ export function buildCSS({ theme, global, styles }: BuildInput): string {
   const globalCSS = serializeGlobalRules(globalRules);
   const keyframesCSS = serializeKeyframes(keyframes);
   const atomicCSS = engine.generateAtomicCSS(Object.values(styles));
-  return [globalCSS, keyframesCSS, atomicCSS].filter(Boolean).join("\n");
+  return joinNonEmpty([
+    layerOrder,
+    wrapInLayer("base", joinNonEmpty([globalCSS, keyframesCSS])),
+    wrapInLayer("atomic-classes", atomicCSS),
+  ]);
 }

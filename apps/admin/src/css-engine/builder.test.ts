@@ -51,21 +51,93 @@ describe("buildCSS", () => {
       styles: { card: { "@mdMin": { paddingInline: theme.sizes[2] } } },
     });
 
-    expect(css).toBe("@media (min-width: 900px){.mdMin__paddingInline_size-2{padding-inline:0.5rem}}");
+    expect(css).toContain("@media (min-width: 900px){.mdMin__paddingInline_size-2{padding-inline:0.5rem}}");
   });
 
-  it("emits global styles, then the theme's keyframes, then style classes", () => {
-    const css = buildCSS({
-      theme: { ...theme, keyframes: { fade: { from: { opacity: "0" }, to: { opacity: "1" } } } },
-      global: { body: { color: theme.colors.ink } },
-      styles: { card: { color: theme.colors.paper } },
+  describe("layers", () => {
+    it("declares the layer order first", () => {
+      const css = buildCSS({ theme, global: {}, styles: {} });
+
+      expect(css).toBe("@layer reset, base, tokens, atomic-classes;");
     });
 
-    expect(css).toBe([
-      "body{color:oklch(0.2 0 0)}",
-      "@keyframes fade{from{opacity:0}to{opacity:1}}",
-      ".color_paper{color:oklch(0.98 0 0)}",
-    ].join("\n"));
+    it("puts global styles and keyframes in base, and style classes in atomic-classes", () => {
+      const css = buildCSS({
+        theme: { ...theme, keyframes: { fade: { from: { opacity: "0" }, to: { opacity: "1" } } } },
+        global: { body: { color: theme.colors.ink } },
+        styles: { card: { color: theme.colors.paper } },
+      });
+
+      expect(css).toBe([
+        "@layer reset, base, tokens, atomic-classes;",
+        "@layer base{",
+        "body{color:oklch(0.2 0 0)}",
+        "@keyframes fade{from{opacity:0}to{opacity:1}}",
+        "}",
+        "@layer atomic-classes{",
+        ".color_paper{color:oklch(0.98 0 0)}",
+        "}",
+      ].join("\n"));
+    });
+
+    it("orders style classes as plain rules, then pseudo-state rules, then breakpoint rules", () => {
+      // Each style lists its keys in the reverse of the expected order.
+      const css = buildCSS({
+        theme,
+        global: {},
+        styles: {
+          card: { "@mdMin": { paddingInline: theme.sizes[2] }, _hover: { color: theme.colors.ink }, color: theme.colors.paper },
+          panel: { "@mdMin": { paddingInline: theme.sizes[1] }, _focus: { color: theme.colors.paper }, paddingInline: theme.sizes[1] },
+        },
+      });
+
+      expect(css).toBe([
+        "@layer reset, base, tokens, atomic-classes;",
+        "@layer atomic-classes{",
+        ".color_paper{color:oklch(0.98 0 0)}",
+        ".paddingInline_size-1{padding-inline:0.25rem}",
+        ".hover__color_ink:hover{color:oklch(0.2 0 0)}",
+        ".focus__color_paper:focus{color:oklch(0.98 0 0)}",
+        "@media (min-width: 900px){.mdMin__paddingInline_size-2{padding-inline:0.5rem}}",
+        "@media (min-width: 900px){.mdMin__paddingInline_size-1{padding-inline:0.25rem}}",
+        "}",
+      ].join("\n"));
+    });
+
+    // A nested layer would make the breakpoint rule beat the hover rule at every screen size.
+    // In one layer, the hover selector's higher specificity wins.
+    it("puts pseudo-state and breakpoint rules for the same property directly in atomic-classes", () => {
+      const css = buildCSS({
+        theme,
+        global: {},
+        styles: { card: { _hover: { color: theme.colors.ink }, "@mdMin": { color: theme.colors.paper } } },
+      });
+
+      expect(css).toBe([
+        "@layer reset, base, tokens, atomic-classes;",
+        "@layer atomic-classes{",
+        ".hover__color_ink:hover{color:oklch(0.2 0 0)}",
+        "@media (min-width: 900px){.mdMin__color_paper{color:oklch(0.98 0 0)}}",
+        "}",
+      ].join("\n"));
+      expect(css.match(/@layer/g)).toHaveLength(2);
+    });
+
+    // tbody tr:last-child has higher specificity than a class, so only the layer order lets the class win.
+    it("puts a high-specificity global selector in a layer below the atomic classes", () => {
+      const css = buildCSS({
+        theme,
+        global: { "tbody tr:last-child": { paddingInline: theme.sizes[2] } },
+        styles: { row: { paddingInline: theme.sizes[1] } },
+      });
+
+      const baseLayer = css.indexOf("@layer base{");
+      const atomicLayer = css.indexOf("@layer atomic-classes{");
+      expect(baseLayer).toBeGreaterThan(-1);
+      expect(css.indexOf("tbody tr:last-child{padding-inline:0.5rem}")).toBeGreaterThan(baseLayer);
+      expect(css.indexOf("tbody tr:last-child")).toBeLessThan(atomicLayer);
+      expect(css.indexOf(".paddingInline_size-1{padding-inline:0.25rem}")).toBeGreaterThan(atomicLayer);
+    });
   });
 
   describe("validation", () => {

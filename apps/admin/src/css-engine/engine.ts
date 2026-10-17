@@ -160,18 +160,23 @@ export function createEngine(theme: EngineTheme) {
   }
 
   // Serialises atomic rules to CSS text, deduplicating by class name.
+  // Rules come out in fixed groups: plain rules, then pseudo-states, then breakpoints. See "Layers" in the README.
   function generateAtomicCSS(styleObjs: Record<string, unknown>[]): string {
     const seen = new Set<string>();
-    const lines: string[] = [];
+    const plain: string[] = [];
+    const pseudoStates: string[] = [];
+    const breakpoints: string[] = [];
 
     for (const rule of generateAtomicRules(styleObjs)) {
       if (seen.has(rule.cls)) continue;
       seen.add(rule.cls);
       const decl = `${rule.selector}{${rule.property}:${rule.value}}`;
-      lines.push(rule.mediaQuery ? `${rule.mediaQuery}{${decl}}` : decl);
+      if (rule.mediaQuery) breakpoints.push(`${rule.mediaQuery}{${decl}}`);
+      else if (rule.condition) pseudoStates.push(decl);
+      else plain.push(decl);
     }
 
-    return lines.join("\n");
+    return [...plain, ...pseudoStates, ...breakpoints].join("\n");
   }
 
   return { generateAtomicRules, generateAtomicCSS };

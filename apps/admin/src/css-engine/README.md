@@ -41,7 +41,7 @@ A hand-rolled atomic CSS engine that replaces Panda CSS. It generates class name
 - `validator.ts` — checks declarations with the css-tree lexer and selectors with the css-tree parser. It skips custom properties and values that use `var()`, which css-tree can't match. It also catches what css-tree lets through: `!important` (not supported), `var()` not written in lowercase, a selector list ending in a comma, a combinator with no selector on one side (`a > > b`), and keyframe stops other than `from`, `to`, or 0% to 100%. Each theme breakpoint value must be a length, such as `900px` or `40rem`, because a media query rejects `auto` and percentages. It runs only in Node, so css-tree never reaches the browser bundle
 - `element-styles.ts` — element style objects used at build time
 - `global.ts` — global and base CSS styles
-- `css/main.css` — entry point imported by `App.tsx`; imports `preflight.css` and `generated.css`
+- `css/main.css` — entry point imported by `App.tsx`; imports `preflight.css` into the `reset` layer, then `generated.css`
 - `css/generated.css` — build-time generated CSS output; do not edit by hand
 - `css/preflight.css` — CSS reset/preflight styles
 - `theme.ts` — design tokens: colors, sizes, borders, shadows, etc.
@@ -61,6 +61,23 @@ css({ backgroundColor: colors.slate[100], paddingInline: sizes[3] })
 ```
 
 The class names are injected into a single `<style>` element in `<head>`. A rule is only written once, no matter how many times the same class is generated.
+
+## Layers
+
+`generated.css` puts its rules in cascade layers, lowest priority first:
+
+```css
+@layer reset, base, tokens, atomic-classes;
+```
+
+- `reset` holds `preflight.css`. `main.css` imports it with `layer(reset)`.
+- `base` holds the global styles from `global.ts` and the theme's keyframes.
+- `tokens` is empty for now.
+- `atomic-classes` holds the atomic classes.
+
+A rule in a later layer beats a rule in an earlier layer, whatever their specificity. So a global selector such as `tbody tr:last-child` can't beat an atomic class. Unlayered CSS beats all layered CSS, so every stylesheet the app loads must go in a layer.
+
+Inside `atomic-classes` the rules come in three fixed groups: plain rules, then pseudo-state rules, then breakpoint rules. The groups are not sub-layers. Inside one layer the browser compares specificity before source order. `.hover__color_blue:hover` has higher specificity than `.mdMin__color_green`, so a hover style still wins at every screen size. A breakpoint rule and a plain rule have the same specificity, so the breakpoint rule wins when its media query matches because it comes later.
 
 ## Style object shapes
 
