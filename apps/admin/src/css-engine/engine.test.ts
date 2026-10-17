@@ -31,9 +31,9 @@ describe("block and inline properties", () => {
   });
 
   it("pass through unchanged in media query rules", () => {
-    const css = generateAtomicCSS([{ "@mdMin": { paddingInline: sizes[6] } }]);
+    const css = generateAtomicCSS([{ "@md": { paddingInline: sizes[6] } }]);
 
-    expect(css).toContain("{.mdMin__paddingInline_size-6{padding-inline:1.5rem}}");
+    expect(css).toContain("{.md__paddingInline_size-6{padding-inline:1.5rem}}");
   });
 });
 

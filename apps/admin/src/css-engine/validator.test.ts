@@ -123,11 +123,11 @@ describe("validate", () => {
     expect(error).toMatchObject({ selector, reason: `"${badStop}" is not a keyframe stop. Use from, to, or a percentage from 0% to 100%` });
   });
 
-  it("accepts lengths as breakpoints", () => {
+  it.each(["900px", "40rem", "0"])("accepts %j as a breakpoint", (value) => {
     const errors = validate({
       declarations: [],
       selectors: [],
-      mediaQueries: ["900px", "40rem", "0", "calc(40rem + 1px)"].map(value => ({ property: "min-width", value, source: "media query" })),
+      mediaQueries: [{ property: "min-width", value, source: "media query \"@md\"" }],
     });
 
     expect(errors).toEqual([]);
@@ -135,13 +135,68 @@ describe("validate", () => {
 
   // The min-width property accepts auto and 50%, but a media query doesn't.
   it.each(["auto", "50%", "900pxx", "var(--md)"])("reports %j as a breakpoint", (value) => {
-    const [error] = validate({
+    const errors = validate({
       declarations: [],
       selectors: [],
-      mediaQueries: [{ property: "min-width", value, source: "media query \"@mdMin\"" }],
+      mediaQueries: [{ property: "min-width", value, source: "media query \"@md\"" }],
     });
 
-    expect(error).toMatchObject({ property: "min-width", value, reason: "A breakpoint must be a length, such as 900px or 40rem" });
+    expect(errors).toEqual([
+      { source: "media query \"@md\"", property: "min-width", value, reason: "A breakpoint must be a length, such as 900px or 40rem" },
+    ]);
+  });
+
+  describe("breakpoint order", () => {
+    function breakpoints(values: string[]) {
+      return values.map((value, index) => ({ property: "min-width", value, source: `media query "@bp${index + 1}"` }));
+    }
+
+    function orderErrors(values: string[]) {
+      return validate({ declarations: [], selectors: [], mediaQueries: breakpoints(values) });
+    }
+
+    it("accepts breakpoints from narrowest to widest in one unit", () => {
+      expect(orderErrors(["0", "640px", "768px", "1024px"])).toEqual([]);
+      expect(orderErrors(["40rem", "48rem", "64rem"])).toEqual([]);
+    });
+
+    it.each([["a narrower", ["768px", "640px"]], ["an equal", ["768px", "768px"]]])("reports %s breakpoint after a wider one", (_, values) => {
+      expect(orderErrors(values)).toEqual([{
+        source: "media query \"@bp2\"",
+        property: "min-width",
+        value: values[1],
+        reason: `Breakpoints must go from narrowest to widest, and this one is not wider than media query "@bp1" (${values[0]})`,
+      }]);
+    });
+
+    // Compares against the last breakpoint in order, so one bad breakpoint gives one error.
+    it("compares the next breakpoint with the last one in order", () => {
+      expect(orderErrors(["640px", "500px", "1024px"])).toHaveLength(1);
+    });
+
+    // A rem breakpoint moves with the browser's font size setting, so it can't be ordered against px.
+    it("reports a breakpoint in a different unit", () => {
+      expect(orderErrors(["640px", "48rem"])).toEqual([{
+        source: "media query \"@bp2\"",
+        property: "min-width",
+        value: "48rem",
+        reason: "Every breakpoint must use the same unit, and media query \"@bp1\" uses px",
+      }]);
+    });
+
+    it("reports a calc() breakpoint, which the build can't order", () => {
+      expect(orderErrors(["calc(40rem + 1px)"])).toEqual([{
+        source: "media query \"@bp1\"",
+        property: "min-width",
+        value: "calc(40rem + 1px)",
+        reason: "A breakpoint must be a number and a unit, such as 900px, so the build can check the breakpoint order",
+      }]);
+    });
+
+    // The length check already reports these, so the order check skips them.
+    it("reports a breakpoint that isn't a length only once", () => {
+      expect(orderErrors(["640px", "auto", "1024px"])).toHaveLength(1);
+    });
   });
 
   it("returns every error, in input order", () => {

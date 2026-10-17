@@ -47,11 +47,12 @@ function keyframeStops(blocks: KeyframesBlock[]): SelectorInput[] {
   );
 }
 
-// Each breakpoint value becomes "@media (min-width: <value>)" or "max-width". The property name
-// only labels the error message. The Min/Max rule matches buildMediaQueryMap in engine.ts.
+// Each breakpoint value becomes "@media (min-width: <value>)", as in buildMediaQueryMap in engine.ts.
+// The property name only labels the error message. They stay in theme order, so the validator can check
+// that they go from narrowest to widest.
 function mediaQueryDeclarations(mediaQueries: Record<string, string>): Declaration[] {
   return Object.entries(mediaQueries).map(([key, value]) => ({
-    property: key.endsWith("Min") ? "min-width" : "max-width",
+    property: "min-width",
     value,
     source: `media query "${key}"`,
   }));

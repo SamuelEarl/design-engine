@@ -91,18 +91,52 @@ function checkMediaQuery({ property, value, source }: Declaration): ValidationEr
   return { source, property, value, reason: "A breakpoint must be a length, such as 900px or 40rem" };
 }
 
-// Returns every error: declarations, then selectors, then keyframe stops, then media queries,
-// each group in input order.
+// The engine writes breakpoint rules in theme order, and a later rule wins, so each breakpoint must be wider
+// than the one before it. Widths in different units can't be compared, because a rem or em breakpoint moves
+// with the browser's font size setting. So every breakpoint must be a number and one shared unit. 0 needs no unit.
+// Values that aren't lengths are already reported by checkMediaQuery and are skipped here.
+function checkMediaQueryOrder(mediaQueries: Declaration[]): ValidationError[] {
+  const errors: ValidationError[] = [];
+  let previous: { width: number; unit: string; source: string; value: string } | undefined;
+
+  for (const mediaQuery of mediaQueries) {
+    if (checkMediaQuery(mediaQuery)) continue;
+    const { property, value, source } = mediaQuery;
+    const match = /^(\d*\.?\d+)([a-z]*)$/i.exec(value);
+    if (!match) {
+      errors.push({ source, property, value, reason: "A breakpoint must be a number and a unit, such as 900px, so the build can check the breakpoint order" });
+      continue;
+    }
+    const width = Number(match[1]);
+    const unit = width === 0 ? "" : match[2].toLowerCase();
+    if (previous?.unit && unit && unit !== previous.unit) {
+      errors.push({ source, property, value, reason: `Every breakpoint must use the same unit, and ${previous.source} uses ${previous.unit}` });
+      continue;
+    }
+    if (previous && width <= previous.width) {
+      errors.push({ source, property, value, reason: `Breakpoints must go from narrowest to widest, and this one is not wider than ${previous.source} (${previous.value})` });
+      continue;
+    }
+    previous = { width, unit: unit || (previous?.unit ?? ""), source, value };
+  }
+
+  return errors;
+}
+
+// Returns every error: declarations, then selectors, then keyframe stops, then media queries, then
+// breakpoint order, each group in input order. Media queries must be in theme order.
 export function validate(input: {
   declarations: Declaration[];
   selectors: SelectorInput[];
   keyframeStops?: SelectorInput[];
   mediaQueries?: Declaration[];
 }): ValidationError[] {
+  const mediaQueries = input.mediaQueries ?? [];
   return [
     ...input.declarations.map(checkDeclaration),
     ...input.selectors.map(checkSelector),
     ...(input.keyframeStops ?? []).map(checkKeyframeStop),
-    ...(input.mediaQueries ?? []).map(checkMediaQuery),
+    ...mediaQueries.map(checkMediaQuery),
+    ...checkMediaQueryOrder(mediaQueries),
   ].filter((error): error is ValidationError => error !== undefined);
 }

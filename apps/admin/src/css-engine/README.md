@@ -38,7 +38,7 @@ A hand-rolled atomic CSS engine that replaces Panda CSS. It generates class name
 - `css.ts` — the `css()` function; the public API
 - `engine.ts` — core class name and CSS generation logic; `createEngine(theme)` binds class names and media queries to a theme
 - `builder.ts` — `buildCSS({ theme, global, styles })` returns the full generated CSS text; reads no files. `styles` is keyed by where each style came from, such as `elementSizes.md`. It validates every declaration and global selector after theme values resolve. On failure it throws one error that lists every problem. `pnpm build` then fails, and `pnpm dev` shows the error in the terminal and in Vite's error overlay
-- `validator.ts` — checks declarations with the css-tree lexer and selectors with the css-tree parser. It skips custom properties and values that use `var()`, which css-tree can't match. It also catches what css-tree lets through: `!important` (not supported), `var()` not written in lowercase, a selector list ending in a comma, a combinator with no selector on one side (`a > > b`), and keyframe stops other than `from`, `to`, or 0% to 100%. Each theme breakpoint value must be a length, such as `900px` or `40rem`, because a media query rejects `auto` and percentages. It runs only in Node, so css-tree never reaches the browser bundle
+- `validator.ts` — checks declarations with the css-tree lexer and selectors with the css-tree parser. It skips custom properties and values that use `var()`, which css-tree can't match. It also catches what css-tree lets through: `!important` (not supported), `var()` not written in lowercase, a selector list ending in a comma, a combinator with no selector on one side (`a > > b`), and keyframe stops other than `from`, `to`, or 0% to 100%. Each theme breakpoint value must be a length, such as `900px` or `40rem`, because a media query rejects `auto` and percentages. The breakpoints must also use one unit and go from narrowest to widest, because breakpoint rules come out in theme order (see "Layers"). It runs only in Node, so css-tree never reaches the browser bundle
 - `element-styles.ts` — element style objects used at build time
 - `global.ts` — global and base CSS styles
 - `css/main.css` — entry point imported by `App.tsx`; imports `preflight.css` into the `reset` layer, then `generated.css`
@@ -77,7 +77,13 @@ The class names are injected into a single `<style>` element in `<head>`. A rule
 
 A rule in a later layer beats a rule in an earlier layer, whatever their specificity. So a global selector such as `tbody tr:last-child` can't beat an atomic class. Unlayered CSS beats all layered CSS, so every stylesheet the app loads must go in a layer.
 
-Inside `atomic-classes` the rules come in three fixed groups: plain rules, then pseudo-state rules, then breakpoint rules. The groups are not sub-layers. Inside one layer the browser compares specificity before source order. `.hover__color_blue:hover` has higher specificity than `.mdMin__color_green`, so a hover style still wins at every screen size. A breakpoint rule and a plain rule have the same specificity, so the breakpoint rule wins when its media query matches because it comes later.
+Inside `atomic-classes` the rules come in three fixed groups: plain rules, then pseudo-state rules, then breakpoint rules. The groups are not sub-layers. Inside one layer the browser compares specificity before source order. `.hover__color_blue:hover` has higher specificity than `.md__color_green`, so a hover style still wins at every screen size. A breakpoint rule and a plain rule have the same specificity, so the breakpoint rule wins when its media query matches because it comes later.
+
+Rules inside one group also have the same specificity, so the engine sorts each group by condition. It doesn't use the order in which styles first used a class, because that depends on files unrelated to the element.
+
+- Pseudo-state rules follow the order of `pseudoSelectors` in `mappings.ts`: hover, focus, focusVisible, active, disabled, placeholder. A disabled button still matches `:hover`, so the disabled rule comes after the hover rule and wins.
+- Breakpoint rules follow the order of `theme.mediaQueries`. Every breakpoint is a `min-width` query, so a wider breakpoint comes later and wins on wide screens. The build fails if the theme's breakpoints don't go from narrowest to widest, or if they mix units. A `rem` breakpoint moves with the browser's font size setting, so it can't be ordered against a `px` one.
+- Rules with the same condition keep the order in which they were first seen.
 
 ## Style object shapes
 
@@ -164,7 +170,7 @@ css({ backgroundColr: colors.primary })        // unknown property
 css({ backgroundColor: colors.pageColors })    // object value
 css({ fontWeight: 600 })                       // number value; write "600"
 css({ _hovr: { color: colors.primary } })      // unknown pseudo-state
-css({ "@tabletMin": { color: colors.primary } }) // unknown breakpoint
+css({ "@tablet": { color: colors.primary } })  // unknown breakpoint
 ```
 
 TypeScript checks unknown keys only in an object literal written where the type is expected. A style object declared in a `const` and passed to `css()` later can skip that check. TypeScript still rejects the object if none of its keys are CSS properties, but `{ color, backgroundColr }` passes. Add `satisfies` to the declaration:
@@ -354,7 +360,7 @@ The property key and value are separated by a single underscore.
 **Variants**
 
 - Pseudo-state classes are prefixed with the pseudo name and a double underscore: `hover__`, `focusVisible__`.
-- Responsive classes (media queries) are prefixed with the breakpoint name and a double underscore: `mdMin__`, `lgMin__`.
+- Responsive classes (media queries) are prefixed with the breakpoint name and a double underscore: `md__`, `lg__`.
 
 Examples from the project:
 

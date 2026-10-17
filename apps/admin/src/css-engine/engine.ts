@@ -55,14 +55,26 @@ function buildTokenMap(theme: EngineTheme): Map<string, string> {
   return map;
 }
 
-// "@mdMin" → "@media (min-width: 768px)", "@xsMax" → "@media (max-width: 639px)", etc.
+// "@md" → "@media (min-width: 768px)", etc. Every breakpoint is a min-width query.
 function buildMediaQueryMap(theme: EngineTheme): Map<string, string> {
   const map = new Map<string, string>();
   for (const [key, value] of Object.entries(theme.mediaQueries)) {
-    const dimension = key.endsWith("Min") ? "min-width" : "max-width";
-    map.set(key, `@media (${dimension}: ${value})`);
+    map.set(key, `@media (min-width: ${value})`);
   }
   return map;
+}
+
+// "_" keys in pseudo-selector map order, then "@" keys in theme order, which runs from narrowest to widest.
+// generateAtomicCSS sorts each group by this, so a later breakpoint or pseudo-state wins
+// no matter which style used its class first.
+function buildConditionOrder(theme: EngineTheme): Map<string, number> {
+  const keys = [...Object.keys(pseudoSelectors), ...Object.keys(theme.mediaQueries)];
+  return new Map(keys.map((key, index) => [key, index]));
+}
+
+function serializeRule(rule: CSSRule): string {
+  const decl = `${rule.selector}{${rule.property}:${rule.value}}`;
+  return rule.mediaQuery ? `${rule.mediaQuery}{${decl}}` : decl;
 }
 
 export function toCSSProperty(prop: string): string {
@@ -88,6 +100,7 @@ export function flattenEntries(obj: Record<string, unknown>): [string, string][]
 export function createEngine(theme: EngineTheme) {
   const tokenMap = buildTokenMap(theme);
   const mediaQueryMap = buildMediaQueryMap(theme);
+  const conditionOrder = buildConditionOrder(theme);
 
   function toClassName(prop: string, value: string, pseudoName?: string): string {
     const tokenName = tokenMap.get(value) ?? `[${value.replace(/ /g, "-")}]`;
@@ -160,23 +173,33 @@ export function createEngine(theme: EngineTheme) {
   }
 
   // Serialises atomic rules to CSS text, deduplicating by class name.
-  // Rules come out in fixed groups: plain rules, then pseudo-states, then breakpoints. See "Layers" in the README.
+  // Rules come out in fixed groups: plain rules, then pseudo-states, then breakpoints.
+  // A pseudo-state selector has higher specificity than a breakpoint selector, so hover and focus
+  // styles still win at every screen size, and a breakpoint value beats a plain value when its media query matches.
+  // Inside a group the rules have equal specificity, so the later rule wins. Pseudo-states follow the
+  // pseudo-selector map (disabled after hover), and breakpoints go from narrowest to widest. Rules with the
+  // same condition keep the order they were first seen in.
   function generateAtomicCSS(styleObjs: Record<string, unknown>[]): string {
     const seen = new Set<string>();
-    const plain: string[] = [];
-    const pseudoStates: string[] = [];
-    const breakpoints: string[] = [];
+    const plain: CSSRule[] = [];
+    const pseudoStates: CSSRule[] = [];
+    const breakpoints: CSSRule[] = [];
 
     for (const rule of generateAtomicRules(styleObjs)) {
       if (seen.has(rule.cls)) continue;
       seen.add(rule.cls);
-      const decl = `${rule.selector}{${rule.property}:${rule.value}}`;
-      if (rule.mediaQuery) breakpoints.push(`${rule.mediaQuery}{${decl}}`);
-      else if (rule.condition) pseudoStates.push(decl);
-      else plain.push(decl);
+      if (rule.mediaQuery) breakpoints.push(rule);
+      else if (rule.condition) pseudoStates.push(rule);
+      else plain.push(rule);
     }
 
-    return [...plain, ...pseudoStates, ...breakpoints].join("\n");
+    // Only known keys produce rules, so every condition is in the map.
+    const byCondition = (a: CSSRule, b: CSSRule) =>
+      conditionOrder.get(a.condition!)! - conditionOrder.get(b.condition!)!;
+    pseudoStates.sort(byCondition);
+    breakpoints.sort(byCondition);
+
+    return [...plain, ...pseudoStates, ...breakpoints].map(serializeRule).join("\n");
   }
 
   return { generateAtomicRules, generateAtomicCSS };

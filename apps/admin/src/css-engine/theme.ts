@@ -166,17 +166,11 @@ const boxShadows = {
 };
 
 export const mediaQueries = {
-  "@xsMin": "0px",
-  "@xsMax": "639px",
-  "@smMin": "640px",
-  "@smMax": "767px",
-  "@mdMin": "768px",
-  "@mdMax": "1023px",
-  "@lgMin": "1024px",
-  "@lgMax": "1279px",
-  "@xlMin": "1280px",
-  "@xlMax": "1535px",
-  "@xxlMin": "1536px",
+  "@sm": "640px",
+  "@md": "768px",
+  "@lg": "1024px",
+  "@xl": "1280px",
+  "@xxl": "1536px",
 };
 
 export const animations = {

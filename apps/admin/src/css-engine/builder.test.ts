@@ -5,7 +5,7 @@ import { buildCSS } from "./builder";
 const theme = {
   colors: { ink: "oklch(0.2 0 0)", paper: "oklch(0.98 0 0)" },
   sizes: { 1: "0.25rem", 2: "0.5rem" },
-  mediaQueries: { "@mdMin": "900px" },
+  mediaQueries: { "@sm": "600px", "@md": "900px", "@lg": "1200px" },
   keyframes: {},
 };
 
@@ -48,10 +48,10 @@ describe("buildCSS", () => {
     const css = buildCSS({
       theme,
       global: {},
-      styles: { card: { "@mdMin": { paddingInline: theme.sizes[2] } } },
+      styles: { card: { "@md": { paddingInline: theme.sizes[2] } } },
     });
 
-    expect(css).toContain("@media (min-width: 900px){.mdMin__paddingInline_size-2{padding-inline:0.5rem}}");
+    expect(css).toContain("@media (min-width: 900px){.md__paddingInline_size-2{padding-inline:0.5rem}}");
   });
 
   describe("layers", () => {
@@ -86,8 +86,8 @@ describe("buildCSS", () => {
         theme,
         global: {},
         styles: {
-          card: { "@mdMin": { paddingInline: theme.sizes[2] }, _hover: { color: theme.colors.ink }, color: theme.colors.paper },
-          panel: { "@mdMin": { paddingInline: theme.sizes[1] }, _focus: { color: theme.colors.paper }, paddingInline: theme.sizes[1] },
+          card: { "@md": { paddingInline: theme.sizes[2] }, _hover: { color: theme.colors.ink }, color: theme.colors.paper },
+          panel: { "@md": { paddingInline: theme.sizes[1] }, _focus: { color: theme.colors.paper }, paddingInline: theme.sizes[1] },
         },
       });
 
@@ -98,8 +98,50 @@ describe("buildCSS", () => {
         ".paddingInline_size-1{padding-inline:0.25rem}",
         ".hover__color_ink:hover{color:oklch(0.2 0 0)}",
         ".focus__color_paper:focus{color:oklch(0.98 0 0)}",
-        "@media (min-width: 900px){.mdMin__paddingInline_size-2{padding-inline:0.5rem}}",
-        "@media (min-width: 900px){.mdMin__paddingInline_size-1{padding-inline:0.25rem}}",
+        "@media (min-width: 900px){.md__paddingInline_size-2{padding-inline:0.5rem}}",
+        "@media (min-width: 900px){.md__paddingInline_size-1{padding-inline:0.25rem}}",
+        "}",
+      ].join("\n"));
+    });
+
+    // Breakpoint rules have equal specificity, so the later one wins. If @lg came first because another style
+    // used its class first, the @sm value would beat the @lg value on wide screens.
+    it("orders breakpoint rules from narrowest to widest, whichever style uses them first", () => {
+      const css = buildCSS({
+        theme,
+        global: {},
+        styles: {
+          wide: { "@lg": { color: theme.colors.paper } },
+          card: { "@sm": { color: theme.colors.ink }, "@md": { paddingInline: theme.sizes[1] }, "@lg": { color: theme.colors.paper } },
+        },
+      });
+
+      expect(css).toBe([
+        "@layer reset, base, tokens, atomic-classes;",
+        "@layer atomic-classes{",
+        "@media (min-width: 600px){.sm__color_ink{color:oklch(0.2 0 0)}}",
+        "@media (min-width: 900px){.md__paddingInline_size-1{padding-inline:0.25rem}}",
+        "@media (min-width: 1200px){.lg__color_paper{color:oklch(0.98 0 0)}}",
+        "}",
+      ].join("\n"));
+    });
+
+    // A disabled button still matches :hover, so the disabled rule must come after the hover rule.
+    it("orders pseudo-state rules by the pseudo-selector map, whichever style uses them first", () => {
+      const css = buildCSS({
+        theme,
+        global: {},
+        styles: {
+          button: { _disabled: { color: theme.colors.ink }, _focus: { color: theme.colors.ink }, _hover: { color: theme.colors.paper } },
+        },
+      });
+
+      expect(css).toBe([
+        "@layer reset, base, tokens, atomic-classes;",
+        "@layer atomic-classes{",
+        ".hover__color_paper:hover{color:oklch(0.98 0 0)}",
+        ".focus__color_ink:focus{color:oklch(0.2 0 0)}",
+        ".disabled__color_ink:disabled{color:oklch(0.2 0 0)}",
         "}",
       ].join("\n"));
     });
@@ -110,14 +152,14 @@ describe("buildCSS", () => {
       const css = buildCSS({
         theme,
         global: {},
-        styles: { card: { _hover: { color: theme.colors.ink }, "@mdMin": { color: theme.colors.paper } } },
+        styles: { card: { _hover: { color: theme.colors.ink }, "@md": { color: theme.colors.paper } } },
       });
 
       expect(css).toBe([
         "@layer reset, base, tokens, atomic-classes;",
         "@layer atomic-classes{",
         ".hover__color_ink:hover{color:oklch(0.2 0 0)}",
-        "@media (min-width: 900px){.mdMin__color_paper{color:oklch(0.98 0 0)}}",
+        "@media (min-width: 900px){.md__color_paper{color:oklch(0.98 0 0)}}",
         "}",
       ].join("\n"));
       expect(css.match(/@layer/g)).toHaveLength(2);
@@ -152,11 +194,11 @@ describe("buildCSS", () => {
       const message = buildError({
         theme,
         global: {},
-        styles: { card: { _hover: { width: "1pxx" }, "@mdMin": { width: "2pxx" } } },
+        styles: { card: { _hover: { width: "1pxx" }, "@md": { width: "2pxx" } } },
       });
 
       expect(message).toContain("style \"card\" (_hover): width: 1pxx");
-      expect(message).toContain("style \"card\" (@mdMin): width: 2pxx");
+      expect(message).toContain("style \"card\" (@md): width: 2pxx");
     });
 
     it("fails on a malformed selector in the global styles", () => {
@@ -207,25 +249,37 @@ describe("buildCSS", () => {
 
     it("fails on a malformed breakpoint value and names the breakpoint", () => {
       const message = buildError({
-        theme: { ...theme, mediaQueries: { "@mdMin": "900pxx", "@mdMax": "1200pxx" } },
+        theme: { ...theme, mediaQueries: { "@md": "900pxx", "@lg": "1200pxx" } },
         global: {},
         styles: {},
       });
 
-      expect(message).toContain("media query \"@mdMin\": min-width: 900pxx");
-      expect(message).toContain("media query \"@mdMax\": max-width: 1200pxx");
+      expect(message).toContain("css-engine: 2 CSS validation errors");
+      expect(message).toContain("media query \"@md\": min-width: 900pxx");
+      expect(message).toContain("media query \"@lg\": min-width: 1200pxx");
     });
 
     it("fails on a breakpoint that isn't a length", () => {
       const message = buildError({
-        theme: { ...theme, mediaQueries: { "@mdMin": "auto", "@mdMax": "50%" } },
+        theme: { ...theme, mediaQueries: { "@md": "auto", "@lg": "50%" } },
         global: {},
         styles: {},
       });
 
-      expect(message).toContain("media query \"@mdMin\": min-width: auto");
-      expect(message).toContain("media query \"@mdMax\": max-width: 50%");
+      expect(message).toContain("media query \"@md\": min-width: auto");
+      expect(message).toContain("media query \"@lg\": min-width: 50%");
       expect(message).toContain("A breakpoint must be a length");
+    });
+
+    it("fails on breakpoints that don't go from narrowest to widest and names the breakpoint", () => {
+      const message = buildError({
+        theme: { ...theme, mediaQueries: { "@sm": "600px", "@md": "1200px", "@lg": "900px" } },
+        global: {},
+        styles: {},
+      });
+
+      expect(message).toContain("media query \"@lg\": min-width: 900px");
+      expect(message).toContain("not wider than media query \"@md\" (1200px)");
     });
 
     it("catches a bad token value where a style uses it", () => {
