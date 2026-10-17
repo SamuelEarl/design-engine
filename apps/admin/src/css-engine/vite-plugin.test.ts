@@ -1,10 +1,10 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ResolvedConfig, ViteDevServer } from "vite";
-import { cssEnginePlugin } from "./vite-plugin";
+import { collectElementStyles, cssEnginePlugin } from "./vite-plugin";
 
 // One style with an invalid value, so every build fails validation.
-vi.mock("./element-styles", () => ({ badStyle: { base: { width: "10pxx" } } }));
+vi.mock("./element-styles", () => ({ badStyle: { width: "10pxx" } }));
 // The plugin writes generated.css. The tests check what it does with errors, not the file.
 vi.mock("node:fs", () => ({ existsSync: vi.fn(() => true), writeFileSync: vi.fn() }));
 
@@ -75,5 +75,19 @@ describe("cssEnginePlugin", () => {
 
   it("throws in pnpm build, so the build fails", () => {
     expect(() => startPlugin(fakeConfig("build", "production"))).toThrow("width: 10pxx");
+  });
+});
+
+describe("collectElementStyles", () => {
+  it("reads an object with CSS properties or condition keys as a style, and looks inside any other object", () => {
+    const fieldStyles = { color: "red", _hover: { boxShadow: "none" } };
+    const hoverOnly = { _hover: { color: "blue" } };
+    const md = { fontSize: "1rem" };
+
+    expect(collectElementStyles({ fieldStyles, hoverOnly, elementSizes: { md } })).toEqual({
+      fieldStyles,
+      hoverOnly,
+      "elementSizes.md": md,
+    });
   });
 });

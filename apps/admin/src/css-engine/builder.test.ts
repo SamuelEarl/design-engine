@@ -36,7 +36,7 @@ describe("buildCSS", () => {
     const css = buildCSS({
       theme,
       global: {},
-      styles: { card: { base: { color: theme.colors.ink, paddingInline: theme.sizes[1] }, _hover: { color: theme.colors.paper } } },
+      styles: { card: { color: theme.colors.ink, paddingInline: theme.sizes[1], _hover: { color: theme.colors.paper } } },
     });
 
     expect(css).toContain(".color_ink{color:oklch(0.2 0 0)}");

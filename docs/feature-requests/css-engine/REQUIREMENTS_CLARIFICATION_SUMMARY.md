@@ -6,10 +6,11 @@ Source: `docs/feature-requests/css-engine/FEATURE_REQUEST.md`
 Engine: `apps/admin/src/css-engine`
 PRD: [#17](https://github.com/SamuelEarl/headless-horseman-solidjs/issues/17)
 
-This file covers three sessions:
+This file covers four sessions:
 - **Session 1 (13 Oct 2026)** set the original scope: validation, standard property names, dark mode, and theme fonts. PRD #17 was written from it.
 - **Session 2 (14 Oct 2026)** brought source scanning into scope, so all CSS is generated at build time. It replaces a few session 1 decisions. Each one is marked **Replaced in session 2** where it appears. PRD #17 was rewritten in place from it.
 - **Session 3 (15 Oct 2026)** added shorthand and longhand handling to the merge in slice 3. PRD #17 was updated in place.
+- **Session 4 (17 Oct 2026)** simplified the `css()` API while building #31: only style objects, no `base` key, and a one-level deep merge. It replaces a few earlier decisions. Each one is marked **Replaced in session 4** where it appears.
 
 Where sessions conflict, the later session wins.
 
@@ -78,7 +79,7 @@ Rejected: types plus a linter only, because a linter can't see resolved theme va
 
 - Delete `propertyAliases` and `propertyExpansions` from `mappings.ts`.
 - Replace `padding/margin: { v, h }` with `paddingBlock`, `paddingInline`, `marginBlock`, and `marginInline`. These are standard CSS that all browsers support, and csstype and css-tree already know them. Note that `*Inline` follows writing direction, so start and end swap in right-to-left text.
-- Engine-specific keys that remain and need custom types: `base`, `_`-prefixed pseudo-states, `@`-prefixed breakpoints, and `&` selectors in `global.ts`.
+- ~~Engine-specific keys that remain and need custom types: `base`, `_`-prefixed pseudo-states, `@`-prefixed breakpoints, and `&` selectors in `global.ts`.~~ **Replaced in session 4:** `base` is gone. The engine keys are `_`-prefixed pseudo-states, `@`-prefixed breakpoints, and `&` selectors in `global.ts`.
 
 ### 3. Values accept any valid CSS string
 
@@ -241,7 +242,7 @@ The scanner uses the TypeScript compiler API, which is already a devDependency a
 **Shared styles: style modules.**
 - Any file matching a glob is a style module. The glob is a plugin option and defaults to `src/**/*.styles.ts`. In dev the plugin watches for new files.
 - The plugin imports each style module in Node and walks all its exports.
-- An object is a **style** if it has a CSS property key with a string value, or an engine key (`base`, `_`-prefixed pseudo-states, `@`-prefixed breakpoints). Otherwise it's a **group**, and the walk looks inside it. This replaces today's check for a `base` key, which skips `disabledStyles` because it has no `base`.
+- ~~An object is a **style** if it has a CSS property key with a string value, or an engine key (`base`, `_`-prefixed pseudo-states, `@`-prefixed breakpoints). Otherwise it's a **group**, and the walk looks inside it. This replaces today's check for a `base` key, which skips `disabledStyles` because it has no `base`.~~ **Replaced in session 4:** the same rule without `base`. An object is a style if it has a CSS property key with a string value, or a `_` or `@` key. #31 moved this rule into today's `element-styles.ts` walk, because the walk can't find styles by `base` any more.
 - Rename `element-styles.ts` to `elements.styles.ts`.
 - `theme.ts` and `global.ts` keep their names. They are config files the plugin loads by name. `theme.ts` holds tokens, and `global.ts` holds selector rules written into the `base` layer.
 
@@ -253,6 +254,8 @@ export const disabledStyles = { backgroundColor: colors.slate[100], pointerEvent
 export const fieldStyles = { base: { ... }, _focus: { ... } };                              // style
 export const elementSizes = { sm: { ... }, md: { ... }, lg: { ... } };                       // group
 ```
+
+**Replaced in session 4.** `fieldStyles` has no `base` key. Its default-state properties are top-level keys, as in `{ color: ..., _focus: { ... } }`.
 
 ### 3. Dynamic values
 
@@ -298,7 +301,7 @@ css(..., props.width && widthStyles[props.width])
 
 ### 4. Merge: last argument wins
 
-`css()` merges its arguments by property and condition before it computes class names. The last argument wins for each property and condition. `_hover.outlineColor` and the plain `outlineColor` merge separately. `css()` returns a branded `ClassNames` string and accepts falsy arguments (`false`, `undefined`, `null`) and `ClassNames` values alongside style objects.
+`css()` merges its arguments by property and condition before it computes class names. The last argument wins for each property and condition. `_hover.outlineColor` and the plain `outlineColor` merge separately. `css()` returns a branded `ClassNames` string and accepts falsy arguments (`false`, `undefined`, `null`) ~~and `ClassNames` values~~ alongside style objects. **Replaced in session 4:** `css()` accepts only style objects and falsy values.
 
 This fixes a bug in today's engine. `css()` returns every class (`[...new Set(rules.map(r => r.cls))]`) and never drops earlier classes for the same property. A hollow button gets both `backgroundColor_primary` and `backgroundColor_transparent`, and whichever rule comes later in the stylesheet wins, not the later argument. Today that depends on which component rendered first. With a static file it would depend on which file the scanner read first.
 
@@ -470,14 +473,14 @@ Each condition merges separately, and breakpoint rules always come last. A paren
 
 `Button` passes `props.cssOverrides` to `css()` last. The scanner generates the parent's literal at the parent's call site, and `css()` keeps one class per key, so the parent's values win. Example from the session, for `<Button color="primary" hollow cssOverrides={{ color: theme.colors.tertiary, _hover: { outlineColor: theme.colors.tertiary } }}>`:
 
-| Key | 1. base | 2. primary | 3. hollow | 7. overrides | Result |
+| Key | 1. btnBaseStyles | 2. primary | 3. hollow | 7. overrides | Result |
 |---|---|---|---|---|---|
 | `backgroundColor` | | primary | transparent | | `backgroundColor_transparent` |
 | `color` | | secondary | primary | tertiary | `color_tertiary` |
 | `hover:outlineColor` | | primary | | tertiary | `hover__outlineColor_tertiary` |
 | `focusVisible:outlineColor` | | primary | | | `focusVisible__outlineColor_primary` |
 
-`base` isn't a condition, so `btnStyles.primary.base.backgroundColor` and a top-level `backgroundColor` in an override share one key.
+~~`base` isn't a condition, so `btnStyles.primary.base.backgroundColor` and a top-level `backgroundColor` in an override share one key.~~ **Replaced in session 4:** there is no `base` key. `btnStyles.primary.backgroundColor` and an override's `backgroundColor` are the same top-level key, so the override replaces it.
 
 ### 4. How the build finds override values
 
@@ -516,3 +519,34 @@ The user asked for the session's explanation to go in the README. It uses `Butto
 - StyleX `styleResolution` setting: https://stylexjs.com/docs/api/configuration/babel-plugin/
 - StyleX `application-order.js`: https://github.com/facebook/stylex/blob/main/packages/%40stylexjs/babel-plugin/src/shared/preprocess-rules/application-order.js
 - StyleX `property-specificity.js`: https://github.com/facebook/stylex/blob/main/packages/%40stylexjs/babel-plugin/src/shared/preprocess-rules/property-specificity.js
+
+# Session 4 (17 Oct 2026)
+
+## Goal
+
+Simplify the `css()` API while building #31 (slice 3, last argument wins).
+
+## Why
+
+The #31 review found that `ClassNames` arguments couldn't take part in the merge. A class string doesn't say which property or condition it sets, so `css(css({ color: "red" }), { color: "blue" })` kept both classes. The user also found the `base` key confusing, because `cssOverrides` never used it, so a style object had two shapes.
+
+## Decisions
+
+1. **`css()` accepts only style objects and falsy values.** `css()` skips `false`, `null`, and `undefined` arguments, so `props.hollow && hollowStyles` works. A `css()` result or other string isn't a valid argument, and the types reject it.
+2. **No `base` key.** Default-state styles are top-level keys, the same as in `cssOverrides`. `StyleObject` is `CSSProperties` plus the `_` and `@` keys. Button's shared styles moved from `btnStyles.base` to `btnBaseStyles`.
+3. **The merge follows JavaScript spread rules, one level deep.** A top-level CSS property from a later argument replaces the earlier value. The merge spreads a `_` or `@` object into the earlier one, so overriding `_hover.outlineColor` keeps the other `_hover` properties. Conditions hold only CSS properties, so one level is enough. Each condition and property is one key path in the merged object, so the result matches session 2's per-key merge.
+
+   ```ts
+   css(
+     { backgroundColor: "black", _hover: { outlineColor: "black", boxShadow: "none" } },
+     { backgroundColor: "red", _hover: { outlineColor: "red" } },
+   )
+   // merges to { backgroundColor: "red", _hover: { outlineColor: "red", boxShadow: "none" } }
+   ```
+
+4. **The merge skips a later `undefined` or `null`.** It means "don't override", at the top level and inside a condition. `css({ color: "red" }, { color: undefined })` returns `color_[red]`.
+5. **The `ClassNames` brand stays as the return type of `css()`.** A plain string still can't be passed where a `css()` result is expected, such as a component's `class` prop.
+6. **This change is part of #31.** The style recognition rule from session 2 (CSS property keys or `_` and `@` keys) moved into today's `element-styles.ts` walk, because the walk found styles by their `base` key. #33 later moves the walk to the style-module glob.
+
+Session 3's shorthand handling still applies. #32 adds it inside the same merge loop: before a shorthand is set at one level, the merge deletes the longhands it covers at that level.
+

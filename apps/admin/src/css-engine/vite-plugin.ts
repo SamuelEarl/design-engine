@@ -5,22 +5,29 @@ import * as elementStyles from "./element-styles";
 import { theme } from "./theme";
 import { global } from "./global";
 import { buildCSS } from "./builder";
+import { isConditionKey } from "./engine";
 import type { StyleObject } from "./types";
 
+// An object is a style if it has a CSS property with a string value, or a "_" or "@" key.
+// Any other object is a group of styles, such as elementSizes.
+function isStyle(obj: Record<string, unknown>): boolean {
+  return Object.entries(obj).some(([key, value]) => typeof value === "string" || isConditionKey(key));
+}
+
 // Collects every element style object, keyed by its export path ("fieldStyles", "elementSizes.md", etc.)
-function collectElementStyles(): Record<string, StyleObject> {
+export function collectElementStyles(exports: Record<string, unknown>): Record<string, StyleObject> {
   const styles: Record<string, StyleObject> = {};
-  for (const [name, group] of Object.entries(elementStyles)) {
-    if (group && typeof group === "object" && "base" in group) {
-      // Top-level object with base styles (e.g. fieldStyles)
+  for (const [name, group] of Object.entries(exports)) {
+    if (!group || typeof group !== "object") continue;
+    if (isStyle(group as Record<string, unknown>)) {
+      // A top-level style (e.g. fieldStyles)
       styles[name] = group as StyleObject;
+      continue;
     }
-    else if (group && typeof group === "object") {
-      // Nested style objects (e.g. elementSizes.{xs,sm,md,lg,xl})
-      for (const [key, styleObj] of Object.entries(group as Record<string, unknown>)) {
-        if (styleObj && typeof styleObj === "object") {
-          styles[`${name}.${key}`] = styleObj as StyleObject;
-        }
+    // Nested style objects (e.g. elementSizes.{xs,sm,md,lg,xl})
+    for (const [key, styleObj] of Object.entries(group as Record<string, unknown>)) {
+      if (styleObj && typeof styleObj === "object") {
+        styles[`${name}.${key}`] = styleObj as StyleObject;
       }
     }
   }
@@ -28,7 +35,7 @@ function collectElementStyles(): Record<string, StyleObject> {
 }
 
 function buildAllCSS(): string {
-  return buildCSS({ theme, global, styles: collectElementStyles() });
+  return buildCSS({ theme, global, styles: collectElementStyles(elementStyles) });
 }
 
 export function cssEnginePlugin(): Plugin {

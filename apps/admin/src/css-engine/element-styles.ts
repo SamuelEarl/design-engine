@@ -13,18 +13,16 @@ export const disabledStyles = {
 
 
 export const fieldStyles = {
-  base: {
-    backgroundColor: colors.pageColors.canvasBackgroundColor,
-    color: colors.slate[900],
-    // fields should have the same border width as buttons so they align properly with each other.
-    // field borders will blend with the background, so no hover or focus styles.
-    border: theme.borders.fieldBorder,
-    borderRadius: theme.borders.borderRadius,
-    outlineWidth: theme.sizes[0],
-    outlineStyle: theme.outlines.outlineStyle,
-    outlineColor: colors.pageColors.canvasBackgroundColor,
-    outlineOffset: theme.outlines.outlineOffset,
-  },
+  backgroundColor: colors.pageColors.canvasBackgroundColor,
+  color: colors.slate[900],
+  // fields should have the same border width as buttons so they align properly with each other.
+  // field borders will blend with the background, so no hover or focus styles.
+  border: theme.borders.fieldBorder,
+  borderRadius: theme.borders.borderRadius,
+  outlineWidth: theme.sizes[0],
+  outlineStyle: theme.outlines.outlineStyle,
+  outlineColor: colors.pageColors.canvasBackgroundColor,
+  outlineOffset: theme.outlines.outlineOffset,
   _placeholder: { color: colors.slate[500] },
   _hover: {
     // outlineWidth: "1px",

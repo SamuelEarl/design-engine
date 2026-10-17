@@ -12,10 +12,9 @@ type PseudoState = keyof typeof pseudoSelectors;
 type Breakpoint = keyof typeof mediaQueries;
 
 // The style object that css(), cssOverrides, and the element styles accept.
-// `base` holds base styles. `_` keys come from the pseudo-selector map and `@` keys from the theme's media queries.
+// Default-state styles are top-level keys. `_` keys come from the pseudo-selector map and `@` keys
+// from the theme's media queries.
 export type StyleObject = CSSProperties & {
-  base?: CSSProperties;
-} & {
   [K in PseudoState | Breakpoint]?: CSSProperties;
 };
 

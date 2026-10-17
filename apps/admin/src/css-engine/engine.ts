@@ -77,6 +77,11 @@ function serializeRule(rule: CSSRule): string {
   return rule.mediaQuery ? `${rule.mediaQuery}{${decl}}` : decl;
 }
 
+// "_" keys are pseudo-states and "@" keys are breakpoints. Every other key in a style object is a CSS property.
+export function isConditionKey(key: string): boolean {
+  return key.startsWith("_") || key.startsWith("@");
+}
+
 export function toCSSProperty(prop: string): string {
   return prop.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`);
 }
@@ -112,23 +117,12 @@ export function createEngine(theme: EngineTheme) {
     const rules: CSSRule[] = [];
 
     for (const obj of styleObjs) {
-      const hasBaseStyles = (v: unknown) =>
-        typeof v === "object" && v !== null && !Array.isArray(v) && "base" in (v as Record<string, unknown>);
+      // Every key that isn't a "_" pseudo-state or an "@" breakpoint is a default-state CSS property.
+      const plainProps = Object.fromEntries(
+        Object.entries(obj).filter(([k]) => !isConditionKey(k)),
+      );
 
-      const baseObj = "base" in obj
-        ? {
-          ...(obj.base as Record<string, unknown>),
-          ...Object.fromEntries(
-            Object.entries(obj).filter(([k, v]) =>
-              k !== "base" && !k.startsWith("_") && !k.startsWith("@") && !hasBaseStyles(v),
-            ),
-          ),
-        }
-        : Object.fromEntries(
-          Object.entries(obj).filter(([k]) => !k.startsWith("_") && !k.startsWith("@")),
-        );
-
-      for (const [prop, value] of flattenEntries(baseObj)) {
+      for (const [prop, value] of flattenEntries(plainProps)) {
         const cls = toClassName(prop, value);
         rules.push({ cls, selector: `.${cssEscape(cls)}`, property: toCSSProperty(prop), value });
       }

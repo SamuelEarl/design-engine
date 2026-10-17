@@ -53,7 +53,19 @@ A hand-rolled atomic CSS engine that replaces Panda CSS. It generates class name
 
 ## How css() works
 
-`css()` accepts one or more style objects and returns a space-separated string of class names with the type `ClassNames`. Each property-value pair becomes its own atomic class. Later arguments override earlier ones.
+`css()` accepts one or more style objects and returns a space-separated string of class names with the type `ClassNames`. Each property-value pair becomes its own atomic class.
+
+`css()` merges its arguments with JavaScript spread rules, one level deep. A CSS property in a later argument replaces the earlier value. `css()` spreads a `_` or `@` object into the earlier one, so overriding `_hover.outlineColor` keeps the other `_hover` properties. `css()` skips an argument of `false`, `null`, or `undefined`, so `props.hollow && hollowStyles` works. It also skips a property set to `undefined` or `null`, so that property keeps its earlier value.
+
+```ts
+css(
+  { backgroundColor: "black", _hover: { outlineColor: "black", boxShadow: "none" } },
+  { backgroundColor: "red", _hover: { outlineColor: "red" } },
+)
+// merges to { backgroundColor: "red", _hover: { outlineColor: "red", boxShadow: "none" } }
+```
+
+`css()` accepts only style objects and falsy values. A `css()` result or other class string isn't a valid argument, because a class name doesn't say which property it sets, so it can't take part in the merge.
 
 ```ts
 css({ backgroundColor: colors.slate[100], paddingInline: sizes[3] })
@@ -106,21 +118,21 @@ A nested object as a value, such as `padding: { v: "1rem", h: "2rem" }`, is not 
 
 `paddingInline` and `marginInline` follow writing direction. In left-to-right text, inline start is the left side and inline end is the right side. In right-to-left text they swap.
 
-### Structured (theme element objects)
+### With pseudo-states and breakpoints
 
-Pass an element object that has a `base` key. The engine uses `base` for the base styles and any `_`-prefixed key as a pseudo-state.
+Default-state styles are top-level keys of the object. The engine reads any `_`-prefixed key as a pseudo-state and any `@`-prefixed key as a breakpoint. Every other key is a CSS property.
 
 ```ts
 import { fieldStyles } from "@/css-engine/element-styles";
 
 css(fieldStyles)
-// base styles come from fieldStyles.base
+// top-level properties apply in the default state
 // _hover styles apply on :hover
 // _focusVisible styles apply on :focus-visible
 // _disabled styles apply on :disabled
 ```
 
-You can mix a structured object with additional overrides:
+You can pass more style objects after it to override its values:
 
 ```ts
 css(fieldStyles, { width: "100%" })
@@ -158,7 +170,7 @@ The injected CSS rule:
 | Type | Used by | Accepts |
 | ---- | ------- | ------- |
 | `CSSProperties` | every type below | standard CSS properties with string values |
-| `StyleObject` | `css()`, `cssOverrides`, `element-styles.ts` | `CSSProperties`, plus `base`, the `_` keys in `pseudoSelectors`, and the `@` keys in `theme.mediaQueries` |
+| `StyleObject` | `css()`, `cssOverrides`, `element-styles.ts` | `CSSProperties`, plus the `_` keys in `pseudoSelectors`, and the `@` keys in `theme.mediaQueries` |
 | `GlobalStyles` | `global.ts` | CSS selectors mapped to `CSSProperties`, plus nested selector keys that contain `&` |
 | `Keyframes` | `theme.keyframes` | animation names mapped to stops (`from`, `to`, `50%`, `0%, 100%`), and each stop to `CSSProperties`. Other stop names fail the typecheck. |
 | `ClassNames` | the return value of `css()` | a branded string. A plain string isn't assignable to it. |
@@ -177,7 +189,7 @@ TypeScript checks unknown keys only in an object literal written where the type 
 
 ```ts
 export const fieldStyles = {
-  base: { ... },
+  color: colors.slate[900],
   _hover: { ... },
 } satisfies StyleObject;
 ```
@@ -196,7 +208,7 @@ When the scanner reads `Button.tsx`, it sees this:
 
 ```tsx
 class={css(
-  btnStyles.base,
+  btnBaseStyles,
   ...
   props.cssOverrides,   // what's in here?
 )}
@@ -334,7 +346,7 @@ The `StyleObject` type reads its `_` keys from this map, so the new key typechec
 
 ```ts
 export const fieldStyles = {
-  base: { ... },
+  color: colors.slate[900],
   _hover: { ... },
   _checked: { outlineWidth: "2px" },
 } satisfies StyleObject;

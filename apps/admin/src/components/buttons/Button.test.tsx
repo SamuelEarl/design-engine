@@ -1,0 +1,49 @@
+import { cleanup, render } from "@solidjs/testing-library";
+import { afterEach, describe, expect, test } from "vitest";
+
+import { css, theme } from "@/css-engine";
+import { Button } from "./Button";
+
+afterEach(cleanup);
+
+const classesOf = (el: HTMLElement) => el.className.split(" ");
+
+describe("<Button />", () => {
+  test("a hollow button gets only the transparent background class", () => {
+    const { getByRole } = render(() => <Button color="primary" hollow>Save</Button>);
+    const classes = classesOf(getByRole("button"));
+
+    expect(classes).toContain(css({ backgroundColor: "transparent" }));
+    expect(classes).not.toContain(css({ backgroundColor: theme.colors.primary }));
+  });
+
+  test("cssOverrides beat the variant styles", () => {
+    const { getByRole } = render(() => (
+      <Button
+        color="primary"
+        hollow
+        cssOverrides={{ color: theme.colors.tertiary, _hover: { outlineColor: theme.colors.tertiary } }}
+      >
+        Save
+      </Button>
+    ));
+    const classes = classesOf(getByRole("button"));
+
+    expect(classes).toContain(css({ color: theme.colors.tertiary }));
+    expect(classes).not.toContain(css({ color: theme.colors.primary }));
+    expect(classes).toContain(css({ _hover: { outlineColor: theme.colors.tertiary } }));
+    expect(classes).not.toContain(css({ _hover: { outlineColor: theme.colors.primary } }));
+    // Overriding _hover leaves _focusVisible alone.
+    expect(classes).toContain(css({ _focusVisible: { outlineColor: theme.colors.primary } }));
+  });
+
+  test("a width prop and a cssOverrides width keep the override", () => {
+    const { getByRole } = render(() => (
+      <Button color="primary" width="100%" cssOverrides={{ width: "auto" }}>Save</Button>
+    ));
+    const classes = classesOf(getByRole("button"));
+
+    expect(classes).toContain(css({ width: "auto" }));
+    expect(classes).not.toContain(css({ width: "100%" }));
+  });
+});
