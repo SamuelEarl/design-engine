@@ -37,7 +37,8 @@ A hand-rolled atomic CSS engine that replaces Panda CSS. It generates class name
 
 - `css.ts` — the `css()` function; the public API
 - `engine.ts` — core class name and CSS generation logic; `createEngine(theme)` binds class names and media queries to a theme
-- `builder.ts` — `buildCSS({ theme, global, styles })` returns the full generated CSS text; reads no files
+- `builder.ts` — `buildCSS({ theme, global, styles })` returns the full generated CSS text; reads no files. `styles` is keyed by where each style came from, such as `elementSizes.md`. It validates every declaration and global selector after theme values resolve. On failure it throws one error that lists every problem. `pnpm build` then fails, and `pnpm dev` shows the error in the terminal and in Vite's error overlay
+- `validator.ts` — checks declarations with the css-tree lexer and selectors with the css-tree parser. It skips custom properties and values that use `var()`, which css-tree can't match. It runs only in Node, so css-tree never reaches the browser bundle
 - `element-styles.ts` — element style objects used at build time
 - `global.ts` — global and base CSS styles
 - `css/main.css` — entry point imported by `App.tsx`; imports `preflight.css` and `generated.css`

@@ -1,11 +1,14 @@
-import { createEngine, generateGlobalCSS, generateKeyframesCSS } from "./engine";
-import type { EngineTheme } from "./engine";
+import { collectGlobalRules, collectKeyframes, createEngine, serializeGlobalRules, serializeKeyframes } from "./engine";
+import type { DeclarationBlock, EngineTheme, KeyframesBlock } from "./engine";
 import type { GlobalStyles, Keyframes, StyleObject } from "./types";
+import { validate } from "./validator";
+import type { Declaration, ValidationError } from "./validator";
 
 export type BuildInput = {
   theme: EngineTheme & { keyframes: Keyframes };
   global: GlobalStyles;
-  styles: StyleObject[];
+  // Keyed by where each style came from, such as "elementSizes.md". Error messages use the key.
+  styles: Record<string, StyleObject>;
 };
 
 // One engine per theme object, so dev rebuilds don't rebuild the token and media query maps.
@@ -20,11 +23,67 @@ function engineFor(theme: EngineTheme): ReturnType<typeof createEngine> {
   return engine;
 }
 
+function globalSource(selector: string): string {
+  return `global selector "${selector}"`;
+}
+
+function globalDeclarations(blocks: DeclarationBlock[]): Declaration[] {
+  return blocks.flatMap(({ selector, declarations }) =>
+    declarations.map(([property, value]) => ({ property, value, source: globalSource(selector) })),
+  );
+}
+
+function keyframeDeclarations(blocks: KeyframesBlock[]): Declaration[] {
+  return blocks.flatMap(({ name, stops }) =>
+    stops.flatMap(({ selector, declarations }) =>
+      declarations.map(([property, value]) => ({ property, value, source: `keyframe "${name}" at "${selector}"` })),
+    ),
+  );
+}
+
+function styleDeclarations(styles: Record<string, StyleObject>, engine: ReturnType<typeof createEngine>): Declaration[] {
+  return Object.entries(styles).flatMap(([name, style]) =>
+    engine.generateAtomicRules([style]).map(({ property, value, condition }) => ({
+      property,
+      value,
+      source: condition ? `style "${name}" (${condition})` : `style "${name}"`,
+    })),
+  );
+}
+
+// css-tree's reason can span several lines, so each line is indented under its heading.
+function formatErrors(errors: ValidationError[]): string {
+  const entries = errors.map((error) => {
+    const heading = error.selector === undefined
+      ? `${error.source}: ${error.property}: ${error.value}`
+      : error.source;
+    const reason = error.reason.split("\n").map(line => `    ${line}`).join("\n");
+    return `  ${heading}\n${reason}`;
+  });
+  const noun = errors.length === 1 ? "error" : "errors";
+  return [`css-engine: ${errors.length} CSS validation ${noun}`, ...entries].join("\n");
+}
+
 // Turns the theme, global styles, and style objects into the full stylesheet text.
 // It reads no files and imports no config, so tests can pass in a small theme.
+// It validates every declaration and global selector after theme values resolve, and throws one error that lists every failure.
 export function buildCSS({ theme, global, styles }: BuildInput): string {
-  const globalCSS = generateGlobalCSS(global);
-  const keyframesCSS = generateKeyframesCSS(theme.keyframes);
-  const atomicCSS = engineFor(theme).generateAtomicCSS(styles);
+  const engine = engineFor(theme);
+  const globalRules = collectGlobalRules(global);
+  const keyframes = collectKeyframes(theme.keyframes);
+
+  const errors = validate({
+    declarations: [
+      ...globalDeclarations(globalRules),
+      ...keyframeDeclarations(keyframes),
+      ...styleDeclarations(styles, engine),
+    ],
+    selectors: globalRules.map(({ selector }) => ({ selector, source: globalSource(selector) })),
+  });
+  if (errors.length > 0) throw new Error(formatErrors(errors));
+
+  const globalCSS = serializeGlobalRules(globalRules);
+  const keyframesCSS = serializeKeyframes(keyframes);
+  const atomicCSS = engine.generateAtomicCSS(Object.values(styles));
   return [globalCSS, keyframesCSS, atomicCSS].filter(Boolean).join("\n");
 }

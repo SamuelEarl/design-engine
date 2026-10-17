@@ -7,19 +7,19 @@ import { global } from "./global";
 import { buildCSS } from "./builder";
 import type { StyleObject } from "./types";
 
-// Collects every element style object (fieldStyles, elementSizes.md, etc.)
-function collectElementStyles(): StyleObject[] {
-  const styles: StyleObject[] = [];
-  for (const group of Object.values(elementStyles)) {
+// Collects every element style object, keyed by its export path ("fieldStyles", "elementSizes.md", etc.)
+function collectElementStyles(): Record<string, StyleObject> {
+  const styles: Record<string, StyleObject> = {};
+  for (const [name, group] of Object.entries(elementStyles)) {
     if (group && typeof group === "object" && "base" in group) {
       // Top-level object with base styles (e.g. fieldStyles)
-      styles.push(group as StyleObject);
+      styles[name] = group as StyleObject;
     }
     else if (group && typeof group === "object") {
       // Nested style objects (e.g. elementSizes.{xs,sm,md,lg,xl})
-      for (const styleObj of Object.values(group as Record<string, unknown>)) {
+      for (const [key, styleObj] of Object.entries(group as Record<string, unknown>)) {
         if (styleObj && typeof styleObj === "object") {
-          styles.push(styleObj as StyleObject);
+          styles[`${name}.${key}`] = styleObj as StyleObject;
         }
       }
     }
@@ -50,8 +50,15 @@ export function cssEnginePlugin(): Plugin {
 
     configureServer(server) {
       server.watcher.on("change", (file: string) => {
-        if (file.includes("/src/") && (file.endsWith(".ts") || file.endsWith(".tsx"))) {
+        if (!file.includes("/src/") || !(file.endsWith(".ts") || file.endsWith(".tsx"))) return;
+        // A validation error must not crash the dev server, so it goes to the terminal and Vite's error overlay.
+        try {
           writeFileSync(outPath, buildAllCSS(), "utf-8");
+        }
+        catch (thrown) {
+          const buildError = thrown instanceof Error ? thrown : new Error(String(thrown));
+          server.config.logger.error(buildError.message);
+          server.ws.send({ type: "error", err: { message: buildError.message, stack: buildError.stack ?? "", plugin: "css-engine" } });
         }
       });
     },

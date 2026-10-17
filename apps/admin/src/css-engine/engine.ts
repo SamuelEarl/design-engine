@@ -15,6 +15,8 @@ export type CSSRule = {
   property: string;
   value: string;
   mediaQuery?: string;
+  // The "_" or "@" key the rule came from. Plain rules have none.
+  condition?: string;
 };
 
 // Node-safe CSS.escape polyfill — browser css() uses the real CSS.escape.
@@ -131,6 +133,7 @@ export function createEngine(theme: EngineTheme) {
               selector: `.${cssEscape(cls)}${pseudoCSS}`,
               property: toCSSProperty(prop),
               value,
+              condition: key,
             });
           }
         }
@@ -146,6 +149,7 @@ export function createEngine(theme: EngineTheme) {
               property: toCSSProperty(prop),
               value,
               mediaQuery: mediaCSS,
+              condition: key,
             });
           }
         }
@@ -173,30 +177,59 @@ export function createEngine(theme: EngineTheme) {
   return { generateAtomicRules, generateAtomicCSS };
 }
 
-// Generates @keyframes blocks from the theme keyframes object.
+// A rule as data: a selector or keyframe stop, and its [CSS property, value] pairs.
+export type DeclarationBlock = {
+  selector: string;
+  declarations: [string, string][];
+};
+
+export type KeyframesBlock = {
+  name: string;
+  stops: DeclarationBlock[];
+};
+
+// Keyframes keyed by animation name, then by stop.
+type KeyframesInput = Record<string, Record<string, Record<string, unknown> | undefined>>;
+
+function toDeclarations(props: Record<string, unknown>): [string, string][] {
+  return flattenEntries(props).map(([prop, value]) => [toCSSProperty(prop), value]);
+}
+
+function serializeDeclarations(declarations: [string, string][]): string {
+  return declarations.map(([property, value]) => `${property}:${value}`).join(";");
+}
+
+// Turns the theme keyframes object into one block per animation.
 // Stops are optional in the Keyframes type, so a missing stop is skipped.
-export function generateKeyframesCSS(keyframesObj: Record<string, Record<string, Record<string, unknown> | undefined>>): string {
-  return Object.entries(keyframesObj)
-    .map(([name, frames]) => {
-      const stops = Object.entries(frames)
-        .flatMap(([stop, props]) => {
-          if (!props) return [];
-          const declarations = flattenEntries(props)
-            .map(([prop, value]) => `${toCSSProperty(prop)}:${value}`)
-            .join(";");
-          return `${stop}{${declarations}}`;
-        })
-        .join("");
-      return `@keyframes ${name}{${stops}}`;
+export function collectKeyframes(keyframesObj: KeyframesInput): KeyframesBlock[] {
+  return Object.entries(keyframesObj).map(([name, frames]) => ({
+    name,
+    stops: Object.entries(frames).flatMap(([stop, props]) =>
+      props ? [{ selector: stop, declarations: toDeclarations(props) }] : [],
+    ),
+  }));
+}
+
+export function serializeKeyframes(blocks: KeyframesBlock[]): string {
+  return blocks
+    .map(({ name, stops }) => {
+      const body = stops.map(stop => `${stop.selector}{${serializeDeclarations(stop.declarations)}}`).join("");
+      return `@keyframes ${name}{${body}}`;
     })
     .join("\n");
 }
 
-// Generates CSS text for selector-keyed global styles (global.ts).
+// Generates @keyframes blocks from the theme keyframes object.
+export function generateKeyframesCSS(keyframesObj: KeyframesInput): string {
+  return serializeKeyframes(collectKeyframes(keyframesObj));
+}
+
+// Turns selector-keyed global styles (global.ts) into one block per selector.
 // Top-level keys are CSS selectors. Nested keys containing "&" are resolved
 // against the parent selector; everything else is a CSS property.
-export function generateGlobalCSS(globalObj: Record<string, unknown>): string {
-  const lines: string[] = [];
+// A selector with only nested selectors still gets a block, with no declarations, so the validator can check it.
+export function collectGlobalRules(globalObj: Record<string, unknown>): DeclarationBlock[] {
+  const blocks: DeclarationBlock[] = [];
 
   function processSelector(selector: string, styles: Record<string, unknown>): void {
     const directProps: Record<string, unknown> = {};
@@ -214,12 +247,7 @@ export function generateGlobalCSS(globalObj: Record<string, unknown>): string {
       }
     }
 
-    if (Object.keys(directProps).length > 0) {
-      const declarations = flattenEntries(directProps)
-        .map(([prop, value]) => `${toCSSProperty(prop)}:${value}`)
-        .join(";");
-      lines.push(`${selector}{${declarations}}`);
-    }
+    blocks.push({ selector, declarations: toDeclarations(directProps) });
 
     for (const [nestedSelector, nestedStyles] of nestedSelectors) {
       processSelector(nestedSelector, nestedStyles);
@@ -230,5 +258,18 @@ export function generateGlobalCSS(globalObj: Record<string, unknown>): string {
     processSelector(selector, styles as Record<string, unknown>);
   }
 
-  return lines.join("\n");
+  return blocks;
+}
+
+// Skips blocks with no declarations.
+export function serializeGlobalRules(blocks: DeclarationBlock[]): string {
+  return blocks
+    .filter(block => block.declarations.length > 0)
+    .map(block => `${block.selector}{${serializeDeclarations(block.declarations)}}`)
+    .join("\n");
+}
+
+// Generates CSS text for selector-keyed global styles (global.ts).
+export function generateGlobalCSS(globalObj: Record<string, unknown>): string {
+  return serializeGlobalRules(collectGlobalRules(globalObj));
 }
