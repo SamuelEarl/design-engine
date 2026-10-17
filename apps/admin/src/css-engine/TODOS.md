@@ -129,7 +129,7 @@ The engine has no tests yet. Good candidates:
 - `toClassName()` — token map lookups, raw value fallback, pseudo separator format
 - `flattenEntries()` — string values pass through, object values throw
 - `generateAtomicRules()` — base styles, pseudo-state styles, media query styles, full rule output
-- `generateGlobalCSS()` — selector rules, `&` parent substitution, nested selectors
+- `collectGlobalRules()` — selector rules, `&` parent substitution, nested selectors
 - `buildTokenMap()` — first-write-wins semantics, colors win over longer canvas/elements paths
 
 `engine.ts` has no DOM dependencies, so tests can run in Node without jsdom. `css.ts` uses `document` and the `injected` set, so tests for the injection layer still need jsdom. Vitest with jsdom is already configured in `vitest.config.ts`.

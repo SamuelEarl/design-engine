@@ -210,6 +210,7 @@ export function collectKeyframes(keyframesObj: KeyframesInput): KeyframesBlock[]
   }));
 }
 
+// Generates @keyframes blocks from the collected keyframes.
 export function serializeKeyframes(blocks: KeyframesBlock[]): string {
   return blocks
     .map(({ name, stops }) => {
@@ -217,11 +218,6 @@ export function serializeKeyframes(blocks: KeyframesBlock[]): string {
       return `@keyframes ${name}{${body}}`;
     })
     .join("\n");
-}
-
-// Generates @keyframes blocks from the theme keyframes object.
-export function generateKeyframesCSS(keyframesObj: KeyframesInput): string {
-  return serializeKeyframes(collectKeyframes(keyframesObj));
 }
 
 // Turns selector-keyed global styles (global.ts) into one block per selector.
@@ -261,15 +257,10 @@ export function collectGlobalRules(globalObj: Record<string, unknown>): Declarat
   return blocks;
 }
 
-// Skips blocks with no declarations.
+// Generates CSS text for the collected global rules. Skips blocks with no declarations.
 export function serializeGlobalRules(blocks: DeclarationBlock[]): string {
   return blocks
     .filter(block => block.declarations.length > 0)
     .map(block => `${block.selector}{${serializeDeclarations(block.declarations)}}`)
     .join("\n");
-}
-
-// Generates CSS text for selector-keyed global styles (global.ts).
-export function generateGlobalCSS(globalObj: Record<string, unknown>): string {
-  return serializeGlobalRules(collectGlobalRules(globalObj));
 }

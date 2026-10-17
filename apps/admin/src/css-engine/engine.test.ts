@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createEngine, generateGlobalCSS, generateKeyframesCSS } from "./engine";
+import { collectGlobalRules, collectKeyframes, createEngine, serializeGlobalRules, serializeKeyframes } from "./engine";
 import { theme } from "./theme";
 
 const { sizes } = theme;
@@ -18,7 +18,7 @@ describe("block and inline properties", () => {
   });
 
   it("pass through unchanged in global rules", () => {
-    const css = generateGlobalCSS({ td: { paddingBlock: sizes[2], paddingInline: sizes[6] } });
+    const css = serializeGlobalRules(collectGlobalRules({ td: { paddingBlock: sizes[2], paddingInline: sizes[6] } }));
 
     expect(css).toBe("td{padding-block:0.5rem;padding-inline:1.5rem}");
   });
@@ -45,7 +45,7 @@ describe("null and undefined values", () => {
   });
 
   it("skip a missing keyframe stop", () => {
-    const css = generateKeyframesCSS({ fade: { from: { opacity: "0" }, to: undefined } });
+    const css = serializeKeyframes(collectKeyframes({ fade: { from: { opacity: "0" }, to: undefined } }));
 
     expect(css).toBe("@keyframes fade{from{opacity:0}}");
   });
@@ -57,7 +57,7 @@ describe("nested value objects", () => {
   });
 
   it("throw in global rules and name the property", () => {
-    expect(() => generateGlobalCSS({ hr: { margin: { v: sizes[8], h: sizes[0] } } })).toThrow(/margin/);
+    expect(() => collectGlobalRules({ hr: { margin: { v: sizes[8], h: sizes[0] } } })).toThrow(/margin/);
   });
 
   it("throw for array values too", () => {
@@ -65,6 +65,6 @@ describe("nested value objects", () => {
   });
 
   it("throw in keyframes and name the property", () => {
-    expect(() => generateKeyframesCSS({ slide: { from: { margin: { v: sizes[0], h: sizes[4] } } } })).toThrow(/margin/);
+    expect(() => collectKeyframes({ slide: { from: { margin: { v: sizes[0], h: sizes[4] } } } })).toThrow(/margin/);
   });
 });
