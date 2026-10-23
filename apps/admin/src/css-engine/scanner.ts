@@ -1,0 +1,376 @@
+import ts from "typescript";
+import type { StyleObject } from "./types";
+
+export type ScanInput = {
+  source: string;
+  // The file's path relative to the Vite root, such as "src/App.tsx". Results and errors use it.
+  file: string;
+  // The modules a style may import from, keyed by the path resolveImport returns, with their real exports.
+  // The plugin passes the CSS engine's index, for `theme`, and every style module.
+  modules: Record<string, Record<string, unknown>>;
+  // Turns an import specifier into a path in the same form as the `modules` keys, or undefined for a package.
+  resolveImport: (specifier: string, importer: string) => string | undefined;
+};
+
+export type ScannedStyle = {
+  style: StyleObject;
+  line: number;
+  column: number;
+};
+
+export type ScanResult = {
+  styles: ScannedStyle[];
+  errors: string[];
+};
+
+// A value only known at runtime, such as a prop or a signal. `node` is the expression it depends on. `fromProp`
+// is true for a function parameter and anything read from one, such as `props.cssOverrides`.
+class Dynamic {
+  constructor(readonly node: ts.Node, readonly fromProp = false) {}
+}
+
+// A value the scanner already reported an error for. Anything built from it is dropped without a second error.
+class Reported {}
+
+// Where a name gets its value. A const has its declaration, and the keys a destructuring pattern reads from it.
+// An import has its specifier, and the export it reads, or no export for `import * as`. A parameter, and a
+// runtime name such as a `let` or a loop variable, only have values at runtime.
+type Binding =
+  | { kind: "const"; declaration: ts.VariableDeclaration; path: string[] }
+  | { kind: "import"; specifier: string; exportName?: string }
+  | { kind: "parameter" }
+  | { kind: "runtime" };
+
+// One entry of an object literal, in source order. A spread has no key.
+type ObjectEntry = { key?: string; values: unknown[] };
+
+// Reads every css() call and cssOverrides attribute in a file and returns the style objects they can pass, with
+// where each one is written.
+export function scanFile({ source, file, modules, resolveImport }: ScanInput): ScanResult {
+  const sourceFile = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, scriptKind(file));
+  const styles: ScannedStyle[] = [];
+  const errors: string[] = [];
+  // Each const is evaluated once, however many calls use it.
+  const constValues = new Map<ts.VariableDeclaration, unknown[]>();
+  const { cssNames, namespaceNames } = cssImportNames(sourceFile);
+
+  function position(node: ts.Node): { line: number; column: number } {
+    const { line, character } = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile));
+    return { line: line + 1, column: character + 1 };
+  }
+
+  // Formats an error as a heading, the file and position, the source text, and the lines that explain it.
+  function report(heading: string, node: ts.Node, ...lines: string[]): Reported {
+    const { line, column } = position(node);
+    const text = node.getText(sourceFile).replace(/\s*\n\s*/g, " ");
+    errors.push([`css-engine: ${heading}`, `  ${file}:${line}:${column}`, `  ${text}`, ...lines.map((l) => `  ${l}`)].join("\n"));
+    return new Reported();
+  }
+
+  // Returns every value the expression can have. A ternary has both branches, and `a && b` has b and false.
+  function evaluate(node: ts.Expression): unknown[] {
+    if (
+      ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isSatisfiesExpression(node)
+      || ts.isNonNullExpression(node) || ts.isTypeAssertionExpression(node)
+    ) {
+      return evaluate(node.expression);
+    }
+    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return [node.text];
+    // Style values are strings, so a number is only a lookup key, as in `theme.sizes[2]`.
+    if (ts.isNumericLiteral(node)) return [Number(node.text)];
+    // css() takes null and false as arguments, as in `props.on ? styles : null`, and skips them.
+    if (node.kind === ts.SyntaxKind.NullKeyword) return [null];
+    if (node.kind === ts.SyntaxKind.FalseKeyword) return [false];
+    if (ts.isTemplateExpression(node)) return evaluateTemplate(node);
+    if (ts.isConditionalExpression(node)) return [...evaluate(node.whenTrue), ...evaluate(node.whenFalse)];
+    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) {
+      return [...evaluate(node.right), false];
+    }
+    // `a || b` and `a ?? b` can be either side, such as `props.cssOverrides ?? { color: "red" }`.
+    if (
+      ts.isBinaryExpression(node)
+      && (node.operatorToken.kind === ts.SyntaxKind.BarBarToken || node.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken)
+    ) {
+      return [...evaluate(node.left), ...evaluate(node.right)];
+    }
+    if (ts.isObjectLiteralExpression(node)) return evaluateObject(node);
+    if (ts.isIdentifier(node)) return evaluateIdentifier(node);
+    if (ts.isPropertyAccessExpression(node)) {
+      return evaluate(node.expression).map((obj) => isUnresolved(obj) ? readFrom(obj, node) : property(obj, node.name.text));
+    }
+    if (ts.isElementAccessExpression(node)) return evaluateLookup(node);
+    return [new Dynamic(node)];
+  }
+
+  // Builds the string for every combination of span values. Templates in styles rarely have more than one value
+  // per span, so the count stays small.
+  function evaluateTemplate(node: ts.TemplateExpression): unknown[] {
+    let results: unknown[] = [node.head.text];
+    for (const span of node.templateSpans) {
+      const values = evaluate(span.expression);
+      const unresolved = values.find(isUnresolved);
+      if (unresolved) return [unresolved];
+      results = results.flatMap((prefix) => values.map((value) => `${prefix}${value}${span.literal.text}`));
+    }
+    return results;
+  }
+
+  // A key that is only known at runtime, such as `btnStyles[props.color]`, gives every value of the object.
+  function evaluateLookup(node: ts.ElementAccessExpression): unknown[] {
+    const keys = evaluate(node.argumentExpression);
+    if (keys.some((key) => key instanceof Reported)) return [new Reported()];
+    const dynamicKey = keys.some((key) => key instanceof Dynamic);
+    return evaluate(node.expression).flatMap((obj) => {
+      if (isUnresolved(obj)) return [readFrom(obj, node)];
+      if (dynamicKey) return isPlainObject(obj) ? Object.values(obj) : [undefined];
+      return keys.map((key) => property(obj, String(key)));
+    });
+  }
+
+  function evaluateIdentifier(node: ts.Identifier): unknown[] {
+    if (node.text === "undefined") return [undefined];
+    const binding = findBinding(node);
+    if (!binding || binding.kind === "runtime") return [new Dynamic(node)];
+    if (binding.kind === "parameter") return [new Dynamic(node, true)];
+    if (binding.kind === "import") return [evaluateImport(node, binding)];
+    let values = constValues.get(binding.declaration);
+    if (!values) {
+      // Marks the const while it's evaluated, so a const that refers to itself ends instead of looping.
+      constValues.set(binding.declaration, [new Dynamic(node)]);
+      values = binding.declaration.initializer ? evaluate(binding.declaration.initializer) : [undefined];
+      constValues.set(binding.declaration, values);
+    }
+    return values.map((value) => binding.path.reduce((obj, key) => isUnresolved(obj) ? obj : property(obj, key), value));
+  }
+
+  // Only the modules in `modules` have values at build time: the CSS engine and the style modules.
+  function evaluateImport(node: ts.Identifier, { specifier, exportName }: Extract<Binding, { kind: "import" }>): unknown {
+    const path = resolveImport(specifier, file);
+    const exports = path === undefined ? undefined : modules[path];
+    if (!exports) {
+      return report(
+        "move this style to a `.styles.ts` file",
+        node,
+        `${node.text} is imported from "${specifier}", which is not a style module.`,
+        "The build can only read styles from style modules and theme from the CSS engine.",
+      );
+    }
+    return exportName === undefined ? exports : property(exports, exportName);
+  }
+
+  // Finds what the identifier refers to, from the innermost scope out, so a parameter, a `let`, a loop or catch
+  // variable, or a function with the same name hides a const further out. Returns undefined for a global.
+  function findBinding(node: ts.Identifier): Binding | undefined {
+    const name = node.text;
+    for (let scope: ts.Node | undefined = node.parent; scope; scope = scope.parent) {
+      if (ts.isFunctionLike(scope) && scope.parameters.some((p) => bindingPath(p.name, name))) return { kind: "parameter" };
+      if (
+        (ts.isForStatement(scope) || ts.isForOfStatement(scope) || ts.isForInStatement(scope))
+        && scope.initializer && ts.isVariableDeclarationList(scope.initializer)
+        && scope.initializer.declarations.some((d) => bindingPath(d.name, name))
+      ) {
+        return { kind: "runtime" };
+      }
+      if (ts.isCatchClause(scope) && scope.variableDeclaration && bindingPath(scope.variableDeclaration.name, name)) {
+        return { kind: "runtime" };
+      }
+      if (!ts.isBlock(scope) && !ts.isSourceFile(scope) && !ts.isModuleBlock(scope)) continue;
+      for (const statement of scope.statements) {
+        if (ts.isImportDeclaration(statement)) {
+          const binding = importBinding(statement, name);
+          if (binding) return binding;
+          continue;
+        }
+        if (ts.isFunctionDeclaration(statement) && statement.name?.text === name) return { kind: "runtime" };
+        if (!ts.isVariableStatement(statement)) continue;
+        const isConst = (statement.declarationList.flags & ts.NodeFlags.Const) !== 0;
+        for (const declaration of statement.declarationList.declarations) {
+          const path = bindingPath(declaration.name, name);
+          if (path) return isConst ? { kind: "const", declaration, path } : { kind: "runtime" };
+        }
+      }
+    }
+    return undefined;
+  }
+
+  // Builds as many objects as the entry with the most values has. Object i takes value i of each entry, or its
+  // last value when it has fewer. Every value of every entry lands in at least one object, so every class is
+  // generated, without building every combination.
+  function evaluateObject(node: ts.ObjectLiteralExpression): Record<string, unknown>[] {
+    const entries: ObjectEntry[] = [];
+    for (const element of node.properties) {
+      if (ts.isPropertyAssignment(element)) {
+        entries.push({ key: propertyKey(element.name), values: styleValues(element, evaluate(element.initializer)) });
+      }
+      else if (ts.isShorthandPropertyAssignment(element)) {
+        entries.push({ key: element.name.text, values: styleValues(element, evaluate(element.name)) });
+      }
+      else if (ts.isSpreadAssignment(element)) {
+        entries.push({ values: wholeStyles(element, element.expression) });
+      }
+    }
+    const count = Math.max(1, ...entries.map(({ values }) => values.length));
+    return Array.from({ length: count }, (_, i) => {
+      const obj: Record<string, unknown> = {};
+      for (const { key, values } of entries) {
+        const value = values[Math.min(i, values.length - 1)];
+        if (key === undefined) {
+          // A spread prop, such as `...props.cssOverrides`, adds nothing here, as it does in a css() argument.
+          if (isKnownObject(value)) Object.assign(obj, value);
+        }
+        // css() skips undefined and null, and `cond && style` leaves false when the condition is false.
+        else if (value !== undefined && value !== null && value !== false && !isUnresolved(value)) {
+          obj[key] = value;
+        }
+      }
+      return obj;
+    });
+  }
+
+  // A value inside a style object must be known at build time, or its class would have no rule.
+  function styleValues(property: ts.ObjectLiteralElementLike, values: unknown[]): unknown[] {
+    const dynamic = values.find((value) => value instanceof Dynamic);
+    if (!dynamic) return values;
+    const reported = report(
+      "can't resolve a style value at build time",
+      property,
+      `The value depends on ${dynamic.node.getText(sourceFile)}, which is only known at runtime.`,
+      "Fix: use a CSS variable set in `style`, or a lookup object.",
+    );
+    return values.map((value) => value instanceof Dynamic ? reported : value);
+  }
+
+  function propertyKey(name: ts.PropertyName): string {
+    if (ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isNumericLiteral(name)) return name.text;
+    return name.getText(sourceFile);
+  }
+
+  // Returns every value a whole style object can be, in a css() argument, a spread, or a cssOverrides attribute.
+  // A whole style from a prop, such as `props.cssOverrides`, is allowed: the scan of the file where a parent
+  // writes the attribute generates its classes. A whole style from anything else, such as a helper call or a
+  // signal, has no file that writes it, so it fails.
+  function wholeStyles(reportAt: ts.Node, expression: ts.Expression): unknown[] {
+    const values = evaluate(expression);
+    const dynamic = values.find((value) => value instanceof Dynamic && !value.fromProp);
+    if (!(dynamic instanceof Dynamic)) return values;
+    const reported = report(
+      "can't resolve a style at build time",
+      reportAt,
+      `The style depends on ${dynamic.node.getText(sourceFile)}, which is only known at runtime.`,
+      "Fix: write the style object in this file, or take it as a prop such as `cssOverrides`.",
+    );
+    return values.map((value) => value instanceof Dynamic && !value.fromProp ? reported : value);
+  }
+
+  // Adds each object an argument can be. css() skips the falsy ones.
+  function addStyles(argument: ts.Expression): void {
+    for (const value of wholeStyles(argument, argument)) {
+      if (isKnownObject(value)) styles.push({ style: value as StyleObject, ...position(argument) });
+    }
+  }
+
+  function isCSSCall(node: ts.CallExpression): boolean {
+    const callee = node.expression;
+    if (ts.isIdentifier(callee)) return cssNames.has(callee.text);
+    return ts.isPropertyAccessExpression(callee) && callee.name.text === "css"
+      && ts.isIdentifier(callee.expression) && namespaceNames.has(callee.expression.text);
+  }
+
+  function visit(node: ts.Node): void {
+    if (ts.isCallExpression(node) && isCSSCall(node)) {
+      for (const argument of node.arguments) addStyles(argument);
+    }
+    // The component that receives the attribute passes it to css(), but the scan of this file generates its
+    // classes, because this is where its values are written.
+    if (
+      ts.isJsxAttribute(node) && node.name.getText(sourceFile) === "cssOverrides"
+      && node.initializer && ts.isJsxExpression(node.initializer) && node.initializer.expression
+    ) {
+      addStyles(node.initializer.expression);
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(sourceFile);
+
+  return { styles, errors };
+}
+
+// The names a file calls css() by: `css`, any name it imports css as, such as `import { css as cx }`, and the
+// namespace imports it could call `engine.css()` through.
+function cssImportNames(sourceFile: ts.SourceFile): { cssNames: Set<string>; namespaceNames: Set<string> } {
+  const cssNames = new Set(["css"]);
+  const namespaceNames = new Set<string>();
+  for (const statement of sourceFile.statements) {
+    const bindings = ts.isImportDeclaration(statement) ? statement.importClause?.namedBindings : undefined;
+    if (bindings && ts.isNamespaceImport(bindings)) namespaceNames.add(bindings.name.text);
+    if (bindings && ts.isNamedImports(bindings)) {
+      for (const element of bindings.elements) {
+        if ((element.propertyName ?? element.name).text === "css") cssNames.add(element.name.text);
+      }
+    }
+  }
+  return { cssNames, namespaceNames };
+}
+
+// Returns the binding an import declaration makes for `name`, if it makes one.
+function importBinding(statement: ts.ImportDeclaration, name: string): Binding | undefined {
+  const clause = statement.importClause;
+  if (!clause || clause.isTypeOnly || !ts.isStringLiteral(statement.moduleSpecifier)) return undefined;
+  const specifier = statement.moduleSpecifier.text;
+  if (clause.name?.text === name) return { kind: "import", specifier, exportName: "default" };
+  const bindings = clause.namedBindings;
+  if (bindings && ts.isNamespaceImport(bindings) && bindings.name.text === name) return { kind: "import", specifier };
+  if (bindings && ts.isNamedImports(bindings)) {
+    const element = bindings.elements.find((e) => !e.isTypeOnly && e.name.text === name);
+    if (element) return { kind: "import", specifier, exportName: (element.propertyName ?? element.name).text };
+  }
+  return undefined;
+}
+
+function isUnresolved(value: unknown): value is Dynamic | Reported {
+  return value instanceof Dynamic || value instanceof Reported;
+}
+
+// Reading from a runtime value gives a runtime value, and the error names the whole read, such as `props.w`.
+// A read from a prop is still from a prop.
+function readFrom(value: Dynamic | Reported, node: ts.Node): Dynamic | Reported {
+  return value instanceof Dynamic ? new Dynamic(node, value.fromProp) : value;
+}
+
+// Returns the keys a binding reads to reach `name`: [] for `const name = ...`, ["colors"] for
+// `const { colors } = ...`. Returns undefined if the binding doesn't declare `name`.
+function bindingPath(binding: ts.BindingName, name: string): string[] | undefined {
+  if (ts.isIdentifier(binding)) return binding.text === name ? [] : undefined;
+  for (const [index, element] of binding.elements.entries()) {
+    if (ts.isOmittedExpression(element)) continue;
+    const path = bindingPath(element.name, name);
+    if (!path) continue;
+    const key = ts.isArrayBindingPattern(binding)
+      ? String(index)
+      : element.propertyName && !ts.isComputedPropertyName(element.propertyName)
+        ? element.propertyName.text
+        : element.name.getText();
+    return [key, ...path];
+  }
+  return undefined;
+}
+
+// Reads an own property, so a key such as "constructor" doesn't reach Object.prototype.
+function property(obj: unknown, key: string): unknown {
+  return obj !== null && typeof obj === "object" && Object.hasOwn(obj, key)
+    ? (obj as Record<string, unknown>)[key]
+    : undefined;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+// An object whose values the scanner knows, so it's a style it can generate.
+function isKnownObject(value: unknown): value is Record<string, unknown> {
+  return isPlainObject(value) && !isUnresolved(value);
+}
+
+function scriptKind(file: string): ts.ScriptKind {
+  return file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+}

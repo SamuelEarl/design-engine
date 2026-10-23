@@ -1,5 +1,5 @@
-import { matchesGlob, relative, resolve } from "node:path";
-import { globSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { dirname, matchesGlob, relative, resolve, sep } from "node:path";
+import { globSync, readFileSync, statSync, writeFileSync, existsSync } from "node:fs";
 import { runnerImport } from "vite";
 import type { ErrorPayload, Plugin, ResolvedConfig, ViteDevServer } from "vite";
 import { theme } from "./theme";
@@ -7,6 +7,7 @@ import { global } from "./global";
 import { buildCSS } from "./builder";
 import { isConditionKey } from "./engine";
 import { buildShorthandTable, serializeShorthandTable } from "./shorthands";
+import { scanFile } from "./scanner";
 import type { StyleObject } from "./types";
 
 // An object is a style if it has a CSS property with a string value, or a "_" or "@" key.
@@ -41,28 +42,96 @@ export function collectStyles(exports: Record<string, unknown>, file: string): R
   return styles;
 }
 
-// Imports every style module that matches the glob and collects its styles. runnerImport transforms the
-// TypeScript and resolves extensionless imports such as "./theme". It starts a new module runner on each call,
-// so a dev rebuild always sees the saved file. Also returns the absolute paths of the files the modules import,
+// The CSS engine files the scanner reads imports from. Files outside the engine import `theme` and
+// `elementStyles` from the entry point, and files inside it import `theme` from theme.ts.
+const engineFiles = ["src/css-engine/index.ts", "src/css-engine/theme.ts"];
+
+// Imports every style module that matches the glob, and the CSS engine files. runnerImport transforms
+// the TypeScript and resolves extensionless imports such as "./theme". It starts a new module runner on each
+// call, so a dev rebuild always sees the saved file. Returns each module's exports keyed by its path relative to
+// the root, the styles collected from the style modules, and the absolute paths of the files the modules import,
 // so the dev watcher knows which saves change the CSS.
 async function loadStyleModules(
   config: ResolvedConfig,
   styleModulesGlob: string,
-): Promise<{ styles: Record<string, StyleObject>; dependencies: string[] }> {
+): Promise<{
+  modules: Record<string, Record<string, unknown>>;
+  styles: Record<string, StyleObject>;
+  dependencies: string[];
+}> {
   // Sorted, so the styles keep the same order on every build.
   const files = globSync(styleModulesGlob, { cwd: config.root }).sort();
-  const modules = await Promise.all(files.map(async (file) => {
+  const load = (files: string[]) => Promise.all(files.map(async (file) => {
     const { module, dependencies } = await runnerImport<Record<string, unknown>>(resolve(config.root, file), {
       root: config.root,
       resolve: { alias: config.resolve.alias },
       logLevel: "silent",
     });
-    return { styles: collectStyles(module, file), dependencies };
+    return { file, module, dependencies };
   }));
+  const [engine, styleModules] = await Promise.all([load(engineFiles), load(files)]);
+  const loaded = [...engine, ...styleModules];
   return {
-    styles: Object.assign({}, ...modules.map((m) => m.styles)),
-    dependencies: modules.flatMap((m) => m.dependencies),
+    modules: Object.fromEntries(loaded.map(({ file, module }) => [file, module])),
+    styles: Object.assign({}, ...styleModules.map(({ file, module }) => collectStyles(module, file))),
+    dependencies: loaded.flatMap((m) => m.dependencies),
   };
+}
+
+// Paths relative to the root use "/" on every platform, so the scanner's keys and errors match on Windows too.
+function toPosixPath(path: string): string {
+  return path.split(sep).join("/");
+}
+
+function toRootPath(root: string, path: string): string {
+  return toPosixPath(relative(root, path));
+}
+
+// Resolves an import specifier the way Vite would for the scanner: Vite's aliases, then relative paths, then the
+// extensions and index files TypeScript allows without an extension. Returns the path relative to the root, or
+// undefined for a package import. It uses statSync rather than existsSync, so "./css-engine" finds the index
+// file and not the folder.
+function createImportResolver(config: ResolvedConfig): (specifier: string, importer: string) => string | undefined {
+  return (specifier, importer) => {
+    let path: string | undefined;
+    for (const { find, replacement } of config.resolve.alias) {
+      if (typeof find === "string" ? specifier === find || specifier.startsWith(`${find}/`) : find.test(specifier)) {
+        path = specifier.replace(find, replacement);
+        break;
+      }
+    }
+    if (path === undefined && specifier.startsWith(".")) path = resolve(dirname(resolve(config.root, importer)), specifier);
+    if (path === undefined) return undefined;
+    const candidates = [path, `${path}.ts`, `${path}.tsx`, `${path}/index.ts`, `${path}/index.tsx`];
+    const found = candidates.find((candidate) => statSync(candidate, { throwIfNoEntry: false })?.isFile());
+    return found && toRootPath(config.root, found);
+  };
+}
+
+// Scans every source file and returns its styles keyed by file and position, such as "src/App.tsx:30:20".
+// Throws one error that lists every scan error in every file.
+function scanSources(
+  config: ResolvedConfig,
+  files: string[],
+  modules: Record<string, Record<string, unknown>>,
+): Record<string, StyleObject> {
+  const resolveImport = createImportResolver(config);
+  const styles: Record<string, StyleObject> = {};
+  const errors: string[] = [];
+  for (const file of files) {
+    const source = readFileSync(resolve(config.root, file), "utf-8");
+    const result = scanFile({ source, file, modules, resolveImport });
+    errors.push(...result.errors);
+    for (const { style, line, column } of result.styles) {
+      // One argument can give several styles, such as both branches of a ternary.
+      const position = `${file}:${line}:${column}`;
+      let styleKey = position;
+      for (let n = 2; Object.hasOwn(styles, styleKey); n++) styleKey = `${position}#${n}`;
+      styles[styleKey] = style;
+    }
+  }
+  if (errors.length > 0) throw new Error(errors.join("\n\n"));
+  return styles;
 }
 
 // Skips the write when the text is the same, so a dev start doesn't make Vite reload the modules that import
@@ -75,9 +144,18 @@ function writeIfChanged(path: string, text: string): void {
 export type CSSEngineOptions = {
   // A glob, relative to the Vite root. Every file that matches is a style module.
   styleModulesGlob?: string;
+  // A glob, relative to the Vite root. The scanner reads css() calls and cssOverrides attributes in every file
+  // that matches, unless it also matches a sourceExclude glob.
+  sourceGlob?: string;
+  // Globs for files the scanner skips. Tests and fixtures hold invalid styles on purpose.
+  sourceExclude?: string[];
 };
 
-export function cssEnginePlugin({ styleModulesGlob = "src/**/*.styles.ts" }: CSSEngineOptions = {}): Plugin {
+export function cssEnginePlugin({
+  styleModulesGlob = "src/**/*.styles.ts",
+  sourceGlob = "src/**/*.{ts,tsx}",
+  sourceExclude = ["**/*.test.{ts,tsx}", "**/*.test-d.ts", "**/*.d.ts", "**/*.fixture.{ts,tsx}"],
+}: CSSEngineOptions = {}): Plugin {
   let config: ResolvedConfig;
   let outPath: string;
   let shorthandsPath: string;
@@ -93,6 +171,11 @@ export function cssEnginePlugin({ styleModulesGlob = "src/**/*.styles.ts" }: CSS
     return matchesGlob(relative(config.root, file), styleModulesGlob);
   }
 
+  // Takes a path relative to the root.
+  function isScanned(file: string): boolean {
+    return matchesGlob(file, sourceGlob) && !sourceExclude.some((glob) => matchesGlob(file, glob));
+  }
+
   // In `pnpm build` and `pnpm test` an error throws and fails the run. In `pnpm dev` it goes to the
   // terminal and Vite's error overlay instead, so the server stays up. Vitest runs with command "serve",
   // so the mode check keeps tests failing. Saving theme.ts or global.ts restarts the server, because
@@ -101,11 +184,18 @@ export function cssEnginePlugin({ styleModulesGlob = "src/**/*.styles.ts" }: CSS
   async function writeCSS(): Promise<void> {
     const build = ++buildCount;
     try {
-      const { styles, dependencies } = await loadStyleModules(config, styleModulesGlob);
+      const { modules, styles, dependencies } = await loadStyleModules(config, styleModulesGlob);
       if (build !== buildCount) return;
       // Set before buildCSS runs, so after a validation error, saving the fix in a dependency still rebuilds.
       styleDependencies = new Set(dependencies);
-      writeFileSync(outPath, buildCSS({ theme, global, styles }), "utf-8");
+      // Sorted, so the styles keep the same order on every build.
+      const sources = globSync(sourceGlob, { cwd: config.root })
+        .map(toPosixPath)
+        .filter(isScanned)
+        .sort();
+      const inlineStyles = scanSources(config, sources, modules);
+      // Skips an unchanged write, so saving a file with no style changes doesn't send a CSS update.
+      writeIfChanged(outPath, buildCSS({ theme, global, styles: { ...styles, ...inlineStyles } }));
       lastError = undefined;
     }
     catch (thrown) {
@@ -143,12 +233,14 @@ export function cssEnginePlugin({ styleModulesGlob = "src/**/*.styles.ts" }: CSS
       server.ws.on("vite:client:connect", (_data, client) => {
         if (lastError) client.send({ type: "error", err: lastError });
       });
-      // A new or deleted style module changes the CSS too, not only a saved one. The glob check also covers a
-      // style module whose last build failed, because it isn't in styleDependencies. Saving any other file
-      // doesn't rebuild.
+      // A new or deleted style module or source file changes the CSS too, not only a saved one. The glob check
+      // also covers a style module whose last build failed, because it isn't in styleDependencies. Saving any
+      // other file doesn't rebuild.
       for (const event of ["add", "change", "unlink"] as const) {
         server.watcher.on(event, (file: string) => {
-          if (isStyleModule(file) || styleDependencies.has(file)) void writeCSS();
+          if (isStyleModule(file) || styleDependencies.has(file) || isScanned(toRootPath(config.root, file))) {
+            void writeCSS();
+          }
         });
       }
     },

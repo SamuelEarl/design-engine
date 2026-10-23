@@ -9,12 +9,18 @@ import { collectStyles, cssEnginePlugin } from "./vite-plugin";
 
 // The plugin writes generated.css and shorthands.generated.ts. The tests check what it does with errors and
 // which files it writes, not the files themselves. globSync stays real, so the plugin finds real style modules.
-vi.mock("node:fs", async (importOriginal) => ({
-  ...await importOriginal<typeof import("node:fs")>(),
-  existsSync: vi.fn(() => true),
-  readFileSync: vi.fn(() => ""),
-  writeFileSync: vi.fn(),
-}));
+// readFileSync returns "" for the two generated files and reads every other file, so the scanner sees the real
+// source.
+vi.mock("node:fs", async (importOriginal) => {
+  const fs = await importOriginal<typeof import("node:fs")>();
+  return {
+    ...fs,
+    existsSync: vi.fn(() => true),
+    readFileSync: vi.fn((path: string, ...rest: [BufferEncoding]) =>
+      /(generated\.css|shorthands\.generated\.ts)$/.test(String(path)) ? "" : fs.readFileSync(path, ...rest)),
+    writeFileSync: vi.fn(),
+  };
+});
 // runnerImport stays real. The spy lets a test check whether a rebuild started.
 vi.mock("vite", async (importOriginal) => {
   const vite = await importOriginal<typeof import("vite")>();
@@ -28,12 +34,18 @@ const outPath = resolve(root, "src/css-engine/css/generated.css");
 const badModulesGlob = "src/css-engine/fixtures/*.fixture.ts";
 // No styleModulesGlob, so the plugin uses its default glob and finds the real style modules.
 const defaultGlob = {};
+// Scans one fixture source file. The default sourceExclude skips fixtures, so these options clear it.
+function scanFixture(name: string): Parameters<typeof cssEnginePlugin>[0] {
+  return { sourceGlob: `src/css-engine/fixtures/${name}`, sourceExclude: [] };
+}
 
 type ConnectHandler = (data: unknown, client: { send: (payload: unknown) => void }) => void;
 type FileHandler = (file: string) => void;
 
 function fakeConfig(command: "serve" | "build", mode: string) {
-  return { command, mode, root, resolve: { alias: [] }, logger: { error: vi.fn() } };
+  // The "@" alias from vite.config.ts, in the array form Vite resolves it to.
+  const alias = [{ find: "@", replacement: resolve(root, "src") }];
+  return { command, mode, root, resolve: { alias }, logger: { error: vi.fn() } };
 }
 
 function fakeServer() {
@@ -131,12 +143,25 @@ describe("cssEnginePlugin", () => {
       await vi.waitFor(() => expect(writeFileSync).toHaveBeenCalledWith(outPath, expect.any(String), "utf-8"));
     });
 
-    it("doesn't rebuild when a file that no style module imports is saved", async () => {
+    // The scanner reads every source file under src/, so saving one can change the CSS.
+    it("rebuilds and reports an invalid inline value when a source file is saved", async () => {
+      const config = fakeConfig("serve", "development");
+      const server = fakeServer();
+      await startPlugin(config, server, scanFixture("invalid-inline.fixture.tsx"));
+      vi.clearAllMocks();
+
+      server.emitFileEvent("change", `${root}/src/css-engine/fixtures/invalid-inline.fixture.tsx`);
+
+      await vi.waitFor(() => expect(config.logger.error).toHaveBeenCalledWith(expect.stringContaining("height: 5emm")));
+    });
+
+    it("doesn't rebuild when a file that is neither scanned nor imported by a style module is saved", async () => {
       const server = fakeServer();
       await startPlugin(fakeConfig("serve", "development"), server, defaultGlob);
       vi.clearAllMocks();
 
-      server.emitFileEvent("change", `${root}/src/components/buttons/Button.tsx`);
+      // The default sourceExclude skips test files.
+      server.emitFileEvent("change", `${root}/src/components/buttons/Button.test.tsx`);
 
       // A rebuild imports the style modules before its first await, so a skipped rebuild shows up right away.
       expect(runnerImport).not.toHaveBeenCalled();
@@ -192,6 +217,39 @@ describe("cssEnginePlugin", () => {
 
       // elementSizes.xl is the only style with paddingInline set to sizes[8].
       expect(generatedCSS()).toContain(`{padding-inline:${theme.sizes[8]}}`);
+    });
+  });
+
+  describe("inline styles", () => {
+    it("fails pnpm build on a runtime value in a css() call, with the file, line, expression, and both fixes", async () => {
+      await expect(startPlugin(fakeConfig("build", "production"), undefined, scanFixture("dynamic.fixture.tsx")))
+        .rejects.toThrow([
+          "css-engine: can't resolve a style value at build time",
+          "  src/css-engine/fixtures/dynamic.fixture.tsx:8:28",
+          "  width: `${pct()}%`",
+          "  The value depends on pct(), which is only known at runtime.",
+          "  Fix: use a CSS variable set in `style`, or a lookup object.",
+        ].join("\n"));
+    });
+
+    it("validates inline styles, and names the file and position in each error", async () => {
+      await expect(startPlugin(fakeConfig("build", "production"), undefined, scanFixture("invalid-inline.fixture.tsx")))
+        .rejects.toThrow("style \"src/css-engine/fixtures/invalid-inline.fixture.tsx:5:42\": height: 5emm");
+    });
+
+    it("resolves theme imported from the CSS engine's theme file, as a file inside the engine imports it", async () => {
+      await startPlugin(fakeConfig("serve", "test"), undefined, scanFixture("theme-import.fixture.tsx"));
+
+      expect(generatedCSS()).toContain(`{column-rule-color:${theme.colors.slate[300]}}`);
+    });
+
+    it("scans the real app and writes rules for its inline styles and cssOverrides", async () => {
+      await startPlugin(fakeConfig("serve", "test"), undefined, defaultGlob);
+
+      // Only the nav bar in App.tsx sets this background color.
+      expect(generatedCSS()).toContain("{background-color:#282c34}");
+      // Card.tsx reads its padding from the theme.
+      expect(generatedCSS()).toContain(`{padding:${theme.sizes[12]}}`);
     });
   });
 });

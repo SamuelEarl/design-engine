@@ -1,0 +1,388 @@
+// @vitest-environment node
+import { describe, expect, it } from "vitest";
+import { scanFile } from "./scanner";
+import type { ScanInput } from "./scanner";
+
+// A small theme whose values differ from the app theme, so a test shows the value came from the theme.
+const theme = {
+  colors: { ink: "oklch(0.2 0 0)", paper: "oklch(0.98 0 0)" },
+  sizes: { 1: "0.25rem", 2: "0.5rem", "4.5": "1.125rem" },
+};
+
+const modules: ScanInput["modules"] = {
+  "src/css-engine/index.ts": { theme },
+};
+
+// Resolves "@/" to "src/" and adds ".ts", which covers every import in these tests. Package imports resolve to
+// nothing.
+function resolveImport(specifier: string): string | undefined {
+  if (specifier === "@/css-engine") return "src/css-engine/index.ts";
+  if (specifier.startsWith("@/")) return `src/${specifier.slice(2)}.ts`;
+  return undefined;
+}
+
+function scan(source: string, input: Partial<ScanInput> = {}) {
+  return scanFile({ source, file: "src/Test.tsx", modules, resolveImport, ...input });
+}
+
+// The style objects a scan found, without their positions.
+function stylesOf(source: string, input: Partial<ScanInput> = {}): unknown[] {
+  const { styles, errors } = scan(source, input);
+  expect(errors).toEqual([]);
+  return styles.map(({ style }) => style);
+}
+
+describe("scanFile", () => {
+  it("returns a literal style object in a css() call with its file and line", () => {
+    const source = [
+      `import { css } from "@/css-engine";`,
+      ``,
+      `export const Box = () => <div class={css({ color: "red", _hover: { color: "blue" } })} />;`,
+    ].join("\n");
+
+    expect(scan(source)).toEqual({
+      styles: [{ style: { color: "red", _hover: { color: "blue" } }, line: 3, column: 42 }],
+      errors: [],
+    });
+  });
+
+  describe("branches and lookups", () => {
+    it("generates both branches of a ternary and the right side of &&, in arguments and in values", () => {
+      const source = `
+        css(
+          props.big ? { fontSize: "2rem" } : { fontSize: "1rem" },
+          props.hollow && { backgroundColor: "transparent" },
+          { color: props.on ? "red" : "blue", _hover: props.on && { color: "green" } },
+        );
+      `;
+
+      expect(stylesOf(source)).toEqual([
+        { fontSize: "2rem" },
+        { fontSize: "1rem" },
+        { backgroundColor: "transparent" },
+        { color: "red", _hover: { color: "green" } },
+        { color: "blue" },
+      ]);
+    });
+
+    it("generates every key of a lookup whose key is only known at runtime", () => {
+      const source = `
+        css(
+          { primary: { color: "black" }, secondary: { color: "white" } }[props.color],
+          { padding: { sm: "4px", md: "8px" }[props.size ?? "md"] },
+        );
+      `;
+
+      expect(stylesOf(source)).toEqual([
+        { color: "black" },
+        { color: "white" },
+        { padding: "4px" },
+        { padding: "8px" },
+      ]);
+    });
+
+    it("generates only the key named by a literal key or a property access", () => {
+      const source = `
+        css(
+          { primary: { color: "black" }, secondary: { color: "white" } }["secondary"],
+          { primary: { color: "black" }, secondary: { color: "white" } }.primary,
+        );
+      `;
+
+      expect(stylesOf(source)).toEqual([{ color: "white" }, { color: "black" }]);
+    });
+  });
+
+  describe("same-file consts", () => {
+    it("generates a const style object and every key of a const lookup", () => {
+      const source = `
+        import { css } from "@/css-engine";
+
+        const btnBaseStyles = { display: "flex" } satisfies StyleObject;
+        const btnStyles = {
+          primary: { color: "black" },
+          secondary: { color: "white" },
+        };
+
+        export function Button(props: { color: keyof typeof btnStyles; hollow?: boolean }) {
+          const gap = "4px";
+          return <button class={css(btnBaseStyles, btnStyles[props.color], { gap })} />;
+        }
+      `;
+
+      expect(stylesOf(source)).toEqual([
+        { display: "flex" },
+        { color: "black" },
+        { color: "white" },
+        { gap: "4px" },
+      ]);
+    });
+
+    it("resolves a const declared by destructuring", () => {
+      const source = `
+        const palette = { colors: { ink: "black" } };
+        const { colors } = palette;
+        css({ color: colors.ink });
+      `;
+
+      expect(stylesOf(source)).toEqual([{ color: "black" }]);
+    });
+
+    it("merges a spread const into an object literal, with later keys winning", () => {
+      const source = `
+        const base = { color: "black", display: "flex" };
+        css({ ...base, color: "white" });
+      `;
+
+      expect(stylesOf(source)).toEqual([{ color: "white", display: "flex" }]);
+    });
+  });
+
+  describe("imports", () => {
+    it("resolves theme references to the real theme values", () => {
+      const source = `
+        import { css, theme } from "@/css-engine";
+        const { colors } = theme;
+        css({ color: colors.ink, padding: theme.sizes[2], fontSize: theme.sizes["4.5"] });
+      `;
+
+      expect(stylesOf(source)).toEqual([{ color: "oklch(0.2 0 0)", padding: "0.5rem", fontSize: "1.125rem" }]);
+    });
+
+    it("keeps theme values that a helper such as serializeBoxShadow() built", async () => {
+      const { theme: appTheme } = await import("./theme");
+      const source = `
+        import { css, theme } from "@/css-engine";
+        css({ boxShadow: theme.boxShadows.surface });
+      `;
+
+      expect(stylesOf(source, { modules: { "src/css-engine/index.ts": { theme: appTheme } } }))
+        .toEqual([{ boxShadow: appTheme.boxShadows.surface }]);
+      expect(appTheme.boxShadows.surface).toMatch(/^0px 0px 0px 0px rgba/);
+    });
+
+    it("resolves style module exports, by name, by namespace, and through the CSS engine's re-export", () => {
+      const elements = {
+        fieldStyles: { color: "black" },
+        elementSizes: { sm: { padding: "4px" }, md: { padding: "8px" } },
+      };
+      const source = `
+        import { css, elementStyles } from "@/css-engine";
+        import { fieldStyles } from "@/css-engine/elements.styles";
+        import * as cards from "@/cards.styles";
+        css(fieldStyles, cards.cardStyles, elementStyles.elementSizes[props.size ?? "md"]);
+      `;
+
+      expect(stylesOf(source, {
+        modules: {
+          "src/css-engine/index.ts": { theme, elementStyles: elements },
+          "src/css-engine/elements.styles.ts": elements,
+          "src/cards.styles.ts": { cardStyles: { borderRadius: "4px" } },
+        },
+      })).toEqual([{ color: "black" }, { borderRadius: "4px" }, { padding: "4px" }, { padding: "8px" }]);
+    });
+
+    it("fails on a style imported from a file that is not a style module", () => {
+      const source = [
+        `import { css } from "@/css-engine";`,
+        `import { sharedStyles } from "@/components/shared";`,
+        `css(sharedStyles);`,
+      ].join("\n");
+
+      expect(scan(source)).toEqual({
+        styles: [],
+        errors: [[
+          `css-engine: move this style to a \`.styles.ts\` file`,
+          `  src/Test.tsx:3:5`,
+          `  sharedStyles`,
+          `  sharedStyles is imported from "@/components/shared", which is not a style module.`,
+          `  The build can only read styles from style modules and theme from the CSS engine.`,
+        ].join("\n")],
+      });
+    });
+  });
+
+  describe("runtime values", () => {
+    it("fails on a signal in a style value with the file, line, expression, and both fixes", () => {
+      const source = [
+        `import { css } from "@/css-engine";`,
+        ``,
+        `export function ProgressBar(props: { value: number }) {`,
+        `  const pct = () => props.value * 100;`,
+        ``,
+        `  return (`,
+        `    <div`,
+        `      class={css({ width: \`\${pct()}%\` })}`,
+        `    />`,
+        `  );`,
+        `}`,
+      ].join("\n");
+
+      expect(scan(source, { file: "src/components/ProgressBar.tsx" })).toEqual({
+        styles: [{ style: {}, line: 8, column: 18 }],
+        errors: [[
+          "css-engine: can't resolve a style value at build time",
+          "  src/components/ProgressBar.tsx:8:20",
+          "  width: `${pct()}%`",
+          "  The value depends on pct(), which is only known at runtime.",
+          "  Fix: use a CSS variable set in `style`, or a lookup object.",
+        ].join("\n")],
+      });
+    });
+
+    it("fails on a prop inside a nested condition, or inside a const that a call uses", () => {
+      const source = `
+        function Box(props: { c: string; w: string }) {
+          const sized = { width: props.w };
+          return <div class={css({ _hover: { color: props.c } }, sized)} />;
+        }
+      `;
+
+      const { errors } = scan(source);
+
+      expect(errors).toHaveLength(2);
+      expect(errors[0]).toContain("  color: props.c\n  The value depends on props.c, which is only known at runtime.");
+      expect(errors[1]).toContain("  width: props.w\n  The value depends on props.w, which is only known at runtime.");
+    });
+
+    it("builds a template value from theme values", () => {
+      const source = `
+        import { css, theme } from "@/css-engine";
+        css({ padding: \`\${theme.sizes[1]} \${theme.sizes[2]}\` });
+      `;
+
+      expect(stylesOf(source)).toEqual([{ padding: "0.25rem 0.5rem" }]);
+    });
+
+    it("lets a component pass a whole style object from a prop to css(), and spread one", () => {
+      const source = `
+        function Button(props: { cssOverrides?: StyleObject }) {
+          return <button class={css({ color: "red" }, props.cssOverrides, { ...props.cssOverrides, gap: "4px" })} />;
+        }
+      `;
+
+      expect(stylesOf(source)).toEqual([{ color: "red" }, { gap: "4px" }]);
+    });
+
+    it("generates the fallback of a prop with || or ??", () => {
+      const source = `
+        function Box(props: { cssOverrides?: StyleObject; on?: StyleObject }) {
+          return <div class={css(props.cssOverrides ?? { color: "red" }, props.on || { gap: "4px" })} />;
+        }
+      `;
+
+      expect(stylesOf(source)).toEqual([{ color: "red" }, { gap: "4px" }]);
+    });
+
+    it("fails on a whole style that comes from a call or a signal rather than a prop", () => {
+      const source = [
+        `function Box(props: { w: string }) {`,
+        `  const [style] = createSignal({ color: "red" });`,
+        `  return <div class={css(sized(props.w), { ...style() })} />;`,
+        `}`,
+      ].join("\n");
+
+      expect(scan(source)).toEqual({
+        styles: [{ style: {}, line: 3, column: 42 }],
+        errors: [
+          [
+            "css-engine: can't resolve a style at build time",
+            "  src/Test.tsx:3:26",
+            "  sized(props.w)",
+            "  The style depends on sized(props.w), which is only known at runtime.",
+            "  Fix: write the style object in this file, or take it as a prop such as `cssOverrides`.",
+          ].join("\n"),
+          [
+            "css-engine: can't resolve a style at build time",
+            "  src/Test.tsx:3:44",
+            "  ...style()",
+            "  The style depends on style(), which is only known at runtime.",
+            "  Fix: write the style object in this file, or take it as a prop such as `cssOverrides`.",
+          ].join("\n"),
+        ],
+      });
+    });
+
+    it("treats a loop or catch variable as a runtime value, not as an outer const with the same name", () => {
+      const source = `
+        const c = "red";
+        for (const c of colors) css({ color: c });
+        try {} catch (c) { css({ color: c }); }
+      `;
+
+      const { errors } = scan(source);
+
+      expect(errors).toHaveLength(2);
+      expect(errors[0]).toContain("The value depends on c, which is only known at runtime.");
+      expect(errors[1]).toContain("The value depends on c, which is only known at runtime.");
+    });
+  });
+
+  describe("literals", () => {
+    it("skips a null or false argument, as css() does", () => {
+      const source = `
+        function Box(props: { on: boolean }) {
+          return <div class={css(props.on ? { color: "red" } : null, props.on ? { gap: "4px" } : false)} />;
+        }
+      `;
+
+      expect(stylesOf(source)).toEqual([{ color: "red" }, { gap: "4px" }]);
+    });
+  });
+
+  describe("css() imports", () => {
+    it("scans css() under another name and through a namespace import", () => {
+      const source = `
+        import { css as cx } from "@/css-engine";
+        import * as engine from "@/css-engine";
+        cx({ color: "red" });
+        engine.css({ gap: "4px" });
+      `;
+
+      expect(stylesOf(source)).toEqual([{ color: "red" }, { gap: "4px" }]);
+    });
+  });
+
+  describe("cssOverrides", () => {
+    it("generates a cssOverrides literal from the file where the parent writes it", () => {
+      const source = [
+        `import { theme } from "@/css-engine";`,
+        `export const Page = () => (`,
+        `  <Button color="primary" cssOverrides={{ color: theme.colors.paper, _hover: { outlineColor: "red" } }} />`,
+        `);`,
+      ].join("\n");
+
+      expect(scan(source)).toEqual({
+        styles: [{
+          style: { color: "oklch(0.98 0 0)", _hover: { outlineColor: "red" } },
+          line: 3,
+          column: 41,
+        }],
+        errors: [],
+      });
+    });
+
+    it("lets a wrapper forward props.cssOverrides to another component", () => {
+      const source = `
+        function SaveButton(props: { cssOverrides?: StyleObject }) {
+          return <Button color="primary" cssOverrides={props.cssOverrides} />;
+        }
+      `;
+
+      expect(scan(source)).toEqual({ styles: [], errors: [] });
+    });
+
+    it("fails on a cssOverrides value that comes from a prop, with the file and line", () => {
+      const source = [
+        `function Wide(props: { w: string }) {`,
+        `  return <Button color="primary" cssOverrides={{ width: props.w }} />;`,
+        `}`,
+      ].join("\n");
+
+      const { errors } = scan(source);
+
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toContain("can't resolve a style value at build time\n  src/Test.tsx:2:50\n  width: props.w\n");
+    });
+  });
+});
