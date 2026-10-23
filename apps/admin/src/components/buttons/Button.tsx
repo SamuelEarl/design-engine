@@ -107,7 +107,7 @@ export function Button(props: ButtonProps) {
         btnStyles[props.color],
         props.hollow && hollowBtnStyles[props.color],
         elementStyles.elementSizes[props.size ?? "md"],
-        props.width && { width: props.width },
+        props.width && elementStyles.widthStyles[props.width],
         props.isLoading && loadingStyles,
         // Last, so a parent's override always wins.
         props.cssOverrides,

@@ -39,9 +39,9 @@ A hand-rolled atomic CSS engine that replaces Panda CSS. It generates class name
 - `engine.ts` — core class name and CSS generation logic; `createEngine(theme, shorthands)` binds class names and media queries to a theme, and uses the shorthand table to order rules
 - `shorthands.ts` — builds the shorthand table from the `computed` lists in `mdn-data`, plus hand-written entries for the logical longhands (`margin` covers `marginInline`) and reset-only longhands (`border` covers `borderImage`, and `font` covers `fontKerning`). It also fixes mdn-data's wrong entries for the logical border sides, and adds the longhands of `fontVariant`, `fontSynthesis`, and `whiteSpace`, which mdn-data doesn't list. It runs only in Node, so mdn-data never reaches the browser bundle
 - `shorthands.generated.ts` — the shorthand table that `css()` imports. The Vite plugin rewrites it at the start of every dev server and build; do not edit by hand
-- `builder.ts` — `buildCSS({ theme, global, styles })` returns the full generated CSS text; reads no files. `styles` is keyed by where each style came from, such as `elementSizes.md`. It validates every declaration and global selector after theme values resolve. On failure it throws one error that lists every problem. `pnpm build` then fails, and `pnpm dev` shows the error in the terminal and in Vite's error overlay
+- `builder.ts` — `buildCSS({ theme, global, styles })` returns the full generated CSS text; reads no files. `styles` is keyed by where each style came from, such as `src/css-engine/elements.styles.ts#elementSizes.md`. It validates every declaration and global selector after theme values resolve. On failure it throws one error that lists every problem. `pnpm build` then fails, and `pnpm dev` shows the error in the terminal and in Vite's error overlay
 - `validator.ts` — checks declarations with the css-tree lexer and selectors with the css-tree parser. It skips custom properties and values that use `var()`, which css-tree can't match. It also catches what css-tree lets through: `!important` (not supported), `var()` not written in lowercase, a selector list ending in a comma, a combinator with no selector on one side (`a > > b`), and keyframe stops other than `from`, `to`, or 0% to 100%. Each theme breakpoint value must be a length, such as `900px` or `40rem`, because a media query rejects `auto` and percentages. The breakpoints must also use one unit and go from narrowest to widest, because breakpoint rules come out in theme order (see "Layers"). It runs only in Node, so css-tree never reaches the browser bundle
-- `element-styles.ts` — element style objects used at build time
+- `elements.styles.ts` holds the shared element styles: `disabledStyles`, `fieldStyles`, `elementSizes`, and `widthStyles`. It is a style module (see [Style modules](#style-modules))
 - `global.ts` — global and base CSS styles
 - `css/main.css` — entry point imported by `App.tsx`; imports `preflight.css` into the `reset` layer, then `generated.css`
 - `css/generated.css` — build-time generated CSS output; do not edit by hand
@@ -50,7 +50,7 @@ A hand-rolled atomic CSS engine that replaces Panda CSS. It generates class name
 - `mappings.ts` holds the pseudo-selector map
 - `types.ts` holds the style types and the `ClassNames` type
 - `utils.ts` — utility functions (e.g. `serializeBoxShadow`)
-- `vite-plugin.ts` — vite plugin that loads the theme, global styles, and element styles, calls `buildCSS`, and writes `css/generated.css`. At build start it also writes `shorthands.generated.ts`, but only when the table changed. Saving `theme.ts`, `global.ts`, or `element-styles.ts` restarts the dev server, because `vite.config.ts` imports them. If the build fails in dev, the server stays up, keeps the last good `generated.css`, and sends the error to every browser that connects. In `pnpm build` and `pnpm test` the error stops the run instead
+- `vite-plugin.ts` — vite plugin that loads the theme, global styles, and every style module, calls `buildCSS`, and writes `css/generated.css`. At build start it also writes `shorthands.generated.ts`, but only when the table changed. Saving `theme.ts` or `global.ts` restarts the dev server, because `vite.config.ts` imports them. Saving a style module rebuilds `generated.css` without a restart. If the build fails in dev, the server stays up, keeps the last good `generated.css`, and sends the error to every browser that connects. In `pnpm build` and `pnpm test` the error stops the run instead
 - `index.ts` — re-exports everything
 
 ## How css() works
@@ -114,7 +114,7 @@ class={css(
   btnStyles[props.color],
   props.hollow && hollowBtnStyles[props.color],
   elementStyles.elementSizes[props.size ?? "md"],
-  props.width && { width: props.width },
+  props.width && elementStyles.widthStyles[props.width],
   props.isLoading && loadingStyles,
   props.cssOverrides,
 )}
@@ -199,6 +199,27 @@ Atomic classes are in the `atomic-classes` layer, above the global styles, so a 
 
 The last argument wins by the merge rule. `Button` passes `props.cssOverrides` last, so a parent's value beats every variant, size, and state style. Every component that accepts `cssOverrides` must do the same.
 
+## Style modules
+
+Any file that matches the plugin's `styleModulesGlob` is a style module. The glob is relative to the Vite root and defaults to `src/**/*.styles.ts`, so a new `*.styles.ts` file needs no registration. In `pnpm dev` the plugin rebuilds the CSS when a style module is added, saved, or deleted.
+
+```ts
+cssEnginePlugin({ styleModulesGlob: "src/**/*.styles.ts" })
+```
+
+The plugin imports each style module in Node and walks its exports. An object with a CSS property set to a string, or with a `_` or `@` key, is a style, and the plugin generates its rules. Any other object is a group, and the walk looks inside it, at any depth. The walk skips arrays and values that aren't objects.
+
+```ts
+// elements.styles.ts
+export const disabledStyles = { backgroundColor: colors.slate[100], pointerEvents: "none" }; // style
+export const fieldStyles = { color: colors.slate[900], _focus: { ... } };                     // style
+export const elementSizes = { sm: { ... }, md: { ... }, lg: { ... } };                        // group
+```
+
+The builder validates style module values like every other style. An error names the file and the export path, such as `style "src/css-engine/elements.styles.ts#elementSizes.md"`.
+
+`theme.ts` and `global.ts` keep their names, because the plugin imports them by name.
+
 ## Style object shapes
 
 ### Flat
@@ -225,7 +246,7 @@ A nested object as a value, such as `padding: { v: "1rem", h: "2rem" }`, is not 
 Default-state styles are top-level keys of the object. The engine reads any `_`-prefixed key as a pseudo-state and any `@`-prefixed key as a breakpoint. Every other key is a CSS property.
 
 ```ts
-import { fieldStyles } from "@/css-engine/element-styles";
+import { fieldStyles } from "@/css-engine/elements.styles";
 
 css(fieldStyles)
 // top-level properties apply in the default state
@@ -272,7 +293,7 @@ The injected CSS rule:
 | Type | Used by | Accepts |
 | ---- | ------- | ------- |
 | `CSSProperties` | every type below | standard CSS properties with string values |
-| `StyleObject` | `css()`, `cssOverrides`, `element-styles.ts` | `CSSProperties`, plus the `_` keys in `pseudoSelectors`, and the `@` keys in `theme.mediaQueries` |
+| `StyleObject` | `css()`, `cssOverrides`, style modules | `CSSProperties`, plus the `_` keys in `pseudoSelectors`, and the `@` keys in `theme.mediaQueries` |
 | `GlobalStyles` | `global.ts` | CSS selectors mapped to `CSSProperties`, plus nested selector keys that contain `&` |
 | `Keyframes` | `theme.keyframes` | animation names mapped to stops (`from`, `to`, `50%`, `0%, 100%`), and each stop to `CSSProperties`. Other stop names fail the typecheck. |
 | `ClassNames` | the return value of `css()` | a branded string. A plain string isn't assignable to it. |

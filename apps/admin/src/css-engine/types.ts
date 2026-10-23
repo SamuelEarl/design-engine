@@ -35,4 +35,7 @@ export type Keyframes = Record<string, {
 }>;
 
 // The class string that css() returns. A plain string is not assignable to it.
+// The values of the Button and Input width prop. widthStyles in elements.styles.ts has a style for each one.
+export type Width = "auto" | "100%" | "fit-content";
+
 export type ClassNames = string & { readonly __brand: "ClassNames" };

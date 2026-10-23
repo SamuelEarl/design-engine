@@ -1,42 +1,75 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ResolvedConfig, ViteDevServer } from "vite";
+import { resolve } from "node:path";
 import { readFileSync, writeFileSync } from "node:fs";
 import { buildShorthandTable, serializeShorthandTable } from "./shorthands";
-import { collectElementStyles, cssEnginePlugin } from "./vite-plugin";
+import { theme } from "./theme";
+import { collectStyles, cssEnginePlugin } from "./vite-plugin";
 
-// One style with an invalid value, so every build fails validation.
-vi.mock("./element-styles", () => ({ badStyle: { width: "10pxx" } }));
 // The plugin writes generated.css and shorthands.generated.ts. The tests check what it does with errors and
-// which files it writes, not the files themselves.
-vi.mock("node:fs", () => ({ existsSync: vi.fn(() => true), readFileSync: vi.fn(() => ""), writeFileSync: vi.fn() }));
+// which files it writes, not the files themselves. globSync stays real, so the plugin finds real style modules.
+vi.mock("node:fs", async (importOriginal) => ({
+  ...await importOriginal<typeof import("node:fs")>(),
+  existsSync: vi.fn(() => true),
+  readFileSync: vi.fn(() => ""),
+  writeFileSync: vi.fn(),
+}));
+
+// The admin app root, so the plugin's glob and imports run against the real files.
+const root = resolve(import.meta.dirname, "../..");
+const outPath = resolve(root, "src/css-engine/css/generated.css");
+// Matches only fixtures/bad.fixture.ts, whose styles all have invalid values.
+const badModulesGlob = "src/css-engine/fixtures/*.fixture.ts";
+// No styleModulesGlob, so the plugin uses its default glob and finds the real style modules.
+const defaultGlob = {};
 
 type ConnectHandler = (data: unknown, client: { send: (payload: unknown) => void }) => void;
+type FileHandler = (file: string) => void;
 
 function fakeConfig(command: "serve" | "build", mode: string) {
-  return { command, mode, root: "/app", logger: { error: vi.fn() } };
+  return { command, mode, root, resolve: { alias: [] }, logger: { error: vi.fn() } };
 }
 
 function fakeServer() {
   const connectHandlers: ConnectHandler[] = [];
+  const fileHandlers: Record<string, FileHandler[]> = {};
   return {
     connectHandlers,
+    // Calls the plugin's watcher handlers, as if Vite saw this file event.
+    emitFileEvent(event: string, file: string): void {
+      for (const handler of fileHandlers[event] ?? []) handler(file);
+    },
     ws: {
       send: vi.fn(),
       on: vi.fn((event: string, handler: ConnectHandler) => {
         if (event === "vite:client:connect") connectHandlers.push(handler);
       }),
     },
-    watcher: { on: vi.fn() },
+    watcher: {
+      on: vi.fn((event: string, handler: FileHandler) => {
+        (fileHandlers[event] ??= []).push(handler);
+      }),
+    },
   };
 }
 
 // Runs the plugin's hooks in the order Vite calls them.
-function startPlugin(config: ReturnType<typeof fakeConfig>, server?: ReturnType<typeof fakeServer>): void {
-  const plugin = cssEnginePlugin();
+async function startPlugin(
+  config: ReturnType<typeof fakeConfig>,
+  server?: ReturnType<typeof fakeServer>,
+  options: Parameters<typeof cssEnginePlugin>[0] = { styleModulesGlob: badModulesGlob },
+): Promise<void> {
+  const plugin = cssEnginePlugin(options);
   (plugin.configResolved as (config: ResolvedConfig) => void)(config as unknown as ResolvedConfig);
   if (server) (plugin.configureServer as (server: ViteDevServer) => void)(server as unknown as ViteDevServer);
-  (plugin.buildStart as () => void)();
+  await (plugin.buildStart as () => Promise<void>)();
+}
+
+// The text the plugin wrote to generated.css.
+function generatedCSS(): string {
+  const call = vi.mocked(writeFileSync).mock.calls.find(([path]) => path === outPath);
+  return String(call?.[1]);
 }
 
 describe("cssEnginePlugin", () => {
@@ -45,11 +78,11 @@ describe("cssEnginePlugin", () => {
   });
 
   describe("in pnpm dev", () => {
-    it("logs the error and sends it to the error overlay instead of throwing", () => {
+    it("logs the error and sends it to the error overlay instead of throwing", async () => {
       const config = fakeConfig("serve", "development");
       const server = fakeServer();
 
-      expect(() => startPlugin(config, server)).not.toThrow();
+      await expect(startPlugin(config, server)).resolves.toBeUndefined();
       expect(config.logger.error).toHaveBeenCalledWith(expect.stringContaining("width: 10pxx"));
       expect(server.ws.send).toHaveBeenCalledWith({
         type: "error",
@@ -57,9 +90,9 @@ describe("cssEnginePlugin", () => {
       });
     });
 
-    it("sends the error to a browser that connects after the build", () => {
+    it("sends the error to a browser that connects after the build", async () => {
       const server = fakeServer();
-      startPlugin(fakeConfig("serve", "development"), server);
+      await startPlugin(fakeConfig("serve", "development"), server);
       const client = { send: vi.fn() };
 
       for (const handler of server.connectHandlers) handler(undefined, client);
@@ -69,47 +102,95 @@ describe("cssEnginePlugin", () => {
         err: expect.objectContaining({ message: expect.stringContaining("width: 10pxx") }),
       });
     });
+
+    // A new or deleted style module changes the CSS, so the plugin rebuilds on those events as well as on a save.
+    it.each(["add", "change", "unlink"])("rebuilds when a .ts file under src/ fires %s", async (event) => {
+      const config = fakeConfig("serve", "development");
+      const server = fakeServer();
+      await startPlugin(config, server);
+      vi.clearAllMocks();
+
+      server.emitFileEvent(event, `${root}/src/css-engine/new.styles.ts`);
+
+      await vi.waitFor(() => expect(config.logger.error).toHaveBeenCalledWith(expect.stringContaining("width: 10pxx")));
+    });
   });
 
   describe("the shorthand table", () => {
-    const tablePath = "/app/src/css-engine/shorthands.generated.ts";
+    const tablePath = resolve(root, "src/css-engine/shorthands.generated.ts");
     const tableText = serializeShorthandTable(buildShorthandTable());
 
-    it("writes shorthands.generated.ts at build start", () => {
-      startPlugin(fakeConfig("serve", "development"), fakeServer());
+    it("writes shorthands.generated.ts at build start", async () => {
+      await startPlugin(fakeConfig("serve", "development"), fakeServer());
 
       expect(writeFileSync).toHaveBeenCalledWith(tablePath, tableText, "utf-8");
     });
 
-    it("leaves shorthands.generated.ts alone when the table hasn't changed", () => {
+    it("leaves shorthands.generated.ts alone when the table hasn't changed", async () => {
       vi.mocked(readFileSync).mockReturnValueOnce(tableText);
 
-      startPlugin(fakeConfig("serve", "development"), fakeServer());
+      await startPlugin(fakeConfig("serve", "development"), fakeServer());
 
       expect(writeFileSync).not.toHaveBeenCalledWith(tablePath, expect.anything(), expect.anything());
     });
   });
 
   // Vitest loads vite.config.ts with command "serve", so only the mode tells a test run from pnpm dev.
-  it("throws in pnpm test, so the test run fails", () => {
-    expect(() => startPlugin(fakeConfig("serve", "test"))).toThrow("width: 10pxx");
+  it("throws in pnpm test, so the test run fails", async () => {
+    await expect(startPlugin(fakeConfig("serve", "test"))).rejects.toThrow("width: 10pxx");
   });
 
-  it("throws in pnpm build, so the build fails", () => {
-    expect(() => startPlugin(fakeConfig("build", "production"))).toThrow("width: 10pxx");
+  it("throws in pnpm build, so the build fails", async () => {
+    await expect(startPlugin(fakeConfig("build", "production"))).rejects.toThrow("width: 10pxx");
+  });
+
+  describe("style modules", () => {
+    it("validates every style in a module, and names the file and export in each error", async () => {
+      const result = startPlugin(fakeConfig("serve", "test"));
+
+      await expect(result).rejects.toThrow(`style "src/css-engine/fixtures/bad.fixture.ts#badStyle": width: 10pxx`);
+      await expect(result).rejects.toThrow(`style "src/css-engine/fixtures/bad.fixture.ts#badGroup.md": height: 5emm`);
+    });
+
+    // The default glob is src/**/*.styles.ts, so elements.styles.ts needs no registration.
+    it("finds elements.styles.ts with the default glob and writes rules for a style with no condition keys", async () => {
+      await startPlugin(fakeConfig("serve", "test"), undefined, defaultGlob);
+
+      // disabledStyles has only CSS properties, no "_" or "@" keys.
+      expect(generatedCSS()).toContain(".pointerEvents_\\[none\\]{pointer-events:none}");
+    });
+
+    it("writes rules for each style inside a group", async () => {
+      await startPlugin(fakeConfig("serve", "test"), undefined, defaultGlob);
+
+      // elementSizes.xl is the only style with paddingInline set to sizes[8].
+      expect(generatedCSS()).toContain(`{padding-inline:${theme.sizes[8]}}`);
+    });
   });
 });
 
-describe("collectElementStyles", () => {
+describe("collectStyles", () => {
   it("reads an object with CSS properties or condition keys as a style, and looks inside any other object", () => {
     const fieldStyles = { color: "red", _hover: { boxShadow: "none" } };
     const hoverOnly = { _hover: { color: "blue" } };
     const md = { fontSize: "1rem" };
 
-    expect(collectElementStyles({ fieldStyles, hoverOnly, elementSizes: { md } })).toEqual({
-      fieldStyles,
-      hoverOnly,
-      "elementSizes.md": md,
+    expect(collectStyles({ fieldStyles, hoverOnly, elementSizes: { md } }, "a.styles.ts")).toEqual({
+      "a.styles.ts#fieldStyles": fieldStyles,
+      "a.styles.ts#hoverOnly": hoverOnly,
+      "a.styles.ts#elementSizes.md": md,
     });
+  });
+
+  it("walks groups at any depth", () => {
+    const primary = { color: "blue" };
+
+    expect(collectStyles({ buttons: { solid: { primary } } }, "a.styles.ts")).toEqual({
+      "a.styles.ts#buttons.solid.primary": primary,
+    });
+  });
+
+  it("skips arrays and exports that are not objects", () => {
+    expect(collectStyles({ name: "x", count: 2, fn: () => {}, list: ["red"], none: null }, "a.styles.ts")).toEqual({});
   });
 });

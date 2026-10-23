@@ -1,1 +1,1 @@
-export type Width = "auto" | "100%" | "fit-content";
+export type { Width } from "@/css-engine";

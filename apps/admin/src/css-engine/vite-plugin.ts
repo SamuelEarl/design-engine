@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { globSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { runnerImport } from "vite";
 import type { ErrorPayload, Plugin, ResolvedConfig, ViteDevServer } from "vite";
-import * as elementStyles from "./element-styles";
 import { theme } from "./theme";
 import { global } from "./global";
 import { buildCSS } from "./builder";
@@ -15,24 +15,47 @@ function isStyle(obj: Record<string, unknown>): boolean {
   return Object.entries(obj).some(([key, value]) => typeof value === "string" || isConditionKey(key));
 }
 
-// Collects every element style object, keyed by its export path ("fieldStyles", "elementSizes.md", etc.)
-export function collectElementStyles(exports: Record<string, unknown>): Record<string, StyleObject> {
+// Arrays are objects too, but the walk skips them.
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+// Collects every style in a style module's exports, keyed by its file and export path, such as
+// "src/css-engine/elements.styles.ts#elementSizes.md". The file is in the key because two modules can export
+// the same name.
+export function collectStyles(exports: Record<string, unknown>, file: string): Record<string, StyleObject> {
   const styles: Record<string, StyleObject> = {};
-  for (const [name, group] of Object.entries(exports)) {
-    if (!group || typeof group !== "object") continue;
-    if (isStyle(group as Record<string, unknown>)) {
-      // A top-level style (e.g. fieldStyles)
-      styles[name] = group as StyleObject;
-      continue;
+  function walk(obj: Record<string, unknown>, path: string): void {
+    if (isStyle(obj)) {
+      styles[`${file}#${path}`] = obj as StyleObject;
+      return;
     }
-    // Nested style objects (e.g. elementSizes.{xs,sm,md,lg,xl})
-    for (const [key, styleObj] of Object.entries(group as Record<string, unknown>)) {
-      if (styleObj && typeof styleObj === "object") {
-        styles[`${name}.${key}`] = styleObj as StyleObject;
-      }
+    // A group, such as elementSizes. Groups can hold groups.
+    for (const [key, value] of Object.entries(obj)) {
+      if (isPlainObject(value)) walk(value, `${path}.${key}`);
     }
   }
+  for (const [name, value] of Object.entries(exports)) {
+    if (isPlainObject(value)) walk(value, name);
+  }
   return styles;
+}
+
+// Imports every style module that matches the glob and collects its styles. runnerImport transforms the
+// TypeScript and resolves extensionless imports such as "./theme". It starts a new module runner on each call,
+// so a dev rebuild always sees the saved file.
+async function loadStyleModules(config: ResolvedConfig, styleModulesGlob: string): Promise<Record<string, StyleObject>> {
+  // Sorted, so the styles keep the same order on every build.
+  const files = globSync(styleModulesGlob, { cwd: config.root }).sort();
+  const modules = await Promise.all(files.map(async (file) => {
+    const { module } = await runnerImport<Record<string, unknown>>(resolve(config.root, file), {
+      root: config.root,
+      resolve: { alias: config.resolve.alias },
+      logLevel: "silent",
+    });
+    return collectStyles(module, file);
+  }));
+  return Object.assign({}, ...modules);
 }
 
 // Skips the write when the text is the same, so a dev start doesn't make Vite reload the modules that import
@@ -42,29 +65,37 @@ function writeIfChanged(path: string, text: string): void {
   writeFileSync(path, text, "utf-8");
 }
 
-function buildAllCSS(): string {
-  return buildCSS({ theme, global, styles: collectElementStyles(elementStyles) });
-}
+export type CSSEngineOptions = {
+  // A glob, relative to the Vite root. Every file that matches is a style module.
+  styleModulesGlob?: string;
+};
 
-export function cssEnginePlugin(): Plugin {
+export function cssEnginePlugin({ styleModulesGlob = "src/**/*.styles.ts" }: CSSEngineOptions = {}): Plugin {
   let config: ResolvedConfig;
   let outPath: string;
   let shorthandsPath: string;
   let devServer: ViteDevServer | undefined;
   // The last dev build error. Each browser that connects gets it, so the overlay shows it after a reload.
   let lastError: ErrorPayload["err"] | undefined;
+  // Counts builds, so a slow build that started earlier can't overwrite the CSS from a newer one.
+  let buildCount = 0;
 
   // In `pnpm build` and `pnpm test` an error throws and fails the run. In `pnpm dev` it goes to the
   // terminal and Vite's error overlay instead, so the server stays up. Vitest runs with command "serve",
-  // so the mode check keeps tests failing. Saving theme.ts, global.ts, or element-styles.ts restarts
-  // the server, because vite.config.ts imports them, so this runs in buildStart.
-  function writeCSS(): void {
+  // so the mode check keeps tests failing. Saving theme.ts or global.ts restarts the server, because
+  // vite.config.ts imports them, so this runs in buildStart. Saving a style module only triggers the
+  // file watcher below.
+  async function writeCSS(): Promise<void> {
+    const build = ++buildCount;
     try {
-      writeFileSync(outPath, buildAllCSS(), "utf-8");
+      const css = buildCSS({ theme, global, styles: await loadStyleModules(config, styleModulesGlob) });
+      if (build !== buildCount) return;
+      writeFileSync(outPath, css, "utf-8");
       lastError = undefined;
     }
     catch (thrown) {
       if (config.command === "build" || config.mode === "test") throw thrown;
+      if (build !== buildCount) return;
       const message = thrown instanceof Error ? thrown.message : String(thrown);
       lastError = { message, stack: "", plugin: "css-engine" };
       config.logger.error(message);
@@ -87,9 +118,9 @@ export function cssEnginePlugin(): Plugin {
     // css() imports the shorthand table from shorthands.generated.ts, so the browser never loads mdn-data.
     // The table only changes with mdn-data or shorthands.ts, and changing shorthands.ts restarts the server,
     // so the file watcher doesn't rewrite it.
-    buildStart() {
+    async buildStart() {
       writeIfChanged(shorthandsPath, serializeShorthandTable(buildShorthandTable()));
-      writeCSS();
+      await writeCSS();
     },
 
     configureServer(server) {
@@ -97,10 +128,13 @@ export function cssEnginePlugin(): Plugin {
       server.ws.on("vite:client:connect", (_data, client) => {
         if (lastError) client.send({ type: "error", err: lastError });
       });
-      server.watcher.on("change", (file: string) => {
-        if (!file.includes("/src/") || !(file.endsWith(".ts") || file.endsWith(".tsx"))) return;
-        writeCSS();
-      });
+      // A new or deleted style module changes the CSS too, not only a saved one.
+      for (const event of ["add", "change", "unlink"] as const) {
+        server.watcher.on(event, (file: string) => {
+          if (!file.includes("/src/") || !(file.endsWith(".ts") || file.endsWith(".tsx"))) return;
+          void writeCSS();
+        });
+      }
     },
   };
 }

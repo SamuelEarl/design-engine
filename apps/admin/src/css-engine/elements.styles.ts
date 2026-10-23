@@ -1,5 +1,5 @@
 import { theme } from "./theme";
-import type { CSSProperties, StyleObject } from "./types";
+import type { CSSProperties, StyleObject, Width } from "./types";
 
 const { colors, sizes } = theme;
 
@@ -97,3 +97,9 @@ export const elementSizes = {
     padding: sizes[4],
   },
 } satisfies Record<string, StyleObject>;
+
+export const widthStyles = {
+  "auto": { width: "auto" },
+  "100%": { width: "100%" },
+  "fit-content": { width: "fit-content" },
+} satisfies Record<Width, StyleObject>;

@@ -12,7 +12,7 @@ The runtime engine is working (`css.ts` + `engine.ts`). It accepts style objects
 
 The Vite plugin (`vite-plugin.ts`) generates `generated.css` at build time and regenerates it whenever any `.ts` or `.tsx` file changes during dev. `App.tsx` imports `generated.css`, so Vite serves it as a `<link>` tag and sends a CSS-only HMR update whenever the file changes on disk — no page reload required.
 
-**What the static CSS file contains today:** global selector rules from `global.ts` (body font, background, typography, scrollbar styles, table styles, etc.) and atomic rules for every style object in `element-styles.ts` (field colors, border, outline, padding, pseudo-states). These cover SSR styles and the shared component tokens.
+**What the static CSS file contains today:** global selector rules from `global.ts` (body font, background, typography, scrollbar styles, table styles, etc.) and atomic rules for every style in the style modules, such as `elements.styles.ts`. Those rules set field colors, border, outline, padding, and pseudo-states. These cover SSR styles and the shared component tokens.
 
 **Known HMR limitation — inline `css()` calls in root-level components:** `App.tsx` uses `css({...})` inline with literal values (hardcoded hex colors for the nav bar, link styles, etc.). These calls run at runtime in the browser, not at build time, so they are not present in `generated.css`. When you edit one of those inline style objects, the following happens:
 
