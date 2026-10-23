@@ -27,10 +27,23 @@ describe("buildShorthandTable", () => {
     expect(table.borderColor).toEqual(expect.arrayContaining(["borderBlockColor", "borderInlineStartColor"]));
     expect(table.border).toEqual(expect.arrayContaining(["borderBlockStart", "borderInlineEndWidth", "borderTop"]));
     expect(table.borderRadius).toEqual(expect.arrayContaining(["borderStartStartRadius", "borderEndEndRadius"]));
+    expect(table.scrollMargin).toEqual(expect.arrayContaining(["scrollMarginBlock", "scrollMarginInlineStart"]));
+    expect(table.scrollPadding).toEqual(expect.arrayContaining(["scrollPaddingInline", "scrollPaddingBlockEnd"]));
+    expect(table.overscrollBehavior).toEqual(expect.arrayContaining(["overscrollBehaviorBlock", "overscrollBehaviorInline"]));
+    expect(table.containIntrinsicSize).toEqual(expect.arrayContaining(["containIntrinsicBlockSize", "containIntrinsicInlineSize"]));
   });
 
   it("includes the reset-only longhands", () => {
     expect(table.border).toEqual(expect.arrayContaining(["borderImage", "borderImageSource", "borderImageWidth"]));
+    expect(table.font).toEqual(expect.arrayContaining(["fontKerning", "fontSizeAdjust", "fontVariationSettings"]));
+  });
+
+  // mdn-data lists these with "asSpecified" instead of their longhands.
+  it("includes the shorthands that mdn-data doesn't expand", () => {
+    expect(table.fontVariant).toEqual(expect.arrayContaining(["fontVariantCaps", "fontVariantNumeric", "fontVariantEmoji"]));
+    expect(table.font).toEqual(expect.arrayContaining(["fontVariant", "fontVariantCaps", "fontVariantLigatures"]));
+    expect(table.fontSynthesis).toEqual(expect.arrayContaining(["fontSynthesisWeight", "fontSynthesisPosition"]));
+    expect(table.whiteSpace).toEqual(["whiteSpaceCollapse", "textWrapMode"]);
   });
 
   it("fixes mdn-data's entries for the logical border sides", () => {

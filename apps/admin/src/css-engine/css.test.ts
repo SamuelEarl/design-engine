@@ -78,14 +78,29 @@ describe("css() shorthands and longhands", () => {
     expect(css({ borderColor: "red", borderTop: "1px solid" }, { border: "none" })).toBe("border_[none]");
   });
 
+  it("drops earlier longhands that a later font resets but can't set", () => {
+    expect(css({ fontVariantCaps: "small-caps", fontKerning: "none" }, { font: "16px sans-serif" }))
+      .toBe("font_[16px-sans-serif]");
+  });
+
   // margin still sets the other three sides. The marginTop rule comes after the margin rule in the stylesheet,
   // so marginTop wins.
   it("keeps an earlier shorthand when a later argument sets one of its longhands", () => {
     expect(css({ margin: "0" }, { marginTop: "8px" })).toBe("margin_[0] marginTop_[8px]");
   });
 
-  it("keeps a shorthand and a longhand that the same argument sets", () => {
-    expect(css({ backgroundColor: "red", background: "blue" })).toBe("backgroundColor_[red] background_[blue]");
+  it("drops a longhand that comes before a shorthand in the same argument", () => {
+    expect(css({ backgroundColor: "red", background: "blue" })).toBe("background_[blue]");
+    expect(css({ _hover: { marginTop: "8px", margin: "0" } })).toBe("hover__margin_[0]");
+  });
+
+  // The backgroundColor rule comes after the background rule in the stylesheet, so red wins.
+  it("keeps a longhand that comes after a shorthand in the same argument", () => {
+    expect(css({ background: "blue", backgroundColor: "red" })).toBe("background_[blue] backgroundColor_[red]");
+  });
+
+  it("drops an earlier argument's longhand that the same argument sets before a later shorthand", () => {
+    expect(css({ margin: "0" }, { marginTop: "8px", margin: "4px" })).toBe("margin_[4px]");
   });
 
   it("drops longhands only under the condition the shorthand is set for", () => {

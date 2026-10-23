@@ -37,7 +37,7 @@ A hand-rolled atomic CSS engine that replaces Panda CSS. It generates class name
 
 - `css.ts` — the `css()` function; the public API
 - `engine.ts` — core class name and CSS generation logic; `createEngine(theme, shorthands)` binds class names and media queries to a theme, and uses the shorthand table to order rules
-- `shorthands.ts` — builds the shorthand table from the `computed` lists in `mdn-data`, plus hand-written entries for the logical longhands (`margin` covers `marginInline`) and reset-only longhands (`border` covers `borderImage`). It also fixes mdn-data's wrong entries for the logical border sides. It runs only in Node, so mdn-data never reaches the browser bundle
+- `shorthands.ts` — builds the shorthand table from the `computed` lists in `mdn-data`, plus hand-written entries for the logical longhands (`margin` covers `marginInline`) and reset-only longhands (`border` covers `borderImage`, and `font` covers `fontKerning`). It also fixes mdn-data's wrong entries for the logical border sides, and adds the longhands of `fontVariant`, `fontSynthesis`, and `whiteSpace`, which mdn-data doesn't list. It runs only in Node, so mdn-data never reaches the browser bundle
 - `shorthands.generated.ts` — the shorthand table that `css()` imports. The Vite plugin rewrites it at the start of every dev server and build; do not edit by hand
 - `builder.ts` — `buildCSS({ theme, global, styles })` returns the full generated CSS text; reads no files. `styles` is keyed by where each style came from, such as `elementSizes.md`. It validates every declaration and global selector after theme values resolve. On failure it throws one error that lists every problem. `pnpm build` then fails, and `pnpm dev` shows the error in the terminal and in Vite's error overlay
 - `validator.ts` — checks declarations with the css-tree lexer and selectors with the css-tree parser. It skips custom properties and values that use `var()`, which css-tree can't match. It also catches what css-tree lets through: `!important` (not supported), `var()` not written in lowercase, a selector list ending in a comma, a combinator with no selector on one side (`a > > b`), and keyframe stops other than `from`, `to`, or 0% to 100%. Each theme breakpoint value must be a length, such as `900px` or `40rem`, because a media query rejects `auto` and percentages. The breakpoints must also use one unit and go from narrowest to widest, because breakpoint rules come out in theme order (see "Layers"). It runs only in Node, so css-tree never reaches the browser bundle
@@ -142,9 +142,9 @@ Overriding `_hover.outlineColor` leaves the plain `outlineColor` and `_focusVisi
 
 ### Shorthands and longhands
 
-The merge handles shorthands the same way plain CSS does when every declaration is written into one rule in argument order. This follows the `application-order` mode of StyleX.
+The merge handles shorthands the same way plain CSS does when every declaration is written into one rule in argument order, and in key order within each argument. This follows the `application-order` mode of StyleX.
 
-A later shorthand drops the earlier longhands it covers, under the same condition. `shorthands.generated.ts` lists every longhand each shorthand covers, so `margin` covers `marginTop` and `marginInline`, and `border` covers `borderColor`, `borderTopColor`, and `borderImage`.
+A later shorthand drops the earlier longhands it covers, under the same condition. "Earlier" means an earlier argument, or an earlier key in the same argument. `shorthands.generated.ts` lists every longhand each shorthand covers, so `margin` covers `marginTop` and `marginInline`, and `border` covers `borderColor`, `borderTopColor`, and `borderImage`.
 
 ```ts
 css({ backgroundColor: "red" }, { background: "blue" })
@@ -158,7 +158,32 @@ css({ margin: "0" }, { marginTop: "8px" })
 // → "margin_[0] marginTop_[8px]": an 8px top margin, and 0 on the other sides
 ```
 
-A shorthand and a longhand in the same argument both stay, and the longhand wins the same way.
+Key order works the same way inside one argument:
+
+```ts
+css({ backgroundColor: "red", background: "blue" })
+// → "background_[blue]"
+css({ background: "blue", backgroundColor: "red" })
+// → "background_[blue] backgroundColor_[red]": a red background
+```
+
+A physical longhand and a logical longhand never drop each other, because neither covers the other. In right-to-left text they set different sides, so both apply. In left-to-right text `marginLeft` and `marginInlineStart` set the same side, and the logical one always wins, whatever the argument order. Two shorthands cover `marginInlineStart` (`margin` and `marginInline`) but only one covers `marginLeft`, so the `marginInlineStart` rule comes later in the stylesheet:
+
+```ts
+css({ marginInlineStart: "4px" }, { marginLeft: "8px" })
+// → both classes: a 4px left margin in left-to-right text
+```
+
+To avoid this, use either physical or logical properties for a side, not both.
+
+Some shorthands share longhands, but neither covers the other. `borderTop` and `borderColor` both set `borderTopColor`, and `whiteSpace` and `textWrap` both set `textWrapMode`. Neither one drops the other, so both classes apply. The same number of shorthands covers each of them (`border` alone, for `borderTop` and `borderColor`), so their order in the stylesheet depends on which one the build sees first, not on the argument order:
+
+```ts
+css({ borderTop: "1px solid red" }, { borderColor: "blue" })
+// → both classes: the top border can come out red or blue
+```
+
+Don't set two of these shorthands on one element. Set a longhand instead, such as `borderTopColor: "blue"`, which comes after `borderTop` in the stylesheet and always wins.
 
 The loading button is the real case. `btnBaseStyles` sets `_disabled` to the disabled styles, which include `backgroundColor`. `loadingStyles` comes later and sets `_disabled.background` to a gradient. The `background` shorthand drops `_disabled.backgroundColor`, so a loading button gets `disabled__background_[...]` and no `disabled__backgroundColor_*` class. The gradient doesn't depend on which rule comes first.
 

@@ -17,12 +17,31 @@ const corrections: Record<string, string[]> = Object.fromEntries(
 
 // Longhands that mdn-data leaves out. The logical properties set the same boxes as the physical ones, so a
 // shorthand that covers the physical sides also covers the logical ones. border also resets border-image,
-// although it can't set it. mdn-data has no entries for border-block-width and the like, so they're added
-// here as shorthands of their start and end longhands. Expansion fills in the rest, such as margin-block-start.
+// although it can't set it, and font resets font-kerning and the other properties listed under it here.
+// mdn-data has no entries for border-block-width and the like, so they're added here as shorthands of their
+// start and end longhands. It lists font-variant, font-synthesis, and white-space without their longhands, so
+// they're added here too. Expansion fills in the rest, such as margin-block-start, and font picks up the
+// font-variant longhands through font-variant.
 const additions: Record<string, string[]> = {
   "margin": ["margin-block", "margin-inline"],
   "padding": ["padding-block", "padding-inline"],
   "inset": ["inset-block", "inset-inline"],
+  "scroll-margin": ["scroll-margin-block", "scroll-margin-inline"],
+  "scroll-padding": ["scroll-padding-block", "scroll-padding-inline"],
+  "overscroll-behavior": ["overscroll-behavior-block", "overscroll-behavior-inline"],
+  "contain-intrinsic-size": ["contain-intrinsic-block-size", "contain-intrinsic-inline-size"],
+  "font": [
+    "font-feature-settings", "font-kerning", "font-language-override", "font-optical-sizing", "font-size-adjust",
+    "font-variation-settings",
+  ],
+  "font-variant": [
+    "font-variant-alternates", "font-variant-caps", "font-variant-east-asian", "font-variant-emoji",
+    "font-variant-ligatures", "font-variant-numeric", "font-variant-position",
+  ],
+  "font-synthesis": [
+    "font-synthesis-weight", "font-synthesis-style", "font-synthesis-small-caps", "font-synthesis-position",
+  ],
+  "white-space": ["white-space-collapse", "text-wrap-mode"],
   "border": [
     "border-top", "border-right", "border-bottom", "border-left",
     "border-block", "border-inline", "border-image",

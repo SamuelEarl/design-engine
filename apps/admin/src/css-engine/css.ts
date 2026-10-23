@@ -19,45 +19,43 @@ function getStyleEl(): HTMLStyleElement {
   return styleEl;
 }
 
-// Copies each key of `source` into `target`, but skips a value of undefined or null, so it never
-// replaces an earlier value.
-function assignDefined(target: Record<string, unknown>, source: object): void {
-  for (const [key, value] of Object.entries(source)) {
-    if (value !== undefined && value !== null) target[key] = value;
-  }
+// If `key` is a shorthand, removes from `target` every longhand it covers, so the shorthand replaces the
+// earlier longhands as it would in plain CSS. A longhand never removes a shorthand, because the shorthand still
+// sets the other longhands. "_" and "@" keys are never shorthands, so they remove nothing.
+function dropCoveredLonghands(target: Record<string, unknown>, key: string): void {
+  if (!Object.hasOwn(shorthands, key)) return;
+  for (const longhand of shorthands[key]) delete target[longhand];
 }
 
-// Removes from `target` every longhand that a shorthand in `source` covers, so a later shorthand replaces the
-// earlier longhands as it would in plain CSS. A shorthand set to undefined or null removes nothing. A longhand
-// never removes a shorthand, because the shorthand still sets the other longhands.
-function dropCoveredLonghands(target: Record<string, unknown>, source: object): void {
+// Copies each key of `source` into `target` in key order, after dropping the longhands it covers. It skips a
+// value of undefined or null, so that key never replaces or drops an earlier value.
+function assignDeclarations(target: Record<string, unknown>, source: object): void {
   for (const [key, value] of Object.entries(source)) {
-    if (value === undefined || value === null || !Object.hasOwn(shorthands, key)) continue;
-    for (const longhand of shorthands[key]) delete target[longhand];
+    if (value === undefined || value === null) continue;
+    dropCoveredLonghands(target, key);
+    target[key] = value;
   }
 }
 
 // Merges the arguments with JavaScript spread rules, one level deep. A top-level CSS property from a later
 // argument replaces the earlier value. The merge spreads a condition object into the earlier one, so
 // overriding `_hover.outlineColor` keeps the other `_hover` properties. The merge skips a value of
-// undefined or null at both levels, so it never replaces an earlier value. Before it copies an argument in, it
-// drops the earlier longhands that the argument's shorthands cover, separately for each condition. Longhands
-// in the same argument stay, and the stylesheet order makes them win.
+// undefined or null at both levels, so it never replaces an earlier value. It copies keys in argument order and
+// then key order, and a shorthand drops the longhands that came before it, from earlier arguments or earlier
+// in the same argument, separately for each condition. This follows StyleX's application-order mode.
 function mergeStyles(args: CSSArgument[]): StyleObject {
   const merged: Record<string, unknown> = {};
   for (const arg of args) {
     if (!arg) continue;
-    // "_" and "@" keys are never shorthands, so this only touches top-level properties.
-    dropCoveredLonghands(merged, arg);
     for (const [key, value] of Object.entries(arg)) {
       if (value === undefined || value === null) continue;
       if (isConditionKey(key)) {
         const condition = { ...(merged[key] as object) };
-        dropCoveredLonghands(condition, value as object);
-        assignDefined(condition, value as object);
+        assignDeclarations(condition, value as object);
         merged[key] = condition;
       }
       else {
+        dropCoveredLonghands(merged, key);
         merged[key] = value;
       }
     }
