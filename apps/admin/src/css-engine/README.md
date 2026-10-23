@@ -201,7 +201,7 @@ The last argument wins by the merge rule. `Button` passes `props.cssOverrides` l
 
 ## Style modules
 
-Any file that matches the plugin's `styleModulesGlob` is a style module. The glob is relative to the Vite root and defaults to `src/**/*.styles.ts`, so a new `*.styles.ts` file needs no registration. In `pnpm dev` the plugin rebuilds the CSS when a style module is added, saved, or deleted.
+Any file that matches the plugin's `styleModulesGlob` is a style module. The glob is relative to the Vite root and defaults to `src/**/*.styles.ts`, so a new `*.styles.ts` file needs no registration. In `pnpm dev` the plugin rebuilds the CSS when a style module is added, saved, or deleted, or when a file that a style module imports is saved. Saving any other file doesn't rebuild.
 
 ```ts
 cssEnginePlugin({ styleModulesGlob: "src/**/*.styles.ts" })

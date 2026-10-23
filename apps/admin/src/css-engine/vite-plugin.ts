@@ -1,4 +1,4 @@
-import { resolve } from "node:path";
+import { matchesGlob, relative, resolve } from "node:path";
 import { globSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { runnerImport } from "vite";
 import type { ErrorPayload, Plugin, ResolvedConfig, ViteDevServer } from "vite";
@@ -43,19 +43,26 @@ export function collectStyles(exports: Record<string, unknown>, file: string): R
 
 // Imports every style module that matches the glob and collects its styles. runnerImport transforms the
 // TypeScript and resolves extensionless imports such as "./theme". It starts a new module runner on each call,
-// so a dev rebuild always sees the saved file.
-async function loadStyleModules(config: ResolvedConfig, styleModulesGlob: string): Promise<Record<string, StyleObject>> {
+// so a dev rebuild always sees the saved file. Also returns the absolute paths of the files the modules import,
+// so the dev watcher knows which saves change the CSS.
+async function loadStyleModules(
+  config: ResolvedConfig,
+  styleModulesGlob: string,
+): Promise<{ styles: Record<string, StyleObject>; dependencies: string[] }> {
   // Sorted, so the styles keep the same order on every build.
   const files = globSync(styleModulesGlob, { cwd: config.root }).sort();
   const modules = await Promise.all(files.map(async (file) => {
-    const { module } = await runnerImport<Record<string, unknown>>(resolve(config.root, file), {
+    const { module, dependencies } = await runnerImport<Record<string, unknown>>(resolve(config.root, file), {
       root: config.root,
       resolve: { alias: config.resolve.alias },
       logLevel: "silent",
     });
-    return collectStyles(module, file);
+    return { styles: collectStyles(module, file), dependencies };
   }));
-  return Object.assign({}, ...modules);
+  return {
+    styles: Object.assign({}, ...modules.map((m) => m.styles)),
+    dependencies: modules.flatMap((m) => m.dependencies),
+  };
 }
 
 // Skips the write when the text is the same, so a dev start doesn't make Vite reload the modules that import
@@ -79,6 +86,12 @@ export function cssEnginePlugin({ styleModulesGlob = "src/**/*.styles.ts" }: CSS
   let lastError: ErrorPayload["err"] | undefined;
   // Counts builds, so a slow build that started earlier can't overwrite the CSS from a newer one.
   let buildCount = 0;
+  // The files the style modules imported in the last build, such as theme.ts. Saving one changes the CSS.
+  let styleDependencies = new Set<string>();
+
+  function isStyleModule(file: string): boolean {
+    return matchesGlob(relative(config.root, file), styleModulesGlob);
+  }
 
   // In `pnpm build` and `pnpm test` an error throws and fails the run. In `pnpm dev` it goes to the
   // terminal and Vite's error overlay instead, so the server stays up. Vitest runs with command "serve",
@@ -88,9 +101,11 @@ export function cssEnginePlugin({ styleModulesGlob = "src/**/*.styles.ts" }: CSS
   async function writeCSS(): Promise<void> {
     const build = ++buildCount;
     try {
-      const css = buildCSS({ theme, global, styles: await loadStyleModules(config, styleModulesGlob) });
+      const { styles, dependencies } = await loadStyleModules(config, styleModulesGlob);
       if (build !== buildCount) return;
-      writeFileSync(outPath, css, "utf-8");
+      // Set before buildCSS runs, so after a validation error, saving the fix in a dependency still rebuilds.
+      styleDependencies = new Set(dependencies);
+      writeFileSync(outPath, buildCSS({ theme, global, styles }), "utf-8");
       lastError = undefined;
     }
     catch (thrown) {
@@ -128,11 +143,12 @@ export function cssEnginePlugin({ styleModulesGlob = "src/**/*.styles.ts" }: CSS
       server.ws.on("vite:client:connect", (_data, client) => {
         if (lastError) client.send({ type: "error", err: lastError });
       });
-      // A new or deleted style module changes the CSS too, not only a saved one.
+      // A new or deleted style module changes the CSS too, not only a saved one. The glob check also covers a
+      // style module whose last build failed, because it isn't in styleDependencies. Saving any other file
+      // doesn't rebuild.
       for (const event of ["add", "change", "unlink"] as const) {
         server.watcher.on(event, (file: string) => {
-          if (!file.includes("/src/") || !(file.endsWith(".ts") || file.endsWith(".tsx"))) return;
-          void writeCSS();
+          if (isStyleModule(file) || styleDependencies.has(file)) void writeCSS();
         });
       }
     },

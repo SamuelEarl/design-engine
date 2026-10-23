@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ResolvedConfig, ViteDevServer } from "vite";
+import { runnerImport, type ResolvedConfig, type ViteDevServer } from "vite";
 import { resolve } from "node:path";
 import { readFileSync, writeFileSync } from "node:fs";
 import { buildShorthandTable, serializeShorthandTable } from "./shorthands";
@@ -15,6 +15,11 @@ vi.mock("node:fs", async (importOriginal) => ({
   readFileSync: vi.fn(() => ""),
   writeFileSync: vi.fn(),
 }));
+// runnerImport stays real. The spy lets a test check whether a rebuild started.
+vi.mock("vite", async (importOriginal) => {
+  const vite = await importOriginal<typeof import("vite")>();
+  return { ...vite, runnerImport: vi.fn(vite.runnerImport) };
+});
 
 // The admin app root, so the plugin's glob and imports run against the real files.
 const root = resolve(import.meta.dirname, "../..");
@@ -104,15 +109,37 @@ describe("cssEnginePlugin", () => {
     });
 
     // A new or deleted style module changes the CSS, so the plugin rebuilds on those events as well as on a save.
-    it.each(["add", "change", "unlink"])("rebuilds when a .ts file under src/ fires %s", async (event) => {
+    it.each(["add", "change", "unlink"])("rebuilds when a style module fires %s", async (event) => {
       const config = fakeConfig("serve", "development");
       const server = fakeServer();
       await startPlugin(config, server);
       vi.clearAllMocks();
 
-      server.emitFileEvent(event, `${root}/src/css-engine/new.styles.ts`);
+      server.emitFileEvent(event, `${root}/src/css-engine/fixtures/bad.fixture.ts`);
 
       await vi.waitFor(() => expect(config.logger.error).toHaveBeenCalledWith(expect.stringContaining("width: 10pxx")));
+    });
+
+    it("rebuilds when a file that a style module imports is saved", async () => {
+      const server = fakeServer();
+      await startPlugin(fakeConfig("serve", "development"), server, defaultGlob);
+      vi.clearAllMocks();
+
+      // elements.styles.ts imports theme.ts.
+      server.emitFileEvent("change", `${root}/src/css-engine/theme.ts`);
+
+      await vi.waitFor(() => expect(writeFileSync).toHaveBeenCalledWith(outPath, expect.any(String), "utf-8"));
+    });
+
+    it("doesn't rebuild when a file that no style module imports is saved", async () => {
+      const server = fakeServer();
+      await startPlugin(fakeConfig("serve", "development"), server, defaultGlob);
+      vi.clearAllMocks();
+
+      server.emitFileEvent("change", `${root}/src/components/buttons/Button.tsx`);
+
+      // A rebuild imports the style modules before its first await, so a skipped rebuild shows up right away.
+      expect(runnerImport).not.toHaveBeenCalled();
     });
   });
 
@@ -148,8 +175,8 @@ describe("cssEnginePlugin", () => {
     it("validates every style in a module, and names the file and export in each error", async () => {
       const result = startPlugin(fakeConfig("serve", "test"));
 
-      await expect(result).rejects.toThrow(`style "src/css-engine/fixtures/bad.fixture.ts#badStyle": width: 10pxx`);
-      await expect(result).rejects.toThrow(`style "src/css-engine/fixtures/bad.fixture.ts#badGroup.md": height: 5emm`);
+      await expect(result).rejects.toThrow("style \"src/css-engine/fixtures/bad.fixture.ts#badStyle\": width: 10pxx");
+      await expect(result).rejects.toThrow("style \"src/css-engine/fixtures/bad.fixture.ts#badGroup.md\": height: 5emm");
     });
 
     // The default glob is src/**/*.styles.ts, so elements.styles.ts needs no registration.
