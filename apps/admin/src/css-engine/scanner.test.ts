@@ -37,11 +37,11 @@ describe("scanFile", () => {
     const source = [
       "import { css } from \"@/css-engine\";",
       "",
-      "export const Box = () => <div class={css({ color: \"red\", _hover: { color: \"blue\" } })} />;",
+      "export const Box = () => <div class={css({ color: \"red\", \":hover\": { color: \"blue\" } })} />;",
     ].join("\n");
 
     expect(scan(source)).toEqual({
-      styles: [{ style: { color: "red", _hover: { color: "blue" } }, line: 3, column: 42 }],
+      styles: [{ style: { color: "red", ":hover": { color: "blue" } }, line: 3, column: 42 }],
       errors: [],
     });
   });
@@ -52,7 +52,7 @@ describe("scanFile", () => {
         css(
           props.big ? { fontSize: "2rem" } : { fontSize: "1rem" },
           props.hollow && { backgroundColor: "transparent" },
-          { color: props.on ? "red" : "blue", _hover: props.on && { color: "green" } },
+          { color: props.on ? "red" : "blue", ":hover": props.on && { color: "green" } },
         );
       `;
 
@@ -60,7 +60,7 @@ describe("scanFile", () => {
         { fontSize: "2rem" },
         { fontSize: "1rem" },
         { backgroundColor: "transparent" },
-        { color: "red", _hover: { color: "green" } },
+        { color: "red", ":hover": { color: "green" } },
         { color: "blue" },
       ]);
     });
@@ -234,7 +234,7 @@ describe("scanFile", () => {
       const source = `
         function Box(props: { c: string; w: string }) {
           const sized = { width: props.w };
-          return <div class={css({ _hover: { color: props.c } }, sized)} />;
+          return <div class={css({ ":hover": { color: props.c } }, sized)} />;
         }
       `;
 
@@ -404,13 +404,13 @@ describe("scanFile", () => {
       const source = [
         "import { theme } from \"@/css-engine\";",
         "export const Page = () => (",
-        "  <Button color=\"primary\" cssOverrides={{ color: theme.colors.paper, _hover: { outlineColor: \"red\" } }} />",
+        "  <Button color=\"primary\" cssOverrides={{ color: theme.colors.paper, \":hover\": { outlineColor: \"red\" } }} />",
         ");",
       ].join("\n");
 
       expect(scan(source)).toEqual({
         styles: [{
-          style: { color: "oklch(0.98 0 0)", _hover: { outlineColor: "red" } },
+          style: { color: "oklch(0.98 0 0)", ":hover": { outlineColor: "red" } },
           line: 3,
           column: 41,
         }],

@@ -25,7 +25,7 @@ describe("block and inline properties", () => {
   });
 
   it("pass through unchanged in pseudo-state rules", () => {
-    const css = generateAtomicCSS([{ _hover: { paddingBlock: sizes[2], marginInline: sizes[4] } }]);
+    const css = generateAtomicCSS([{ ":hover": { paddingBlock: sizes[2], marginInline: sizes[4] } }]);
 
     expect(css).toContain(".hover__paddingBlock_size-2:hover{padding-block:0.5rem}");
     expect(css).toContain(".hover__marginInline_size-4:hover{margin-inline:1rem}");
@@ -35,6 +35,19 @@ describe("block and inline properties", () => {
     const css = generateAtomicCSS([{ "@md": { paddingInline: sizes[6] } }]);
 
     expect(css).toContain("{.md__paddingInline_size-6{padding-inline:1.5rem}}");
+  });
+});
+
+describe("pseudo-state keys", () => {
+  it("use the key as the selector and strip its colons for the class prefix", () => {
+    const css = generateAtomicCSS([{ ":focus-visible": { color: "red" }, "::placeholder": { color: "blue" } }]);
+
+    expect(css).toContain(".focus-visible__color_\\[red\\]:focus-visible{color:red}");
+    expect(css).toContain(".placeholder__color_\\[blue\\]::placeholder{color:blue}");
+  });
+
+  it("emit no rule for a \":\" key that isn't in the pseudo-selector list", () => {
+    expect(generateAtomicCSS([{ ":visited": { color: "red" } }])).toBe("");
   });
 });
 

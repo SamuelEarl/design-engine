@@ -23,25 +23,25 @@ export const fieldStyles = {
   outlineStyle: theme.outlines.outlineStyle,
   outlineColor: colors.pageColors.canvasBackgroundColor,
   outlineOffset: theme.outlines.outlineOffset,
-  _placeholder: { color: colors.slate[500] },
-  _hover: {
+  "::placeholder": { color: colors.slate[500] },
+  ":hover": {
     // outlineWidth: "1px",
     boxShadow: theme.boxShadows.surface,
   },
   // --------------------------------------------------------------------------------
   // NOTE:
-  // `:focus` (_focus) targets mouse users who click on interactive elements.
-  // `:focus-visible` (_focusVisible) keyboard users who tab to interactive elements.
+  // `:focus` targets mouse users who click on interactive elements.
+  // `:focus-visible` targets keyboard users who tab to interactive elements.
   // NOTE: For <input> and <textarea> elements, browsers treat :focus and :focus-visible almost identically because users always need to see where they are typing.
   // --------------------------------------------------------------------------------
   // For keyboard users who tab to interactive elements:
   // Change the backgroundColor to transparent and add an outline.
-  _focusVisible: {
+  ":focus-visible": {
     backgroundColor: "transparent",
     // outlineWidth: "1px",
     boxShadow: theme.boxShadows.surface,
   },
-  _disabled: disabledStyles,
+  ":disabled": disabledStyles,
 } satisfies StyleObject;
 
 

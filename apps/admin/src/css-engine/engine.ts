@@ -19,7 +19,7 @@ export type CSSRule = {
   property: string;
   value: string;
   mediaQuery?: string;
-  // The "_" or "@" key the rule came from. Plain rules have none.
+  // The ":" or "@" key the rule came from. Plain rules have none.
   condition?: string;
 };
 
@@ -68,11 +68,11 @@ function buildMediaQueryMap(theme: EngineTheme): Map<string, string> {
   return map;
 }
 
-// "_" keys in pseudo-selector map order, then "@" keys in theme order, which runs from narrowest to widest.
+// ":" keys in pseudo-selector list order, then "@" keys in theme order, which runs from narrowest to widest.
 // generateAtomicCSS sorts each group by this, so a later breakpoint or pseudo-state wins
 // no matter which style used its class first.
 function buildConditionOrder(theme: EngineTheme): Map<string, number> {
-  const keys = [...Object.keys(pseudoSelectors), ...Object.keys(theme.mediaQueries)];
+  const keys = [...pseudoSelectors, ...Object.keys(theme.mediaQueries)];
   return new Map(keys.map((key, index) => [key, index]));
 }
 
@@ -96,9 +96,9 @@ function serializeRule(rule: CSSRule): string {
   return rule.mediaQuery ? `${rule.mediaQuery}{${decl}}` : decl;
 }
 
-// "_" keys are pseudo-states and "@" keys are breakpoints. Every other key in a style object is a CSS property.
+// ":" keys are pseudo-states and "@" keys are breakpoints. Every other key in a style object is a CSS property.
 export function isConditionKey(key: string): boolean {
-  return key.startsWith("_") || key.startsWith("@");
+  return key.startsWith(":") || key.startsWith("@");
 }
 
 export function toCSSProperty(prop: string): string {
@@ -152,11 +152,11 @@ export function createEngine(theme: EngineTheme, shorthands: ShorthandTable) {
       // generic object-value error from flattenEntries.
       if ("base" in obj) {
         throw new Error(
-          "css-engine: style objects have no \"base\" key. Remove \"base\" and pass a plain style object, with default-state styles as top-level keys, such as { color: ..., _hover: { ... } }.",
+          "css-engine: style objects have no \"base\" key. Remove \"base\" and pass a plain style object, with default-state styles as top-level keys, such as { color: ..., \":hover\": { ... } }.",
         );
       }
 
-      // Every key that isn't a "_" pseudo-state or an "@" breakpoint is a default-state CSS property.
+      // Every key that isn't a ":" pseudo-state or an "@" breakpoint is a default-state CSS property.
       const plainProps = Object.fromEntries(
         Object.entries(obj).filter(([k]) => !isConditionKey(k)),
       );
@@ -167,16 +167,16 @@ export function createEngine(theme: EngineTheme, shorthands: ShorthandTable) {
       }
 
       for (const [key, val] of Object.entries(obj)) {
-        if (key.startsWith("_")) {
-          // At runtime the key can be any "_" string, so the lookup can miss.
-          const pseudoCSS: string | undefined = pseudoSelectors[key as keyof typeof pseudoSelectors];
-          if (!pseudoCSS) continue;
-          const pseudoName = key.slice(1);
+        if (key.startsWith(":")) {
+          // At runtime the key can be any ":" string, so skip one that isn't in the list.
+          if (!(pseudoSelectors as readonly string[]).includes(key)) continue;
+          // ":focus-visible" → "focus-visible", "::placeholder" → "placeholder".
+          const pseudoName = key.replace(/^:+/, "");
           for (const [prop, value] of flattenEntries(val as Record<string, unknown>)) {
             const cls = toClassName(prop, value, pseudoName);
             rules.push({
               cls,
-              selector: `.${cssEscape(cls)}${pseudoCSS}`,
+              selector: `.${cssEscape(cls)}${key}`,
               property: toCSSProperty(prop),
               value,
               condition: key,
@@ -210,7 +210,7 @@ export function createEngine(theme: EngineTheme, shorthands: ShorthandTable) {
   // A pseudo-state selector has higher specificity than a breakpoint selector, so hover and focus
   // styles still win at every screen size, and a breakpoint value beats a plain value when its media query matches.
   // Inside a group the rules have equal specificity, so the later rule wins. Pseudo-states follow the
-  // pseudo-selector map (disabled after hover), and breakpoints go from narrowest to widest. Within one
+  // pseudo-selector list (disabled after hover), and breakpoints go from narrowest to widest. Within one
   // condition, a shorthand comes before the longhands it covers (margin, then margin-inline, then
   // margin-inline-start), so a longhand that a later css() argument sets beats an earlier shorthand.
   // Other rules keep the order they were first seen in.

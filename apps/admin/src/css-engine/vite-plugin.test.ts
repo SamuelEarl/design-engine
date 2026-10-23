@@ -256,8 +256,8 @@ describe("cssEnginePlugin", () => {
 
 describe("collectStyles", () => {
   it("reads an object with CSS properties or condition keys as a style, and looks inside any other object", () => {
-    const fieldStyles = { color: "red", _hover: { boxShadow: "none" } };
-    const hoverOnly = { _hover: { color: "blue" } };
+    const fieldStyles = { color: "red", ":hover": { boxShadow: "none" } };
+    const hoverOnly = { ":hover": { color: "blue" } };
     const md = { fontSize: "1rem" };
 
     expect(collectStyles({ fieldStyles, hoverOnly, elementSizes: { md } }, "a.styles.ts")).toEqual({

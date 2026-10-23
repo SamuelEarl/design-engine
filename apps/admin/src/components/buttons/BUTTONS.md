@@ -170,7 +170,7 @@ Styles are generated using Panda CSS's `css()` function and combined at render t
 - `hollowStyles` — one entry per `EColors` value, overrides `bg` and `color` for hollow mode
 - `sizeStyles` — one entry per `ESizes` value, sets `fontSize`, padding, and `gap`
 - `widthStyles` — one entry per `EWidth` value, sets `width`
-- `loadingStyles` — overrides `_disabled` to show the loading bar animation
+- `loadingStyles` — overrides `":disabled"` to show the loading bar animation
 
 `hollow` is a plain conditional in `cx()`: if `props.hollow` is true, the matching `hollowStyles` entry is added after the base color class, which overrides the background and text color. There are no compound variants.
 
@@ -202,8 +202,8 @@ const colorStyles: Record<EColors, string> = {
     backgroundColor: "brand",
     color: "brand.contrast",
     borderColor: "brand",
-    _hover: { outlineColor: "brand" },
-    _focusVisible: { outlineColor: "brand" },
+    ":hover": { outlineColor: "brand" },
+    ":focus-visible": { outlineColor: "brand" },
   }),
 };
 

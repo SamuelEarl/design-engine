@@ -21,7 +21,7 @@ function getStyleEl(): HTMLStyleElement {
 
 // If `key` is a shorthand, removes from `target` every longhand it covers, so the shorthand replaces the
 // earlier longhands as it would in plain CSS. A longhand never removes a shorthand, because the shorthand still
-// sets the other longhands. "_" and "@" keys are never shorthands, so they remove nothing.
+// sets the other longhands. ":" and "@" keys are never shorthands, so they remove nothing.
 function dropCoveredLonghands(target: Record<string, unknown>, key: string): void {
   if (!Object.hasOwn(shorthands, key)) return;
   for (const longhand of shorthands[key]) delete target[longhand];
@@ -39,7 +39,7 @@ function assignDeclarations(target: Record<string, unknown>, source: object): vo
 
 // Merges the arguments with JavaScript spread rules, one level deep. A top-level CSS property from a later
 // argument replaces the earlier value. The merge spreads a condition object into the earlier one, so
-// overriding `_hover.outlineColor` keeps the other `_hover` properties. The merge skips a value of
+// overriding `":hover"` `outlineColor` keeps the other `":hover"` properties. The merge skips a value of
 // undefined or null at both levels, so it never replaces an earlier value. It copies keys in argument order and
 // then key order, and a shorthand drops the longhands that came before it, from earlier arguments or earlier
 // in the same argument, separately for each condition. This follows StyleX's application-order mode.

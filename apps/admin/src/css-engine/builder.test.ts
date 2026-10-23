@@ -36,7 +36,7 @@ describe("buildCSS", () => {
     const css = buildCSS({
       theme,
       global: {},
-      styles: { card: { color: theme.colors.ink, paddingInline: theme.sizes[1], _hover: { color: theme.colors.paper } } },
+      styles: { card: { color: theme.colors.ink, paddingInline: theme.sizes[1], ":hover": { color: theme.colors.paper } } },
     });
 
     expect(css).toContain(".color_ink{color:oklch(0.2 0 0)}");
@@ -86,8 +86,8 @@ describe("buildCSS", () => {
         theme,
         global: {},
         styles: {
-          card: { "@md": { paddingInline: theme.sizes[2] }, _hover: { color: theme.colors.ink }, color: theme.colors.paper },
-          panel: { "@md": { paddingInline: theme.sizes[1] }, _focus: { color: theme.colors.paper }, paddingInline: theme.sizes[1] },
+          card: { "@md": { paddingInline: theme.sizes[2] }, ":hover": { color: theme.colors.ink }, color: theme.colors.paper },
+          panel: { "@md": { paddingInline: theme.sizes[1] }, ":focus": { color: theme.colors.paper }, paddingInline: theme.sizes[1] },
         },
       });
 
@@ -132,7 +132,7 @@ describe("buildCSS", () => {
         theme,
         global: {},
         styles: {
-          button: { _disabled: { color: theme.colors.ink }, _focus: { color: theme.colors.ink }, _hover: { color: theme.colors.paper } },
+          button: { ":disabled": { color: theme.colors.ink }, ":focus": { color: theme.colors.ink }, ":hover": { color: theme.colors.paper } },
         },
       });
 
@@ -178,8 +178,8 @@ describe("buildCSS", () => {
           global: {},
           styles: {
             card: {
-              _disabled: { marginTop: theme.sizes[2] },
-              _hover: { marginInline: theme.sizes[2], margin: theme.sizes[1] },
+              ":disabled": { marginTop: theme.sizes[2] },
+              ":hover": { marginInline: theme.sizes[2], margin: theme.sizes[1] },
               "@md": { marginTop: theme.sizes[2], margin: theme.sizes[1] },
             },
           },
@@ -224,7 +224,7 @@ describe("buildCSS", () => {
       const css = buildCSS({
         theme,
         global: {},
-        styles: { card: { _hover: { color: theme.colors.ink }, "@md": { color: theme.colors.paper } } },
+        styles: { card: { ":hover": { color: theme.colors.ink }, "@md": { color: theme.colors.paper } } },
       });
 
       expect(css).toBe([
@@ -266,10 +266,10 @@ describe("buildCSS", () => {
       const message = buildError({
         theme,
         global: {},
-        styles: { card: { _hover: { width: "1pxx" }, "@md": { width: "2pxx" } } },
+        styles: { card: { ":hover": { width: "1pxx" }, "@md": { width: "2pxx" } } },
       });
 
-      expect(message).toContain("style \"card\" (_hover): width: 1pxx");
+      expect(message).toContain("style \"card\" (:hover): width: 1pxx");
       expect(message).toContain("style \"card\" (@md): width: 2pxx");
     });
 

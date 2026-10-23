@@ -10,7 +10,7 @@ import { buildShorthandTable, serializeShorthandTable } from "./shorthands";
 import { scanFile } from "./scanner";
 import type { StyleObject } from "./types";
 
-// An object is a style if it has a CSS property with a string value, or a "_" or "@" key.
+// An object is a style if it has a CSS property with a string value, or a ":" or "@" key.
 // Any other object is a group of styles, such as elementSizes.
 function isStyle(obj: Record<string, unknown>): boolean {
   return Object.entries(obj).some(([key, value]) => typeof value === "string" || isConditionKey(key));

@@ -48,7 +48,7 @@ A hand-rolled atomic CSS engine that replaces Panda CSS. It generates class name
 - `css/generated.css` — build-time generated CSS output; do not edit by hand
 - `css/preflight.css` — CSS reset/preflight styles
 - `theme.ts` — design tokens: colors, sizes, borders, shadows, etc.
-- `mappings.ts` holds the pseudo-selector map
+- `mappings.ts` holds the pseudo-selector list
 - `types.ts` holds the style types and the `ClassNames` type
 - `utils.ts` — utility functions (e.g. `serializeBoxShadow`)
 - `vite-plugin.ts` — vite plugin that loads the theme, global styles, and every style module, calls `buildCSS`, and writes `css/generated.css`. At build start it also writes `shorthands.generated.ts`, but only when the table changed. Saving `theme.ts` or `global.ts` restarts the dev server, because `vite.config.ts` imports them. Saving a style module rebuilds `generated.css` without a restart. If the build fails in dev, the server stays up, keeps the last good `generated.css`, and sends the error to every browser that connects. In `pnpm build` and `pnpm test` the error stops the run instead
@@ -58,14 +58,14 @@ A hand-rolled atomic CSS engine that replaces Panda CSS. It generates class name
 
 `css()` accepts one or more style objects and returns a space-separated string of class names with the type `ClassNames`. Each property-value pair becomes its own atomic class.
 
-`css()` merges its arguments with JavaScript spread rules, one level deep. A CSS property in a later argument replaces the earlier value. `css()` spreads a `_` or `@` object into the earlier one, so overriding `_hover.outlineColor` keeps the other `_hover` properties. `css()` skips an argument of `false`, `null`, or `undefined`, so `props.hollow && hollowStyles` works. It also skips a property set to `undefined` or `null`, so that property keeps its earlier value. A later shorthand drops the earlier longhands it covers. See [Merging and overrides](#merging-and-overrides).
+`css()` merges its arguments with JavaScript spread rules, one level deep. A CSS property in a later argument replaces the earlier value. `css()` spreads a `:` or `@` object into the earlier one, so overriding `outlineColor` under `":hover"` keeps the other `":hover"` properties. `css()` skips an argument of `false`, `null`, or `undefined`, so `props.hollow && hollowStyles` works. It also skips a property set to `undefined` or `null`, so that property keeps its earlier value. A later shorthand drops the earlier longhands it covers. See [Merging and overrides](#merging-and-overrides).
 
 ```ts
 css(
-  { backgroundColor: "black", _hover: { outlineColor: "black", boxShadow: "none" } },
-  { backgroundColor: "red", _hover: { outlineColor: "red" } },
+  { backgroundColor: "black", ":hover": { outlineColor: "black", boxShadow: "none" } },
+  { backgroundColor: "red", ":hover": { outlineColor: "red" } },
 )
-// merges to { backgroundColor: "red", _hover: { outlineColor: "red", boxShadow: "none" } }
+// merges to { backgroundColor: "red", ":hover": { outlineColor: "red", boxShadow: "none" } }
 ```
 
 `css()` accepts only style objects and falsy values. A `css()` result or other class string isn't a valid argument, because a class name doesn't say which property it sets, so it can't take part in the merge.
@@ -98,7 +98,7 @@ Inside `atomic-classes` the rules come in three fixed groups: plain rules, then 
 
 Rules inside one group also have the same specificity, so the engine sorts each group by condition. It doesn't use the order in which styles first used a class, because that depends on files unrelated to the element.
 
-- Pseudo-state rules follow the order of `pseudoSelectors` in `mappings.ts`: hover, focus, focusVisible, active, disabled, placeholder. A disabled button still matches `:hover`, so the disabled rule comes after the hover rule and wins.
+- Pseudo-state rules follow the order of `pseudoSelectors` in `mappings.ts`: hover, focus, focus-visible, active, disabled, placeholder. A disabled button still matches `:hover`, so the disabled rule comes after the hover rule and wins.
 - Breakpoint rules follow the order of `theme.mediaQueries`. Every breakpoint is a `min-width` query, so a wider breakpoint comes later and wins on wide screens. The build fails if the theme's breakpoints don't go from narrowest to widest, or if they mix units. A `rem` breakpoint moves with the browser's font size setting, so it can't be ordered against a `px` one.
 - Within one condition, a shorthand comes before the shorthands and longhands it covers: `margin`, then `marginInline`, then `marginInlineStart`, and `border` before `borderColor`. See [Shorthands and longhands](#shorthands-and-longhands).
 - Other rules with the same condition keep the order in which they were first seen.
@@ -123,9 +123,9 @@ class={css(
 
 ### The merge rule
 
-`css()` merges its arguments with JavaScript spread rules, one level deep. A later top-level property replaces the earlier value, and a `_` or `@` object is spread into the earlier one. The element gets one class per condition and property, so the stylesheet order doesn't decide which value wins.
+`css()` merges its arguments with JavaScript spread rules, one level deep. A later top-level property replaces the earlier value, and a `:` or `@` object is spread into the earlier one. The element gets one class per condition and property, so the stylesheet order doesn't decide which value wins.
 
-This table shows the merge for `<Button color="primary" hollow cssOverrides={{ color: theme.colors.tertiary, _hover: { outlineColor: theme.colors.tertiary } }}>`. Each row is a key and each column is an argument. The result is the one class the button gets for that key.
+This table shows the merge for `<Button color="primary" hollow cssOverrides={{ color: theme.colors.tertiary, ":hover": { outlineColor: theme.colors.tertiary } }}>`. Each row is a key and each column is an argument. The result is the one class the button gets for that key.
 
 | Key | btnBaseStyles | primary | hollow | overrides | Result |
 |---|---|---|---|---|---|
@@ -133,13 +133,13 @@ This table shows the merge for `<Button color="primary" hollow cssOverrides={{ c
 | `color` | | secondary | primary | tertiary | `color_slate-500` |
 | `outlineColor` | transparent | | | | `outlineColor_transparent` |
 | `hover:outlineColor` | | primary | | tertiary | `hover__outlineColor_slate-500` |
-| `focusVisible:outlineColor` | | primary | | | `focusVisible__outlineColor_black` |
+| `focus-visible:outlineColor` | | primary | | | `focus-visible__outlineColor_black` |
 
 The class names use the palette names (`black`, `slate-500`), because `theme.colors.primary` is `black` and `theme.colors.tertiary` is `slate-500`.
 
 ### Conditions merge separately
 
-Overriding `_hover.outlineColor` leaves the plain `outlineColor` and `_focusVisible.outlineColor` alone. Default-state styles are top-level keys in every style object, so an override's `backgroundColor` replaces the variant's `backgroundColor` directly.
+Overriding `outlineColor` under `":hover"` leaves the plain `outlineColor` and the `":focus-visible"` `outlineColor` alone. Default-state styles are top-level keys in every style object, so an override's `backgroundColor` replaces the variant's `backgroundColor` directly.
 
 ### Shorthands and longhands
 
@@ -186,7 +186,7 @@ css({ borderTop: "1px solid red" }, { borderColor: "blue" })
 
 Don't set two of these shorthands on one element. Set a longhand instead, such as `borderTopColor: "blue"`, which comes after `borderTop` in the stylesheet and always wins.
 
-The loading button is the real case. `btnBaseStyles` sets `_disabled` to the disabled styles, which include `backgroundColor`. `loadingStyles` comes later and sets `_disabled.background` to a gradient. The `background` shorthand drops `_disabled.backgroundColor`, so a loading button gets `disabled__background_[...]` and no `disabled__backgroundColor_*` class. The gradient doesn't depend on which rule comes first.
+The loading button is the real case. `btnBaseStyles` sets `":disabled"` to the disabled styles, which include `backgroundColor`. `loadingStyles` comes later and sets `background` under `":disabled"` to a gradient. The `background` shorthand drops the `":disabled"` `backgroundColor`, so a loading button gets `disabled__background_[...]` and no `disabled__backgroundColor_*` class. The gradient doesn't depend on which rule comes first.
 
 ### Breakpoints beat plain overrides
 
@@ -208,12 +208,12 @@ Any file that matches the plugin's `styleModulesGlob` is a style module. The glo
 cssEnginePlugin({ styleModulesGlob: "src/**/*.styles.ts" })
 ```
 
-The plugin imports each style module in Node and walks its exports. An object with a CSS property set to a string, or with a `_` or `@` key, is a style, and the plugin generates its rules. Any other object is a group, and the walk looks inside it, at any depth. The walk skips arrays and values that aren't objects.
+The plugin imports each style module in Node and walks its exports. An object with a CSS property set to a string, or with a `:` or `@` key, is a style, and the plugin generates its rules. Any other object is a group, and the walk looks inside it, at any depth. The walk skips arrays and values that aren't objects.
 
 ```ts
 // elements.styles.ts
 export const disabledStyles = { backgroundColor: colors.slate[100], pointerEvents: "none" }; // style
-export const fieldStyles = { color: colors.slate[900], _focus: { ... } };                     // style
+export const fieldStyles = { color: colors.slate[900], ":focus": { ... } };                     // style
 export const elementSizes = { sm: { ... }, md: { ... }, lg: { ... } };                        // group
 ```
 
@@ -285,16 +285,16 @@ A nested object as a value, such as `padding: { v: "1rem", h: "2rem" }`, is not 
 
 ### With pseudo-states and breakpoints
 
-Default-state styles are top-level keys of the object. The engine reads any `_`-prefixed key as a pseudo-state and any `@`-prefixed key as a breakpoint. Every other key is a CSS property.
+Default-state styles are top-level keys of the object. The engine reads any `:`-prefixed key as a pseudo-state and any `@`-prefixed key as a breakpoint. Every other key is a CSS property.
 
 ```ts
 import { fieldStyles } from "@/css-engine/elements.styles";
 
 css(fieldStyles)
 // top-level properties apply in the default state
-// _hover styles apply on :hover
-// _focusVisible styles apply on :focus-visible
-// _disabled styles apply on :disabled
+// ":hover" styles apply on :hover
+// ":focus-visible" styles apply on :focus-visible
+// ":disabled" styles apply on :disabled
 ```
 
 You can pass more style objects after it to override its values:
@@ -305,21 +305,23 @@ css(fieldStyles, { width: "100%" })
 
 ## Pseudo-states
 
-Keys prefixed with `_` map to CSS pseudo-classes. The mapping is in `mappings.ts`:
+A pseudo-state key is the CSS pseudo-class or pseudo-element itself, written as a quoted string. `pseudoSelectors` in `mappings.ts` lists the keys the engine accepts, in cascade order:
 
 ```ts
-_hover        → :hover
-_focus        → :focus
-_focusVisible → :focus-visible
-_active       → :active
-_disabled     → :disabled
-_placeholder  → ::placeholder
+":hover"
+":focus"
+":focus-visible"
+":active"
+":disabled"
+"::placeholder"
 ```
 
-The class name for a pseudo-state property gets the pseudo name as a prefix, separated by `__`:
+The engine skips a `:` key that isn't in the list, and the `StyleObject` type rejects it.
+
+The class name for a pseudo-state property gets the key without its colons as a prefix, separated by `__`:
 
 ```
-_hover: { outlineWidth: "1px" }  →  hover__outlineWidth_1px
+":hover": { outlineWidth: "1px" }  →  hover__outlineWidth_1px
 ```
 
 The injected CSS rule:
@@ -335,7 +337,7 @@ The injected CSS rule:
 | Type | Used by | Accepts |
 | ---- | ------- | ------- |
 | `CSSProperties` | every type below | standard CSS properties with string values |
-| `StyleObject` | `css()`, `cssOverrides`, style modules | `CSSProperties`, plus the `_` keys in `pseudoSelectors`, and the `@` keys in `theme.mediaQueries` |
+| `StyleObject` | `css()`, `cssOverrides`, style modules | `CSSProperties`, plus the `:` keys in `pseudoSelectors`, and the `@` keys in `theme.mediaQueries` |
 | `GlobalStyles` | `global.ts` | CSS selectors mapped to `CSSProperties`, plus nested selector keys that contain `&` |
 | `Keyframes` | `theme.keyframes` | animation names mapped to stops (`from`, `to`, `50%`, `0%, 100%`), and each stop to `CSSProperties`. Other stop names fail the typecheck. |
 | `ClassNames` | the return value of `css()` | a branded string. A plain string isn't assignable to it. |
@@ -355,7 +357,7 @@ TypeScript checks unknown keys only in an object literal written where the type 
 ```ts
 export const fieldStyles = {
   color: colors.slate[900],
-  _hover: { ... },
+  ":hover": { ... },
 } satisfies StyleObject;
 ```
 
@@ -492,28 +494,28 @@ Fontsource packages stay installed only as the source of the font files. Do not 
 
 ## Adding a new pseudo-state
 
-Style keys are standard CSS property names, so a new CSS property needs no engine change. The only mapping in `mappings.ts` is for pseudo-states.
+Style keys are standard CSS property names, so a new CSS property needs no engine change. The only list in `mappings.ts` is for pseudo-states.
 
-Add the `_`-prefixed key and its CSS pseudo-class to `pseudoSelectors`:
+Add the pseudo-class to `pseudoSelectors`. Its position sets its cascade order, and a later entry wins:
 
 ```ts
 // mappings.ts
-export const pseudoSelectors = {
-  _hover: ":hover",
-  _focus: ":focus",
-  _disabled: ":disabled",
+export const pseudoSelectors = [
+  ":hover",
+  ":focus",
+  ":disabled",
   // add new pseudo-states here:
-  // _checked: ":checked",
-} satisfies Record<`_${string}`, string>;
+  // ":checked",
+] as const;
 ```
 
-The `StyleObject` type reads its `_` keys from this map, so the new key typechecks with no other change. Then use the key in a style object:
+The `StyleObject` type reads its `:` keys from this list, so the new key typechecks with no other change. Then use the key in a style object:
 
 ```ts
 export const fieldStyles = {
   color: colors.slate[900],
-  _hover: { ... },
-  _checked: { outlineWidth: "2px" },
+  ":hover": { ... },
+  ":checked": { outlineWidth: "2px" },
 } satisfies StyleObject;
 ```
 
@@ -536,7 +538,7 @@ The property key and value are separated by a single underscore.
 
 **Variants**
 
-- Pseudo-state classes are prefixed with the pseudo name and a double underscore: `hover__`, `focusVisible__`.
+- Pseudo-state classes are prefixed with the key without its colons and a double underscore: `hover__`, `focus-visible__`, `placeholder__`.
 - Responsive classes (media queries) are prefixed with the breakpoint name and a double underscore: `md__`, `lg__`.
 
 Examples from the project:
@@ -550,7 +552,7 @@ Examples from the project:
 | `paddingBlock: theme.sizes[1], paddingInline: theme.sizes[3]` | `paddingBlock_size-1 paddingInline_size-3` |
 | `paddingTop: sizes[1], paddingLeft: sizes[3]` | `paddingTop_size-1 paddingLeft_size-3` |
 | `` padding: `${theme.sizes[1]} ${theme.sizes[3]}` `` | `padding_[0.25rem-0.75rem]` |
-| `_hover: { outlineWidth: "1px" }` | `hover__outlineWidth_borders-borderWidth` |
-| `_focusVisible: { backgroundColor: "transparent" }` | `focusVisible__backgroundColor_transparent` |
+| `":hover": { outlineWidth: "1px" }` | `hover__outlineWidth_borders-borderWidth` |
+| `":focus-visible": { backgroundColor: "transparent" }` | `focus-visible__backgroundColor_transparent` |
 
 *NOTE: The `tokenMap` uses first-write-wins, so `"1px"` enters the map via `borders.borderWidth` before `outlines.outlineWidth` is processed. Writing `outlineWidth: "1px"` and `outlineWidth: theme.outlines.outlineWidth` both produce `outlineWidth_borders-borderWidth` — same value, same class name.*

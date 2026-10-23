@@ -8,11 +8,11 @@ export type CSSProperties = {
   [K in keyof Properties<string>]?: Extract<Properties<string>[K], string>;
 };
 
-type PseudoState = keyof typeof pseudoSelectors;
+type PseudoState = (typeof pseudoSelectors)[number];
 type Breakpoint = keyof typeof mediaQueries;
 
 // The style object that css(), cssOverrides, and the element styles accept.
-// Default-state styles are top-level keys. `_` keys come from the pseudo-selector map and `@` keys
+// Default-state styles are top-level keys. `:` keys come from the pseudo-selector list and `@` keys
 // from the theme's media queries.
 export type StyleObject = CSSProperties & {
   [K in PseudoState | Breakpoint]?: CSSProperties;

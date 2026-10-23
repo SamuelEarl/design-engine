@@ -16,7 +16,7 @@ describe("css() merge", () => {
   });
 
   it("keeps the last value for a property under the same condition", () => {
-    expect(css({ _hover: { outlineColor: "red" } }, { _hover: { outlineColor: "blue" } }))
+    expect(css({ ":hover": { outlineColor: "red" } }, { ":hover": { outlineColor: "blue" } }))
       .toBe("hover__outlineColor_[blue]");
     expect(css({ "@md": { width: "10px" } }, { "@md": { width: "20px" } }))
       .toBe("md__width_[20px]");
@@ -24,21 +24,21 @@ describe("css() merge", () => {
 
   it("keeps the other properties of a condition that a later argument overrides", () => {
     const classes = classesOf(css(
-      { _hover: { outlineColor: "red", boxShadow: "none" } },
-      { _hover: { outlineColor: "blue" } },
+      { ":hover": { outlineColor: "red", boxShadow: "none" } },
+      { ":hover": { outlineColor: "blue" } },
     ));
 
     expect(classes).toEqual(["hover__outlineColor_[blue]", "hover__boxShadow_[none]"]);
   });
 
-  it("merges _hover.outlineColor and a plain outlineColor separately", () => {
+  it("merges \":hover\" outlineColor and a plain outlineColor separately", () => {
     const classes = classesOf(css(
-      { outlineColor: "red", _hover: { outlineColor: "red" }, _focusVisible: { outlineColor: "red" } },
-      { _hover: { outlineColor: "blue" } },
+      { outlineColor: "red", ":hover": { outlineColor: "red" }, ":focus-visible": { outlineColor: "red" } },
+      { ":hover": { outlineColor: "blue" } },
     ));
 
     expect(classes).toContain("outlineColor_[red]");
-    expect(classes).toContain("focusVisible__outlineColor_[red]");
+    expect(classes).toContain("focus-visible__outlineColor_[red]");
     expect(classes).toContain("hover__outlineColor_[blue]");
     expect(classes).not.toContain("hover__outlineColor_[red]");
   });
@@ -54,11 +54,11 @@ describe("css() merge", () => {
 
   it("keeps the earlier value when a later argument sets undefined or null", () => {
     expect(css({ color: "red" }, { color: undefined })).toBe("color_[red]");
-    expect(css({ _hover: { color: "red" } }, { _hover: undefined })).toBe("hover__color_[red]");
-    expect(css({ _hover: { color: "red" } }, { _hover: { color: undefined } })).toBe("hover__color_[red]");
+    expect(css({ ":hover": { color: "red" } }, { ":hover": undefined })).toBe("hover__color_[red]");
+    expect(css({ ":hover": { color: "red" } }, { ":hover": { color: undefined } })).toBe("hover__color_[red]");
     // The types don't allow null, but untyped data can still pass it.
     expect(css({ color: "red" }, { color: null } as unknown as StyleObject)).toBe("color_[red]");
-    expect(css({ _hover: { color: "red" } }, { _hover: { color: null } } as unknown as StyleObject))
+    expect(css({ ":hover": { color: "red" } }, { ":hover": { color: null } } as unknown as StyleObject))
       .toBe("hover__color_[red]");
   });
 });
@@ -91,7 +91,7 @@ describe("css() shorthands and longhands", () => {
 
   it("drops a longhand that comes before a shorthand in the same argument", () => {
     expect(css({ backgroundColor: "red", background: "blue" })).toBe("background_[blue]");
-    expect(css({ _hover: { marginTop: "8px", margin: "0" } })).toBe("hover__margin_[0]");
+    expect(css({ ":hover": { marginTop: "8px", margin: "0" } })).toBe("hover__margin_[0]");
   });
 
   // The backgroundColor rule comes after the background rule in the stylesheet, so red wins.
@@ -105,8 +105,8 @@ describe("css() shorthands and longhands", () => {
 
   it("drops longhands only under the condition the shorthand is set for", () => {
     const classes = classesOf(css(
-      { backgroundColor: "red", _hover: { backgroundColor: "red" }, _disabled: { backgroundColor: "red" } },
-      { _hover: { background: "blue" } },
+      { backgroundColor: "red", ":hover": { backgroundColor: "red" }, ":disabled": { backgroundColor: "red" } },
+      { ":hover": { background: "blue" } },
     ));
 
     expect(classes).toEqual(["backgroundColor_[red]", "hover__background_[blue]", "disabled__backgroundColor_[red]"]);
@@ -114,7 +114,7 @@ describe("css() shorthands and longhands", () => {
 
   it("keeps earlier longhands when a later shorthand is undefined", () => {
     expect(css({ backgroundColor: "red" }, { background: undefined })).toBe("backgroundColor_[red]");
-    expect(css({ _hover: { backgroundColor: "red" } }, { _hover: { background: undefined } }))
+    expect(css({ ":hover": { backgroundColor: "red" } }, { ":hover": { background: undefined } }))
       .toBe("hover__backgroundColor_[red]");
   });
 });

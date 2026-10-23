@@ -22,9 +22,9 @@ const btnBaseStyles = {
   outlineOffset: "3px", // theme.outlines.outlineOffset,
   cursor: "pointer",
   transition: "outline-color 150ms ease",
-  // _hover: { outlineWidth: canvas.outline.width },
-  // _focusVisible: { outlineWidth: canvas.outline.width },
-  _disabled: elementStyles.disabledStyles,
+  // ":hover": { outlineWidth: canvas.outline.width },
+  // ":focus-visible": { outlineWidth: canvas.outline.width },
+  ":disabled": elementStyles.disabledStyles,
 } satisfies StyleObject;
 
 const btnStyles = {
@@ -32,37 +32,37 @@ const btnStyles = {
     backgroundColor: colors.primary,
     color: colors.secondary,
     borderColor: colors.primary,
-    _hover: { outlineColor: colors.primary },
-    _focusVisible: { outlineColor: colors.primary },
+    ":hover": { outlineColor: colors.primary },
+    ":focus-visible": { outlineColor: colors.primary },
   },
   secondary: {
     backgroundColor: colors.secondary,
     color: colors.primary,
     borderColor: colors.secondary,
-    _hover: { outlineColor: colors.secondary },
-    _focusVisible: { outlineColor: colors.secondary },
+    ":hover": { outlineColor: colors.secondary },
+    ":focus-visible": { outlineColor: colors.secondary },
   },
   tertiary: {
     backgroundColor: colors.tertiary,
     color: colors.secondary,
     borderColor: colors.tertiary,
-    _hover: { outlineColor: colors.tertiary },
-    _focusVisible: { outlineColor: colors.tertiary },
+    ":hover": { outlineColor: colors.tertiary },
+    ":focus-visible": { outlineColor: colors.tertiary },
   },
   white: {
     backgroundColor: colors.secondary,
     color: colors.primary,
     borderColor: "transparent",
-    _hover: {
+    ":hover": {
       // backgroundColor: colors.slate[200],
       // outlineColor: colors.slate[300],
       boxShadow: theme.boxShadows.surface,
     },
-    _active: {
+    ":active": {
       // backgroundColor: colors.slate[200],
       boxShadow: theme.boxShadows.surface,
     },
-    _focusVisible: {
+    ":focus-visible": {
       // outlineColor: colors.slate[200],
       boxShadow: theme.boxShadows.surface,
     },
@@ -77,7 +77,7 @@ const hollowBtnStyles = {
 } satisfies Record<string, CSSProperties>;
 
 const loadingStyles = {
-  _disabled: {
+  ":disabled": {
     background: "linear-gradient(currentColor 0 0) 0 100%/0% 3px no-repeat",
     animation: "loading-line 2s linear infinite",
   },
