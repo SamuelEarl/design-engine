@@ -63,6 +63,47 @@ describe("css() merge", () => {
   });
 });
 
+// The merge works like plain CSS with every declaration written into one rule in argument order.
+describe("css() shorthands and longhands", () => {
+  it("drops an earlier longhand that a later shorthand covers", () => {
+    expect(css({ backgroundColor: "red" }, { background: "blue" })).toBe("background_[blue]");
+  });
+
+  it("drops earlier physical and logical longhands that a later margin covers", () => {
+    expect(css({ marginTop: "8px", marginInline: "4px", color: "red" }, { margin: "0" }))
+      .toBe("color_[red] margin_[0]");
+  });
+
+  it("drops an earlier shorthand that a later shorthand covers", () => {
+    expect(css({ borderColor: "red", borderTop: "1px solid" }, { border: "none" })).toBe("border_[none]");
+  });
+
+  // margin still sets the other three sides. The marginTop rule comes after the margin rule in the stylesheet,
+  // so marginTop wins.
+  it("keeps an earlier shorthand when a later argument sets one of its longhands", () => {
+    expect(css({ margin: "0" }, { marginTop: "8px" })).toBe("margin_[0] marginTop_[8px]");
+  });
+
+  it("keeps a shorthand and a longhand that the same argument sets", () => {
+    expect(css({ backgroundColor: "red", background: "blue" })).toBe("backgroundColor_[red] background_[blue]");
+  });
+
+  it("drops longhands only under the condition the shorthand is set for", () => {
+    const classes = classesOf(css(
+      { backgroundColor: "red", _hover: { backgroundColor: "red" }, _disabled: { backgroundColor: "red" } },
+      { _hover: { background: "blue" } },
+    ));
+
+    expect(classes).toEqual(["backgroundColor_[red]", "hover__background_[blue]", "disabled__backgroundColor_[red]"]);
+  });
+
+  it("keeps earlier longhands when a later shorthand is undefined", () => {
+    expect(css({ backgroundColor: "red" }, { background: undefined })).toBe("backgroundColor_[red]");
+    expect(css({ _hover: { backgroundColor: "red" } }, { _hover: { background: undefined } }))
+      .toBe("hover__backgroundColor_[red]");
+  });
+});
+
 describe("css() arguments", () => {
   it("skips false, undefined, and null", () => {
     const hollow = false;

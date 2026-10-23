@@ -36,7 +36,9 @@ A hand-rolled atomic CSS engine that replaces Panda CSS. It generates class name
 ## Files
 
 - `css.ts` — the `css()` function; the public API
-- `engine.ts` — core class name and CSS generation logic; `createEngine(theme)` binds class names and media queries to a theme
+- `engine.ts` — core class name and CSS generation logic; `createEngine(theme, shorthands)` binds class names and media queries to a theme, and uses the shorthand table to order rules
+- `shorthands.ts` — builds the shorthand table from the `computed` lists in `mdn-data`, plus hand-written entries for the logical longhands (`margin` covers `marginInline`) and reset-only longhands (`border` covers `borderImage`). It also fixes mdn-data's wrong entries for the logical border sides. It runs only in Node, so mdn-data never reaches the browser bundle
+- `shorthands.generated.ts` — the shorthand table that `css()` imports. The Vite plugin rewrites it at the start of every dev server and build; do not edit by hand
 - `builder.ts` — `buildCSS({ theme, global, styles })` returns the full generated CSS text; reads no files. `styles` is keyed by where each style came from, such as `elementSizes.md`. It validates every declaration and global selector after theme values resolve. On failure it throws one error that lists every problem. `pnpm build` then fails, and `pnpm dev` shows the error in the terminal and in Vite's error overlay
 - `validator.ts` — checks declarations with the css-tree lexer and selectors with the css-tree parser. It skips custom properties and values that use `var()`, which css-tree can't match. It also catches what css-tree lets through: `!important` (not supported), `var()` not written in lowercase, a selector list ending in a comma, a combinator with no selector on one side (`a > > b`), and keyframe stops other than `from`, `to`, or 0% to 100%. Each theme breakpoint value must be a length, such as `900px` or `40rem`, because a media query rejects `auto` and percentages. The breakpoints must also use one unit and go from narrowest to widest, because breakpoint rules come out in theme order (see "Layers"). It runs only in Node, so css-tree never reaches the browser bundle
 - `element-styles.ts` — element style objects used at build time
@@ -48,14 +50,14 @@ A hand-rolled atomic CSS engine that replaces Panda CSS. It generates class name
 - `mappings.ts` holds the pseudo-selector map
 - `types.ts` holds the style types and the `ClassNames` type
 - `utils.ts` — utility functions (e.g. `serializeBoxShadow`)
-- `vite-plugin.ts` — vite plugin that loads the theme, global styles, and element styles, calls `buildCSS`, and writes `css/generated.css`. Saving `theme.ts`, `global.ts`, or `element-styles.ts` restarts the dev server, because `vite.config.ts` imports them. If the build fails in dev, the server stays up, keeps the last good `generated.css`, and sends the error to every browser that connects. In `pnpm build` and `pnpm test` the error stops the run instead
+- `vite-plugin.ts` — vite plugin that loads the theme, global styles, and element styles, calls `buildCSS`, and writes `css/generated.css`. At build start it also writes `shorthands.generated.ts`, but only when the table changed. Saving `theme.ts`, `global.ts`, or `element-styles.ts` restarts the dev server, because `vite.config.ts` imports them. If the build fails in dev, the server stays up, keeps the last good `generated.css`, and sends the error to every browser that connects. In `pnpm build` and `pnpm test` the error stops the run instead
 - `index.ts` — re-exports everything
 
 ## How css() works
 
 `css()` accepts one or more style objects and returns a space-separated string of class names with the type `ClassNames`. Each property-value pair becomes its own atomic class.
 
-`css()` merges its arguments with JavaScript spread rules, one level deep. A CSS property in a later argument replaces the earlier value. `css()` spreads a `_` or `@` object into the earlier one, so overriding `_hover.outlineColor` keeps the other `_hover` properties. `css()` skips an argument of `false`, `null`, or `undefined`, so `props.hollow && hollowStyles` works. It also skips a property set to `undefined` or `null`, so that property keeps its earlier value.
+`css()` merges its arguments with JavaScript spread rules, one level deep. A CSS property in a later argument replaces the earlier value. `css()` spreads a `_` or `@` object into the earlier one, so overriding `_hover.outlineColor` keeps the other `_hover` properties. `css()` skips an argument of `false`, `null`, or `undefined`, so `props.hollow && hollowStyles` works. It also skips a property set to `undefined` or `null`, so that property keeps its earlier value. A later shorthand drops the earlier longhands it covers. See [Merging and overrides](#merging-and-overrides).
 
 ```ts
 css(
@@ -97,7 +99,80 @@ Rules inside one group also have the same specificity, so the engine sorts each 
 
 - Pseudo-state rules follow the order of `pseudoSelectors` in `mappings.ts`: hover, focus, focusVisible, active, disabled, placeholder. A disabled button still matches `:hover`, so the disabled rule comes after the hover rule and wins.
 - Breakpoint rules follow the order of `theme.mediaQueries`. Every breakpoint is a `min-width` query, so a wider breakpoint comes later and wins on wide screens. The build fails if the theme's breakpoints don't go from narrowest to widest, or if they mix units. A `rem` breakpoint moves with the browser's font size setting, so it can't be ordered against a `px` one.
-- Rules with the same condition keep the order in which they were first seen.
+- Within one condition, a shorthand comes before the shorthands and longhands it covers: `margin`, then `marginInline`, then `marginInlineStart`, and `border` before `borderColor`. See [Shorthands and longhands](#shorthands-and-longhands).
+- Other rules with the same condition keep the order in which they were first seen.
+
+`css()` still writes rules into a `<style>` element in the browser, with no layer, so on a live page those rules beat `generated.css`. Within one `css()` call it writes shorthands before longhands. The fixed order fully holds once static extraction, slice 4 of [PRD #17](https://github.com/SamuelEarl/headless-horseman-solidjs/issues/17), stops `css()` from writing CSS.
+
+## Merging and overrides
+
+This section uses `Button` as its running example. `Button` passes its style objects to `css()` in this order:
+
+```tsx
+class={css(
+  btnBaseStyles,
+  btnStyles[props.color],
+  props.hollow && hollowBtnStyles[props.color],
+  elementStyles.elementSizes[props.size ?? "md"],
+  props.width && { width: props.width },
+  props.isLoading && loadingStyles,
+  props.cssOverrides,
+)}
+```
+
+### The merge rule
+
+`css()` merges its arguments with JavaScript spread rules, one level deep. A later top-level property replaces the earlier value, and a `_` or `@` object is spread into the earlier one. The element gets one class per condition and property, so the stylesheet order doesn't decide which value wins.
+
+This table shows the merge for `<Button color="primary" hollow cssOverrides={{ color: theme.colors.tertiary, _hover: { outlineColor: theme.colors.tertiary } }}>`. Each row is a key and each column is an argument. The result is the one class the button gets for that key.
+
+| Key | btnBaseStyles | primary | hollow | overrides | Result |
+|---|---|---|---|---|---|
+| `backgroundColor` | | primary | transparent | | `backgroundColor_transparent` |
+| `color` | | secondary | primary | tertiary | `color_slate-500` |
+| `outlineColor` | transparent | | | | `outlineColor_transparent` |
+| `hover:outlineColor` | | primary | | tertiary | `hover__outlineColor_slate-500` |
+| `focusVisible:outlineColor` | | primary | | | `focusVisible__outlineColor_black` |
+
+The class names use the palette names (`black`, `slate-500`), because `theme.colors.primary` is `black` and `theme.colors.tertiary` is `slate-500`.
+
+### Conditions merge separately
+
+Overriding `_hover.outlineColor` leaves the plain `outlineColor` and `_focusVisible.outlineColor` alone. Default-state styles are top-level keys in every style object, so an override's `backgroundColor` replaces the variant's `backgroundColor` directly.
+
+### Shorthands and longhands
+
+The merge handles shorthands the same way plain CSS does when every declaration is written into one rule in argument order. This follows the `application-order` mode of StyleX.
+
+A later shorthand drops the earlier longhands it covers, under the same condition. `shorthands.generated.ts` lists every longhand each shorthand covers, so `margin` covers `marginTop` and `marginInline`, and `border` covers `borderColor`, `borderTopColor`, and `borderImage`.
+
+```ts
+css({ backgroundColor: "red" }, { background: "blue" })
+// → "background_[blue]"
+```
+
+A later longhand doesn't drop an earlier shorthand, because the shorthand still sets the other longhands. Both classes stay, and the longhand rule comes after the shorthand rule in the stylesheet, so the longhand wins:
+
+```ts
+css({ margin: "0" }, { marginTop: "8px" })
+// → "margin_[0] marginTop_[8px]": an 8px top margin, and 0 on the other sides
+```
+
+A shorthand and a longhand in the same argument both stay, and the longhand wins the same way.
+
+The loading button is the real case. `btnBaseStyles` sets `_disabled` to the disabled styles, which include `backgroundColor`. `loadingStyles` comes later and sets `_disabled.background` to a gradient. The `background` shorthand drops `_disabled.backgroundColor`, so a loading button gets `disabled__background_[...]` and no `disabled__backgroundColor_*` class. The gradient doesn't depend on which rule comes first.
+
+### Breakpoints beat plain overrides
+
+Atomic classes are in the `atomic-classes` layer, above the global styles, so a global selector such as `tbody tr:last-child` can't beat a class. Breakpoint rules always come after plain rules (see [Layers](#layers)). So a parent's plain `width` in `cssOverrides` doesn't beat a component's `@md` width on screens where `@md` matches. To override it, the parent sets `@md` too:
+
+```tsx
+<Button color="primary" cssOverrides={{ width: "auto", "@md": { width: "auto" } }}>Save</Button>
+```
+
+### Why components pass cssOverrides last
+
+The last argument wins by the merge rule. `Button` passes `props.cssOverrides` last, so a parent's value beats every variant, size, and state style. Every component that accepts `cssOverrides` must do the same.
 
 ## Style object shapes
 

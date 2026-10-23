@@ -1,7 +1,7 @@
 import { cleanup, render } from "@solidjs/testing-library";
 import { afterEach, describe, expect, test } from "vitest";
 
-import { css, theme } from "@/css-engine";
+import { css, elementStyles, theme } from "@/css-engine";
 import { Button } from "./Button";
 
 afterEach(cleanup);
@@ -35,6 +35,18 @@ describe("<Button />", () => {
     expect(classes).not.toContain(css({ _hover: { outlineColor: theme.colors.primary } }));
     // Overriding _hover leaves _focusVisible alone.
     expect(classes).toContain(css({ _focusVisible: { outlineColor: theme.colors.primary } }));
+  });
+
+  // The disabled styles set _disabled.backgroundColor, and the loading styles set the _disabled.background
+  // shorthand later, so the shorthand replaces it.
+  test("a loading button's disabled background replaces the disabled background color", () => {
+    const { getByRole } = render(() => <Button color="primary" isLoading>Save</Button>);
+    const classes = classesOf(getByRole("button"));
+
+    expect(classes).toContain(css({ _disabled: { background: "linear-gradient(currentColor 0 0) 0 100%/0% 3px no-repeat" } }));
+    expect(classes.filter(cls => cls.startsWith("disabled__backgroundColor_"))).toEqual([]);
+    // The rest of the disabled styles still apply.
+    expect(classes).toContain(css({ _disabled: { color: elementStyles.disabledStyles.color } }));
   });
 
   test("a width prop and a cssOverrides width keep the override", () => {

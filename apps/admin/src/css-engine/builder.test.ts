@@ -146,6 +146,78 @@ describe("buildCSS", () => {
       ].join("\n"));
     });
 
+    // Shorthand rules and their longhand rules have equal specificity, so the later one wins. A longhand must come
+    // after the shorthands that cover it, so css({ margin: "0" }, { marginTop: "8px" }) sets an 8px top margin.
+    describe("shorthand depth", () => {
+      it("orders plain rules from shorthand to longhand, whichever style uses them first", () => {
+        const css = buildCSS({
+          theme,
+          global: {},
+          styles: {
+            card: { marginInlineStart: theme.sizes[2], marginTop: theme.sizes[2], borderColor: theme.colors.ink },
+            panel: { marginInline: theme.sizes[1], border: "1px solid", margin: theme.sizes[1] },
+          },
+        });
+
+        expect(css).toBe([
+          "@layer reset, base, tokens, atomic-classes;",
+          "@layer atomic-classes{",
+          String.raw`.border_\[1px-solid\]{border:1px solid}`,
+          ".margin_size-1{margin:0.25rem}",
+          ".marginTop_size-2{margin-top:0.5rem}",
+          ".borderColor_ink{border-color:oklch(0.2 0 0)}",
+          ".marginInline_size-1{margin-inline:0.25rem}",
+          ".marginInlineStart_size-2{margin-inline-start:0.5rem}",
+          "}",
+        ].join("\n"));
+      });
+
+      it("orders pseudo-state and breakpoint rules by condition first, then from shorthand to longhand", () => {
+        const css = buildCSS({
+          theme,
+          global: {},
+          styles: {
+            card: {
+              _disabled: { marginTop: theme.sizes[2] },
+              _hover: { marginInline: theme.sizes[2], margin: theme.sizes[1] },
+              "@md": { marginTop: theme.sizes[2], margin: theme.sizes[1] },
+            },
+          },
+        });
+
+        expect(css).toBe([
+          "@layer reset, base, tokens, atomic-classes;",
+          "@layer atomic-classes{",
+          ".hover__margin_size-1:hover{margin:0.25rem}",
+          ".hover__marginInline_size-2:hover{margin-inline:0.5rem}",
+          ".disabled__marginTop_size-2:disabled{margin-top:0.5rem}",
+          "@media (min-width: 900px){.md__margin_size-1{margin:0.25rem}}",
+          "@media (min-width: 900px){.md__marginTop_size-2{margin-top:0.5rem}}",
+          "}",
+        ].join("\n"));
+      });
+
+      // If depth came first, the @sm longhand would come after the @md shorthand and beat it on wide screens.
+      it("puts a narrower breakpoint's longhand before a wider breakpoint's shorthand", () => {
+        const css = buildCSS({
+          theme,
+          global: {},
+          styles: {
+            card: { "@md": { margin: "0" } },
+            panel: { "@sm": { marginInlineStart: theme.sizes[2] } },
+          },
+        });
+
+        expect(css).toBe([
+          "@layer reset, base, tokens, atomic-classes;",
+          "@layer atomic-classes{",
+          "@media (min-width: 600px){.sm__marginInlineStart_size-2{margin-inline-start:0.5rem}}",
+          String.raw`@media (min-width: 900px){.md__margin_\[0\]{margin:0}}`,
+          "}",
+        ].join("\n"));
+      });
+    });
+
     // A nested layer would make the breakpoint rule beat the hover rule at every screen size.
     // In one layer, the hover selector's higher specificity wins.
     it("puts pseudo-state and breakpoint rules for the same property directly in atomic-classes", () => {

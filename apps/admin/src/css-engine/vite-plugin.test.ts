@@ -1,12 +1,15 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ResolvedConfig, ViteDevServer } from "vite";
+import { readFileSync, writeFileSync } from "node:fs";
+import { buildShorthandTable, serializeShorthandTable } from "./shorthands";
 import { collectElementStyles, cssEnginePlugin } from "./vite-plugin";
 
 // One style with an invalid value, so every build fails validation.
 vi.mock("./element-styles", () => ({ badStyle: { width: "10pxx" } }));
-// The plugin writes generated.css. The tests check what it does with errors, not the file.
-vi.mock("node:fs", () => ({ existsSync: vi.fn(() => true), writeFileSync: vi.fn() }));
+// The plugin writes generated.css and shorthands.generated.ts. The tests check what it does with errors and
+// which files it writes, not the files themselves.
+vi.mock("node:fs", () => ({ existsSync: vi.fn(() => true), readFileSync: vi.fn(() => ""), writeFileSync: vi.fn() }));
 
 type ConnectHandler = (data: unknown, client: { send: (payload: unknown) => void }) => void;
 
@@ -65,6 +68,25 @@ describe("cssEnginePlugin", () => {
         type: "error",
         err: expect.objectContaining({ message: expect.stringContaining("width: 10pxx") }),
       });
+    });
+  });
+
+  describe("the shorthand table", () => {
+    const tablePath = "/app/src/css-engine/shorthands.generated.ts";
+    const tableText = serializeShorthandTable(buildShorthandTable());
+
+    it("writes shorthands.generated.ts at build start", () => {
+      startPlugin(fakeConfig("serve", "development"), fakeServer());
+
+      expect(writeFileSync).toHaveBeenCalledWith(tablePath, tableText, "utf-8");
+    });
+
+    it("leaves shorthands.generated.ts alone when the table hasn't changed", () => {
+      vi.mocked(readFileSync).mockReturnValueOnce(tableText);
+
+      startPlugin(fakeConfig("serve", "development"), fakeServer());
+
+      expect(writeFileSync).not.toHaveBeenCalledWith(tablePath, expect.anything(), expect.anything());
     });
   });
 

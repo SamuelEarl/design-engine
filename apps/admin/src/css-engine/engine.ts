@@ -9,6 +9,10 @@ export type EngineTheme = {
   [group: string]: unknown;
 };
 
+// Maps each shorthand to every longhand it covers, fully expanded, in camelCase.
+// shorthands.ts builds it from mdn-data.
+export type ShorthandTable = Record<string, readonly string[]>;
+
 export type CSSRule = {
   cls: string;
   selector: string;
@@ -72,6 +76,21 @@ function buildConditionOrder(theme: EngineTheme): Map<string, number> {
   return new Map(keys.map((key, index) => [key, index]));
 }
 
+// CSS property → the number of shorthands that cover it, so margin is 0, margin-inline is 1, and
+// margin-inline-start is 2. A property no shorthand covers is 0. The table is fully expanded, so a property
+// always has more covering shorthands than any shorthand that covers it, and sorting by this count puts every
+// shorthand before its longhands.
+function buildDepthMap(shorthands: ShorthandTable): Map<string, number> {
+  const map = new Map<string, number>();
+  for (const longhands of Object.values(shorthands)) {
+    for (const longhand of longhands) {
+      const property = toCSSProperty(longhand);
+      map.set(property, (map.get(property) ?? 0) + 1);
+    }
+  }
+  return map;
+}
+
 function serializeRule(rule: CSSRule): string {
   const decl = `${rule.selector}{${rule.property}:${rule.value}}`;
   return rule.mediaQuery ? `${rule.mediaQuery}{${decl}}` : decl;
@@ -101,11 +120,23 @@ export function flattenEntries(obj: Record<string, unknown>): [string, string][]
 }
 
 // Builds the theme-dependent engine functions. Class names take their token names
-// from this theme, and "@" keys resolve against its media queries.
-export function createEngine(theme: EngineTheme) {
+// from this theme, and "@" keys resolve against its media queries. The shorthand table sets the rule order
+// within each group.
+export function createEngine(theme: EngineTheme, shorthands: ShorthandTable) {
   const tokenMap = buildTokenMap(theme);
   const mediaQueryMap = buildMediaQueryMap(theme);
   const conditionOrder = buildConditionOrder(theme);
+  const depthMap = buildDepthMap(shorthands);
+
+  const byDepth = (a: CSSRule, b: CSSRule) => (depthMap.get(a.property) ?? 0) - (depthMap.get(b.property) ?? 0);
+
+  // Sorts rules in place by condition, then from shorthand to longhand. Plain rules have no condition.
+  // Only known keys produce rules, so every condition is in the map. The sort is stable, so ties keep the
+  // order they were first seen in.
+  function sortRules(rules: CSSRule[]): CSSRule[] {
+    const conditionIndex = (rule: CSSRule) => (rule.condition ? conditionOrder.get(rule.condition)! : -1);
+    return rules.sort((a, b) => conditionIndex(a) - conditionIndex(b) || byDepth(a, b));
+  }
 
   function toClassName(prop: string, value: string, pseudoName?: string): string {
     const tokenName = tokenMap.get(value) ?? `[${value.replace(/ /g, "-")}]`;
@@ -179,8 +210,10 @@ export function createEngine(theme: EngineTheme) {
   // A pseudo-state selector has higher specificity than a breakpoint selector, so hover and focus
   // styles still win at every screen size, and a breakpoint value beats a plain value when its media query matches.
   // Inside a group the rules have equal specificity, so the later rule wins. Pseudo-states follow the
-  // pseudo-selector map (disabled after hover), and breakpoints go from narrowest to widest. Rules with the
-  // same condition keep the order they were first seen in.
+  // pseudo-selector map (disabled after hover), and breakpoints go from narrowest to widest. Within one
+  // condition, a shorthand comes before the longhands it covers (margin, then margin-inline, then
+  // margin-inline-start), so a longhand that a later css() argument sets beats an earlier shorthand.
+  // Other rules keep the order they were first seen in.
   function generateAtomicCSS(styleObjs: Record<string, unknown>[]): string {
     const seen = new Set<string>();
     const plain: CSSRule[] = [];
@@ -195,16 +228,10 @@ export function createEngine(theme: EngineTheme) {
       else plain.push(rule);
     }
 
-    // Only known keys produce rules, so every condition is in the map.
-    const byCondition = (a: CSSRule, b: CSSRule) =>
-      conditionOrder.get(a.condition!)! - conditionOrder.get(b.condition!)!;
-    pseudoStates.sort(byCondition);
-    breakpoints.sort(byCondition);
-
-    return [...plain, ...pseudoStates, ...breakpoints].map(serializeRule).join("\n");
+    return [...sortRules(plain), ...sortRules(pseudoStates), ...sortRules(breakpoints)].map(serializeRule).join("\n");
   }
 
-  return { generateAtomicRules, generateAtomicCSS };
+  return { generateAtomicRules, generateAtomicCSS, sortRules };
 }
 
 // A rule as data: a selector or keyframe stop, and its [CSS property, value] pairs.

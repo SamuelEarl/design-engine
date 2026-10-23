@@ -1,6 +1,7 @@
 import { collectGlobalRules, collectKeyframes, createEngine, serializeGlobalRules, serializeKeyframes } from "./engine";
 import type { DeclarationBlock, EngineTheme, KeyframesBlock } from "./engine";
 import type { GlobalStyles, Keyframes, StyleObject } from "./types";
+import { buildShorthandTable } from "./shorthands";
 import { validate } from "./validator";
 import type { Declaration, SelectorInput, ValidationError } from "./validator";
 
@@ -11,13 +12,16 @@ export type BuildInput = {
   styles: Record<string, StyleObject>;
 };
 
+// The table doesn't depend on the theme, so every engine shares one.
+const shorthandTable = buildShorthandTable();
+
 // One engine per theme object, so dev rebuilds don't rebuild the token and media query maps.
 const engines = new WeakMap<EngineTheme, ReturnType<typeof createEngine>>();
 
 function engineFor(theme: EngineTheme): ReturnType<typeof createEngine> {
   let engine = engines.get(theme);
   if (!engine) {
-    engine = createEngine(theme);
+    engine = createEngine(theme, shorthandTable);
     engines.set(theme, engine);
   }
   return engine;

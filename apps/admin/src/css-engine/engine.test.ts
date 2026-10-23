@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { collectGlobalRules, collectKeyframes, createEngine, serializeGlobalRules, serializeKeyframes } from "./engine";
+import { shorthands } from "./shorthands.generated";
 import { theme } from "./theme";
 
 const { sizes } = theme;
-const { generateAtomicCSS } = createEngine(theme);
+const { generateAtomicCSS } = createEngine(theme, shorthands);
 
 describe("block and inline properties", () => {
   it("pass through unchanged in atomic rules", () => {

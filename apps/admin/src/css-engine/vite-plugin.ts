@@ -1,11 +1,12 @@
 import { resolve } from "node:path";
-import { writeFileSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import type { ErrorPayload, Plugin, ResolvedConfig, ViteDevServer } from "vite";
 import * as elementStyles from "./element-styles";
 import { theme } from "./theme";
 import { global } from "./global";
 import { buildCSS } from "./builder";
 import { isConditionKey } from "./engine";
+import { buildShorthandTable, serializeShorthandTable } from "./shorthands";
 import type { StyleObject } from "./types";
 
 // An object is a style if it has a CSS property with a string value, or a "_" or "@" key.
@@ -34,6 +35,13 @@ export function collectElementStyles(exports: Record<string, unknown>): Record<s
   return styles;
 }
 
+// Skips the write when the text is the same, so a dev start doesn't make Vite reload the modules that import
+// the file.
+function writeIfChanged(path: string, text: string): void {
+  if (existsSync(path) && readFileSync(path, "utf-8") === text) return;
+  writeFileSync(path, text, "utf-8");
+}
+
 function buildAllCSS(): string {
   return buildCSS({ theme, global, styles: collectElementStyles(elementStyles) });
 }
@@ -41,6 +49,7 @@ function buildAllCSS(): string {
 export function cssEnginePlugin(): Plugin {
   let config: ResolvedConfig;
   let outPath: string;
+  let shorthandsPath: string;
   let devServer: ViteDevServer | undefined;
   // The last dev build error. Each browser that connects gets it, so the overlay shows it after a reload.
   let lastError: ErrorPayload["err"] | undefined;
@@ -69,12 +78,17 @@ export function cssEnginePlugin(): Plugin {
     configResolved(resolvedConfig: ResolvedConfig) {
       config = resolvedConfig;
       outPath = resolve(config.root, "src/css-engine/css/generated.css");
+      shorthandsPath = resolve(config.root, "src/css-engine/shorthands.generated.ts");
       if (!existsSync(outPath)) {
         writeFileSync(outPath, "/* generated */\n", "utf-8");
       }
     },
 
+    // css() imports the shorthand table from shorthands.generated.ts, so the browser never loads mdn-data.
+    // The table only changes with mdn-data or shorthands.ts, and changing shorthands.ts restarts the server,
+    // so the file watcher doesn't rewrite it.
     buildStart() {
+      writeIfChanged(shorthandsPath, serializeShorthandTable(buildShorthandTable()));
       writeCSS();
     },
 
