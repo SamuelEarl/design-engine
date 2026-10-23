@@ -59,8 +59,9 @@ async function loadStyleModules(
   styles: Record<string, StyleObject>;
   dependencies: string[];
 }> {
-  // Sorted, so the styles keep the same order on every build.
-  const files = globSync(styleModulesGlob, { cwd: config.root }).sort();
+  // Sorted, so the styles keep the same order on every build. Posix paths, so the `modules` keys match the paths
+  // the import resolver returns.
+  const files = globSync(styleModulesGlob, { cwd: config.root }).map(toPosixPath).sort();
   const load = (files: string[]) => Promise.all(files.map(async (file) => {
     const { module, dependencies } = await runnerImport<Record<string, unknown>>(resolve(config.root, file), {
       root: config.root,

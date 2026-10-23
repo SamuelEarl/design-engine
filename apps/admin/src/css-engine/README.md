@@ -41,6 +41,7 @@ A hand-rolled atomic CSS engine that replaces Panda CSS. It generates class name
 - `shorthands.generated.ts` — the shorthand table that `css()` imports. The Vite plugin rewrites it at the start of every dev server and build; do not edit by hand
 - `builder.ts` — `buildCSS({ theme, global, styles })` returns the full generated CSS text; reads no files. `styles` is keyed by where each style came from, such as `src/css-engine/elements.styles.ts#elementSizes.md`. It validates every declaration and global selector after theme values resolve. On failure it throws one error that lists every problem. `pnpm build` then fails, and `pnpm dev` shows the error in the terminal and in Vite's error overlay
 - `validator.ts` — checks declarations with the css-tree lexer and selectors with the css-tree parser. It skips custom properties and values that use `var()`, which css-tree can't match. It also catches what css-tree lets through: `!important` (not supported), `var()` not written in lowercase, a selector list ending in a comma, a combinator with no selector on one side (`a > > b`), and keyframe stops other than `from`, `to`, or 0% to 100%. Each theme breakpoint value must be a length, such as `900px` or `40rem`, because a media query rejects `auto` and percentages. The breakpoints must also use one unit and go from narrowest to widest, because breakpoint rules come out in theme order (see "Layers"). It runs only in Node, so css-tree never reaches the browser bundle
+- `scanner.ts` reads every `css()` call and `cssOverrides` attribute in a source file with the TypeScript compiler, and returns the styles they can pass with their line and column, or errors. It runs only in Node (see [Inline styles](#inline-styles))
 - `elements.styles.ts` holds the shared element styles: `disabledStyles`, `fieldStyles`, `elementSizes`, and `widthStyles`. It is a style module (see [Style modules](#style-modules))
 - `global.ts` — global and base CSS styles
 - `css/main.css` — entry point imported by `App.tsx`; imports `preflight.css` into the `reset` layer, then `generated.css`
@@ -201,7 +202,7 @@ The last argument wins by the merge rule. `Button` passes `props.cssOverrides` l
 
 ## Style modules
 
-Any file that matches the plugin's `styleModulesGlob` is a style module. The glob is relative to the Vite root and defaults to `src/**/*.styles.ts`, so a new `*.styles.ts` file needs no registration. In `pnpm dev` the plugin rebuilds the CSS when a style module is added, saved, or deleted, or when a file that a style module imports is saved. Saving any other file doesn't rebuild.
+Any file that matches the plugin's `styleModulesGlob` is a style module. The glob is relative to the Vite root and defaults to `src/**/*.styles.ts`, so a new `*.styles.ts` file needs no registration. In `pnpm dev` the plugin rebuilds the CSS when a style module is added, saved, or deleted, or when a file that a style module imports is saved. It also rebuilds when a scanned source file is added, saved, or deleted. See [Inline styles](#inline-styles). Saving any other file, such as a test, doesn't rebuild.
 
 ```ts
 cssEnginePlugin({ styleModulesGlob: "src/**/*.styles.ts" })
@@ -219,6 +220,47 @@ export const elementSizes = { sm: { ... }, md: { ... }, lg: { ... } };          
 The builder validates style module values like every other style. An error names the file and the export path, such as `style "src/css-engine/elements.styles.ts#elementSizes.md"`.
 
 `theme.ts` and `global.ts` keep their names, because the plugin imports them by name.
+
+## Inline styles
+
+The plugin scans every file that matches `sourceGlob` and no `sourceExclude` glob. It reads the styles in each `css()` call and each `cssOverrides={{...}}` attribute, generates their rules, and validates them like style module styles. An error names the file and position, such as `style "src/App.tsx:30:20"`.
+
+```ts
+cssEnginePlugin({
+  sourceGlob: "src/**/*.{ts,tsx}",
+  sourceExclude: ["**/*.test.{ts,tsx}", "**/*.test-d.ts", "**/*.d.ts", "**/*.fixture.{ts,tsx}"],
+})
+```
+
+These are the defaults. The plugin skips tests and fixtures, because some hold invalid styles on purpose.
+
+The scanner works out every value a style can have at build time. A style can use:
+
+- string and number literals, and template strings built from them
+- `theme.*`, with `theme` imported from the CSS engine
+- exports of style modules
+- `const` values declared in the same file, including destructured ones
+- ternaries, `&&`, `||`, and `??`. The scanner generates every branch.
+- a lookup on an object literal or a same-file `const`, such as `btnStyles[props.color]`. A key that is only known at runtime generates every key of the object.
+
+The scanner doesn't follow other imports or calls to helper functions. The build fails on:
+
+- A value inside a style that depends on a prop, a signal, or another runtime value. Use a CSS variable set in `style`, or a lookup object.
+- A whole style that comes from a call or a signal. A whole style from a prop, such as `props.cssOverrides`, is allowed, and so is one from props passed through Solid's `merge()` or `omit()`. See [How the build finds cssOverrides values](#how-the-build-finds-cssoverrides-values).
+- A style imported from a file that isn't a style module. Move it to a `.styles.ts` file.
+- A computed key, such as `[prop]: "red"`. Write the key out.
+
+Each error names the file, line, column, and expression, and says how to fix it:
+
+```
+css-engine: can't resolve a style value at build time
+  src/components/ProgressBar.tsx:8:28
+  width: `${pct()}%`
+  The value depends on pct(), which is only known at runtime.
+  Fix: use a CSS variable set in `style`, or a lookup object.
+```
+
+`pnpm build` and `pnpm test` fail on an error. `pnpm dev` shows it in the terminal and in Vite's error overlay.
 
 ## Style object shapes
 
@@ -323,7 +365,7 @@ The type tests are in `types.test-d.ts`. Vitest runs them through `tsc` because 
 
 ## How the build finds cssOverrides values
 
-> Planned. This describes static extraction, slice 4 of [PRD #17](https://github.com/SamuelEarl/headless-horseman-solidjs/issues/17). Today `css()` writes rules into a `<style>` element in the browser, so no scanner exists yet.
+> The scanner in `scanner.ts` does this. `css()` also still writes rules into a `<style>` element in the browser, until a later slice of [PRD #17](https://github.com/SamuelEarl/headless-horseman-solidjs/issues/17) removes that path.
 
 ### The problem from Button's side
 

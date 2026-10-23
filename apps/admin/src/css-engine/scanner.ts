@@ -99,7 +99,38 @@ export function scanFile({ source, file, modules, resolveImport }: ScanInput): S
       return evaluate(node.expression).map((obj) => isUnresolved(obj) ? readFrom(obj, node) : property(obj, node.name.text));
     }
     if (ts.isElementAccessExpression(node)) return evaluateLookup(node);
+    if (ts.isCallExpression(node) && isPropsHelper(node)) {
+      return [new Dynamic(node, node.arguments.some((argument) => isFromProps(argument)))];
+    }
     return [new Dynamic(node)];
+  }
+
+  // Solid's merge() and omit() return a live view of the objects passed in, so a result built from props is props
+  // too, as in `const p = merge({ size: "md" }, props)`.
+  function isPropsHelper(node: ts.CallExpression): boolean {
+    if (!ts.isIdentifier(node.expression)) return false;
+    const binding = findBinding(node.expression);
+    return binding?.kind === "import" && binding.specifier === "solid-js"
+      && (binding.exportName === "merge" || binding.exportName === "omit");
+  }
+
+  // Whether an expression reads from a function parameter. It checks the source without evaluating it, so the
+  // other arguments of merge(), such as an event handler in the defaults, don't report errors.
+  function isFromProps(node: ts.Expression, seen = new Set<ts.VariableDeclaration>()): boolean {
+    if (
+      ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isSatisfiesExpression(node)
+      || ts.isNonNullExpression(node) || ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)
+    ) {
+      return isFromProps(node.expression, seen);
+    }
+    if (ts.isCallExpression(node)) return isPropsHelper(node) && node.arguments.some((a) => isFromProps(a, seen));
+    if (!ts.isIdentifier(node)) return false;
+    const binding = findBinding(node);
+    if (binding?.kind === "parameter") return true;
+    // Follows a const such as `const local = omit(props, "size")`. `seen` ends a const that refers to itself.
+    if (binding?.kind !== "const" || !binding.declaration.initializer || seen.has(binding.declaration)) return false;
+    seen.add(binding.declaration);
+    return isFromProps(binding.declaration.initializer, seen);
   }
 
   // Builds the string for every combination of span values. Templates in styles rarely have more than one value
@@ -199,7 +230,16 @@ export function scanFile({ source, file, modules, resolveImport }: ScanInput): S
   function evaluateObject(node: ts.ObjectLiteralExpression): Record<string, unknown>[] {
     const entries: ObjectEntry[] = [];
     for (const element of node.properties) {
-      if (ts.isPropertyAssignment(element)) {
+      // The builder reads a key as written, so a computed key such as `[prop]` would reach it as the text "[prop]".
+      if (ts.isPropertyAssignment(element) && ts.isComputedPropertyName(element.name)) {
+        report(
+          "use a plain key in a style object",
+          element,
+          `The key ${element.name.getText(sourceFile)} is computed, and the build only reads keys that are written out.`,
+          "Fix: write the key out, or choose between whole style objects with a lookup object.",
+        );
+      }
+      else if (ts.isPropertyAssignment(element)) {
         entries.push({ key: propertyKey(element.name), values: styleValues(element, evaluate(element.initializer)) });
       }
       else if (ts.isShorthandPropertyAssignment(element)) {

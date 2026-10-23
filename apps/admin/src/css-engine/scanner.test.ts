@@ -35,9 +35,9 @@ function stylesOf(source: string, input: Partial<ScanInput> = {}): unknown[] {
 describe("scanFile", () => {
   it("returns a literal style object in a css() call with its file and line", () => {
     const source = [
-      `import { css } from "@/css-engine";`,
-      ``,
-      `export const Box = () => <div class={css({ color: "red", _hover: { color: "blue" } })} />;`,
+      "import { css } from \"@/css-engine\";",
+      "",
+      "export const Box = () => <div class={css({ color: \"red\", _hover: { color: \"blue\" } })} />;",
     ].join("\n");
 
     expect(scan(source)).toEqual({
@@ -184,19 +184,19 @@ describe("scanFile", () => {
 
     it("fails on a style imported from a file that is not a style module", () => {
       const source = [
-        `import { css } from "@/css-engine";`,
-        `import { sharedStyles } from "@/components/shared";`,
-        `css(sharedStyles);`,
+        "import { css } from \"@/css-engine\";",
+        "import { sharedStyles } from \"@/components/shared\";",
+        "css(sharedStyles);",
       ].join("\n");
 
       expect(scan(source)).toEqual({
         styles: [],
         errors: [[
-          `css-engine: move this style to a \`.styles.ts\` file`,
-          `  src/Test.tsx:3:5`,
-          `  sharedStyles`,
-          `  sharedStyles is imported from "@/components/shared", which is not a style module.`,
-          `  The build can only read styles from style modules and theme from the CSS engine.`,
+          "css-engine: move this style to a `.styles.ts` file",
+          "  src/Test.tsx:3:5",
+          "  sharedStyles",
+          "  sharedStyles is imported from \"@/components/shared\", which is not a style module.",
+          "  The build can only read styles from style modules and theme from the CSS engine.",
         ].join("\n")],
       });
     });
@@ -205,17 +205,17 @@ describe("scanFile", () => {
   describe("runtime values", () => {
     it("fails on a signal in a style value with the file, line, expression, and both fixes", () => {
       const source = [
-        `import { css } from "@/css-engine";`,
-        ``,
-        `export function ProgressBar(props: { value: number }) {`,
-        `  const pct = () => props.value * 100;`,
-        ``,
-        `  return (`,
-        `    <div`,
-        `      class={css({ width: \`\${pct()}%\` })}`,
-        `    />`,
-        `  );`,
-        `}`,
+        "import { css } from \"@/css-engine\";",
+        "",
+        "export function ProgressBar(props: { value: number }) {",
+        "  const pct = () => props.value * 100;",
+        "",
+        "  return (",
+        "    <div",
+        "      class={css({ width: `${pct()}%` })}",
+        "    />",
+        "  );",
+        "}",
       ].join("\n");
 
       expect(scan(source, { file: "src/components/ProgressBar.tsx" })).toEqual({
@@ -276,10 +276,10 @@ describe("scanFile", () => {
 
     it("fails on a whole style that comes from a call or a signal rather than a prop", () => {
       const source = [
-        `function Box(props: { w: string }) {`,
-        `  const [style] = createSignal({ color: "red" });`,
-        `  return <div class={css(sized(props.w), { ...style() })} />;`,
-        `}`,
+        "function Box(props: { w: string }) {",
+        "  const [style] = createSignal({ color: \"red\" });",
+        "  return <div class={css(sized(props.w), { ...style() })} />;",
+        "}",
       ].join("\n");
 
       expect(scan(source)).toEqual({
@@ -303,6 +303,42 @@ describe("scanFile", () => {
       });
     });
 
+    it("treats props passed through Solid's merge() or omit() as props", () => {
+      const source = `
+        import { merge, omit } from "solid-js";
+        function Button(_props: { size?: string; onClick?: () => void; cssOverrides?: StyleObject }) {
+          const handler = () => {};
+          const local = omit(_props, "onClick");
+          const props = merge({ size: "md", onClick: handler }, local);
+          return (
+            <>
+              <button class={css({ color: "red" }, props.cssOverrides)} />
+              <Icon cssOverrides={props.cssOverrides} />
+            </>
+          );
+        }
+      `;
+
+      expect(stylesOf(source)).toEqual([{ color: "red" }]);
+    });
+
+    it("still fails on a value from merged props, and on a whole style from a merge() that isn't Solid's", () => {
+      const source = [
+        "import { merge } from \"solid-js\";",
+        "import { merge as deepMerge } from \"lodash\";",
+        "function Box(_props: { w: string; cssOverrides?: StyleObject }) {",
+        "  const props = merge({ w: \"auto\" }, _props);",
+        "  return <div class={css({ width: props.w }, deepMerge({}, _props).cssOverrides)} />;",
+        "}",
+      ].join("\n");
+
+      const { errors } = scan(source);
+
+      expect(errors).toHaveLength(2);
+      expect(errors[0]).toContain("  width: props.w\n  The value depends on props.w, which is only known at runtime.");
+      expect(errors[1]).toContain("  The style depends on deepMerge({}, _props).cssOverrides, which is only known at runtime.");
+    });
+
     it("treats a loop or catch variable as a runtime value, not as an outer const with the same name", () => {
       const source = `
         const c = "red";
@@ -315,6 +351,26 @@ describe("scanFile", () => {
       expect(errors).toHaveLength(2);
       expect(errors[0]).toContain("The value depends on c, which is only known at runtime.");
       expect(errors[1]).toContain("The value depends on c, which is only known at runtime.");
+    });
+  });
+
+  describe("keys", () => {
+    it("fails on a computed key, even one a const resolves, and keeps the other keys", () => {
+      const source = [
+        "const prop = \"color\";",
+        "css({ [prop]: \"red\", gap: \"4px\" });",
+      ].join("\n");
+
+      expect(scan(source)).toEqual({
+        styles: [{ style: { gap: "4px" }, line: 2, column: 5 }],
+        errors: [[
+          "css-engine: use a plain key in a style object",
+          "  src/Test.tsx:2:7",
+          "  [prop]: \"red\"",
+          "  The key [prop] is computed, and the build only reads keys that are written out.",
+          "  Fix: write the key out, or choose between whole style objects with a lookup object.",
+        ].join("\n")],
+      });
     });
   });
 
@@ -346,10 +402,10 @@ describe("scanFile", () => {
   describe("cssOverrides", () => {
     it("generates a cssOverrides literal from the file where the parent writes it", () => {
       const source = [
-        `import { theme } from "@/css-engine";`,
-        `export const Page = () => (`,
-        `  <Button color="primary" cssOverrides={{ color: theme.colors.paper, _hover: { outlineColor: "red" } }} />`,
-        `);`,
+        "import { theme } from \"@/css-engine\";",
+        "export const Page = () => (",
+        "  <Button color=\"primary\" cssOverrides={{ color: theme.colors.paper, _hover: { outlineColor: \"red\" } }} />",
+        ");",
       ].join("\n");
 
       expect(scan(source)).toEqual({
@@ -374,9 +430,9 @@ describe("scanFile", () => {
 
     it("fails on a cssOverrides value that comes from a prop, with the file and line", () => {
       const source = [
-        `function Wide(props: { w: string }) {`,
-        `  return <Button color="primary" cssOverrides={{ width: props.w }} />;`,
-        `}`,
+        "function Wide(props: { w: string }) {",
+        "  return <Button color=\"primary\" cssOverrides={{ width: props.w }} />;",
+        "}",
       ].join("\n");
 
       const { errors } = scan(source);
