@@ -1,6 +1,10 @@
 import ts from "typescript";
 import type { StyleObject } from "./types";
 
+// The theme file's path relative to the Vite root, as resolveImport returns it. The plugin loads it so files inside
+// the CSS engine can import `theme` from it.
+export const themeFile = "src/css-engine/theme.ts";
+
 export type ScanInput = {
   source: string;
   // The file's path relative to the Vite root, such as "src/App.tsx". Results and errors use it.
@@ -184,6 +188,18 @@ export function scanFile({ source, file, modules, resolveImport }: ScanInput): S
         node,
         `${node.text} is imported from "${specifier}", which is not a style module.`,
         "The build can only read styles from style modules and theme from the CSS engine.",
+      );
+    }
+    // theme.ts also exports the raw colors, such as palette and the color modes. A class built from a raw color
+    // keeps that color in dark mode, so a style can only read `theme`. A namespace import fails too, because it
+    // reaches every export.
+    if (path === themeFile && exportName !== "theme") {
+      const read = exportName === undefined ? "every export" : `\`${exportName}\``;
+      return report(
+        "use a color token from `theme.colors`",
+        node,
+        `${node.text} reads ${read} from "${specifier}", and styles can only read \`theme\` from theme.ts.`,
+        "Fix: use a token such as `theme.colors.textColor`, which changes with the color mode.",
       );
     }
     return exportName === undefined ? exports : property(exports, exportName);

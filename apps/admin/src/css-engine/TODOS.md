@@ -68,7 +68,7 @@ Components in this project do not accept a raw `class` prop from callers. All st
 <input class={css(theme.elements.fields, props.cssOverrides)} />
 
 // Caller — passes style properties, not class strings:
-<Input cssOverrides={{ backgroundColor: colors.slate[50] }} />
+<Input cssOverrides={{ backgroundColor: colors.zinc[50] }} />
 ```
 
 Because raw class strings never need to be combined with engine-generated classes, `cx()` is not needed. SolidJS v2's `class` prop already handles conditional and composed class names natively — it accepts strings, objects, and nested arrays, and skips falsy values:
@@ -77,7 +77,7 @@ Because raw class strings never need to be combined with engine-generated classe
 // Object form — Solid adds/removes only the affected tokens, no string rebuilding:
 <div class={{
   [css({ color: colors.primary.base })]: isActive(),
-  [css({ color: colors.slate[500] })]: !isActive(),
+  [css({ color: colors.zinc[500] })]: !isActive(),
 }} />
 
 // Array form — falsy entries (false, null, undefined) are skipped automatically:

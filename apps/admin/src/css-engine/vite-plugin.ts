@@ -7,7 +7,7 @@ import { global } from "./global";
 import { buildCSS, buildRuntimeData } from "./builder";
 import type { RuntimeData } from "./builder";
 import { isConditionKey } from "./engine";
-import { scanFile } from "./scanner";
+import { scanFile, themeFile } from "./scanner";
 import { missingClassEvent } from "./dev-events";
 import type { MissingClassData } from "./dev-events";
 import type { StyleObject } from "./types";
@@ -46,7 +46,7 @@ export function collectStyles(exports: Record<string, unknown>, file: string): R
 
 // The CSS engine files the scanner reads imports from. Files outside the engine import `theme` and
 // `elementStyles` from the entry point, and files inside it import `theme` from theme.ts.
-const engineFiles = ["src/css-engine/index.ts", "src/css-engine/theme.ts"];
+const engineFiles = ["src/css-engine/index.ts", themeFile];
 
 // Imports every style module that matches the glob, and the CSS engine files. runnerImport transforms
 // the TypeScript and resolves extensionless imports such as "./theme". It starts a new module runner on each

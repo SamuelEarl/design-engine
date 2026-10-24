@@ -4,7 +4,7 @@ import { runnerImport, type ResolvedConfig, type ViteDevServer } from "vite";
 import { resolve } from "node:path";
 import { readFileSync, writeFileSync } from "node:fs";
 import { buildShorthandTable } from "./shorthands";
-import { light, theme } from "./theme";
+import { dark, light, theme } from "./theme";
 import { collectStyles, cssEnginePlugin } from "./vite-plugin";
 
 // The plugin writes generated.css. The tests check what it does with errors and which files it writes, not the
@@ -404,6 +404,16 @@ describe("cssEnginePlugin", () => {
       expect(generatedCSS()).toContain(`{column-rule-color:${theme.colors.surfaceBorderColor}}`);
     });
 
+    it("fails pnpm build on a raw palette color imported from theme.ts", async () => {
+      await expect(startPlugin(fakeConfig("build", "production"), undefined, scanFixture("palette-import.fixture.tsx")))
+        .rejects.toThrow([
+          "css-engine: use a color token from `theme.colors`",
+          "  src/css-engine/fixtures/palette-import.fixture.tsx:6:54",
+          "  palette",
+          "  palette reads `palette` from \"../theme\", and styles can only read `theme` from theme.ts.",
+        ].join("\n"));
+    });
+
     it("scans the real app and writes rules for its inline styles and cssOverrides", async () => {
       await startPlugin(fakeConfig("serve", "test"), undefined, defaultGlob);
 
@@ -419,6 +429,7 @@ describe("cssEnginePlugin", () => {
       await startPlugin(fakeConfig("serve", "test"), undefined, defaultGlob);
 
       expect(generatedCSS()).toContain(`--colors-canvasBackgroundColor:${light.canvasBackgroundColor}`);
+      expect(generatedCSS()).toContain(`[data-theme="dark"]{color-scheme:dark;--colors-canvasBackgroundColor:${dark.canvasBackgroundColor}`);
     });
   });
 });

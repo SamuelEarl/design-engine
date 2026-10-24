@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { scanFile } from "./scanner";
+import { scanFile, themeFile } from "./scanner";
 import type { ScanInput } from "./scanner";
 
 // A small theme whose values differ from the app theme, so a test shows the value came from the theme.
@@ -198,6 +198,76 @@ describe("scanFile", () => {
           "  sharedStyles is imported from \"@/components/shared\", which is not a style module.",
           "  The build can only read styles from style modules and theme from the CSS engine.",
         ].join("\n")],
+      });
+    });
+
+    describe("theme.ts", () => {
+      const palette = { zinc: { 500: "oklch(0.55 0 0)" } };
+      const light = { textColor: "oklch(0.2 0 0)" };
+      const themeModules: ScanInput["modules"] = {
+        ...modules,
+        [themeFile]: { theme, palette, light, dark: light, colorModes: { light, dark: light }, sizes: theme.sizes },
+      };
+
+      it("resolves theme imported from theme.ts", () => {
+        const source = `
+          import { css } from "@/css-engine";
+          import { theme } from "@/css-engine/theme";
+          css({ color: theme.colors.ink });
+        `;
+
+        expect(stylesOf(source, { modules: themeModules })).toEqual([{ color: "oklch(0.2 0 0)" }]);
+      });
+
+      // A raw color writes a class that dark mode can't change, so styles read colors through theme.colors.
+      it("fails on palette read from theme.ts, and says to use a color token", () => {
+        const source = [
+          "import { css } from \"@/css-engine\";",
+          "import { palette } from \"@/css-engine/theme\";",
+          "css({ color: palette.zinc[500] });",
+        ].join("\n");
+
+        expect(scan(source, { modules: themeModules })).toEqual({
+          styles: [{ style: {}, line: 3, column: 5 }],
+          errors: [[
+            "css-engine: use a color token from `theme.colors`",
+            "  src/Test.tsx:3:14",
+            "  palette",
+            "  palette reads `palette` from \"@/css-engine/theme\", and styles can only read `theme` from theme.ts.",
+            "  Fix: use a token such as `theme.colors.textColor`, which changes with the color mode.",
+          ].join("\n")],
+        });
+      });
+
+      it("fails on every other export of theme.ts, under any name", () => {
+        const source = `
+          import { css } from "@/css-engine";
+          import { light, dark as night, colorModes, sizes } from "@/css-engine/theme";
+          css({ color: light.textColor, backgroundColor: night.textColor, borderColor: colorModes.dark.textColor, padding: sizes[2] });
+        `;
+        const { errors } = scan(source, { modules: themeModules });
+
+        expect(errors.map(error => error.split("\n")[3])).toEqual([
+          "  light reads `light` from \"@/css-engine/theme\", and styles can only read `theme` from theme.ts.",
+          "  night reads `dark` from \"@/css-engine/theme\", and styles can only read `theme` from theme.ts.",
+          "  colorModes reads `colorModes` from \"@/css-engine/theme\", and styles can only read `theme` from theme.ts.",
+          "  sizes reads `sizes` from \"@/css-engine/theme\", and styles can only read `theme` from theme.ts.",
+        ]);
+      });
+
+      // Otherwise `engine.palette.zinc[500]` would read a raw color through the namespace.
+      it("fails on a namespace import of theme.ts", () => {
+        const source = `
+          import { css } from "@/css-engine";
+          import * as engine from "@/css-engine/theme";
+          css({ color: engine.palette.zinc[500] });
+        `;
+        const { errors } = scan(source, { modules: themeModules });
+
+        expect(errors).toHaveLength(1);
+        expect(errors[0]).toContain(
+          "engine reads every export from \"@/css-engine/theme\", and styles can only read `theme` from theme.ts.",
+        );
       });
     });
   });

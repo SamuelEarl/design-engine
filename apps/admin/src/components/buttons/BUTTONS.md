@@ -56,8 +56,8 @@ import { Button, EColors, EWidth } from "@/components";
 | State   | Background     |
 |---------|----------------|
 | Default | white          |
-| Hover   | `slate.100`     |
-| Active  | `slate.200`     |
+| Hover   | `zinc.100`     |
+| Active  | `zinc.200`     |
 
 <br />
 

@@ -91,7 +91,7 @@ css({ backgroundColor: colors.canvasBackgroundColor, paddingInline: sizes[3] })
 
 - `reset` holds `preflight.css`. `main.css` imports it with `layer(reset)`.
 - `base` holds the global styles from `global.ts` and the theme's keyframes.
-- `tokens` holds the color token variables on `:root`. See [Color tokens](#color-tokens).
+- `tokens` holds the color token variables for light and dark mode. See [Color tokens](#color-tokens).
 - `atomic-classes` holds the atomic classes.
 
 A rule in a later layer beats a rule in an earlier layer, whatever their specificity. So a global selector such as `tbody tr:last-child` can't beat an atomic class. Unlayered CSS beats all layered CSS, so every stylesheet the app loads must go in a layer.
@@ -109,16 +109,17 @@ Rules inside one group also have the same specificity, so the engine sorts each 
 
 ## Color tokens
 
-`theme.ts` splits colors into two objects:
+`theme.ts` splits colors into three objects:
 
-- `palette` holds the raw colors, such as `palette.slate[200]`. Only the color modes use it. It is not in `theme.colors`, so `colors.slate[200]` in a style fails the typecheck.
+- `palette` holds the raw colors, such as `palette.zinc[200]`. Only the color modes use it. It is not in `theme.colors`, so `colors.zinc[200]` in a style fails the typecheck.
 - `light` holds the color tokens. Each token's name says what the color is for and ends in `Color`, such as `canvasBackgroundColor` or `mutedTextColor`. A fill color and the text color that goes on it share a prefix, such as `primaryFillColor` and `primaryTextColor`.
+- `dark` holds the dark mode value of each token. It is typed `typeof light`, so a token without a dark value fails the typecheck.
 
 `theme.colors` maps each token to its CSS variable, and the builder writes each `light` value as that variable on `:root`:
 
 ```ts
 // theme.ts
-export const light = { canvasBackgroundColor: palette.slate[200], /* ... */ };
+export const light = { canvasBackgroundColor: palette.zinc[200], /* ... */ };
 export const colors = colorVariables(light);
 // colors.canvasBackgroundColor === "var(--colors-canvasBackgroundColor)"
 ```
@@ -126,18 +127,36 @@ export const colors = colorVariables(light);
 ```css
 /* generated.css */
 @layer tokens{
-:root{--colors-canvasBackgroundColor:oklch(0.929 0.013 255.508);...}
+:root{color-scheme:light;--colors-canvasBackgroundColor:oklch(.92 .004 286.32);...}
+[data-theme="dark"]{color-scheme:dark;--colors-canvasBackgroundColor:oklch(.21 .006 285.885);...}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){color-scheme:dark;--colors-canvasBackgroundColor:oklch(.21 .006 285.885);...}}
 }
 @layer atomic-classes{
 .backgroundColor_canvasBackgroundColor{background-color:var(--colors-canvasBackgroundColor)}
 }
 ```
 
-The class holds the variable, not the raw color. A dark mode only has to set the variables to other values, and every class follows.
+The class holds the variable, not the raw color. Dark mode only sets the variables to other values, so class names don't change between modes and every class gets the new color.
 
-`theme.ts` also exports `colorModes`, which holds `light`. It is not in `theme`, so a style can't read a raw color as `theme.colorModes.light.textColor`. `vite-plugin.ts` passes it to `buildCSS({ theme, colorModes, global, styles })`.
+### Light and dark mode
 
-To add a token, add a key to `light` with a palette value and use `colors.<key>` in a style. The builder checks each token value as a CSS color, because the validator skips values that use `var()`. A bad value fails the build with an error such as `color token "canvasBackgroundColor": color: oklch(0.9 0`. A token name can only use letters, digits, `-`, and `_`, because it goes into the variable name and the class name without escaping.
+The `tokens` layer has three blocks:
+
+- `:root` holds the light variables.
+- `[data-theme="dark"]` holds the dark variables.
+- `@media (prefers-color-scheme: dark)` holds the dark variables too, on `:root:not([data-theme="light"])`. It applies when the OS is set to dark and `data-theme="light"` is not set.
+
+The theme choice sets `data-theme` on `<html>`. System leaves it unset, so the OS setting decides. Light sets `data-theme="light"`, which the media query block skips. Dark sets `data-theme="dark"`. Until the theme toggle exists, you can see dark mode by setting `data-theme="dark"` on `<html>` in DevTools or by switching the OS to dark.
+
+Each block also sets `color-scheme`, so the browser draws native controls, such as checkboxes and date pickers, and the standard scrollbars in the same mode. The `::-webkit-scrollbar` styles in `global.ts` use color tokens, so they follow the mode too.
+
+The dark values are not an inversion of the light ones. The canvas is dark gray rather than black, surfaces are lighter than the canvas so raised parts stand out, the fills use lighter shades, and the text is off-white. Body text needs 4.5:1 contrast against its background and UI parts need 3:1. The build doesn't check contrast yet, so check a new or changed dark value by hand.
+
+`theme.ts` also exports `colorModes`, which holds `light` and `dark`. It is not in `theme`, so a style can't read a raw color as `theme.colorModes.light.textColor`. `vite-plugin.ts` passes it to `buildCSS({ theme, colorModes, global, styles })`.
+
+A style can only read `theme` from `theme.ts`. Importing `palette`, `light`, `dark`, `colorModes`, or any other export of `theme.ts` into a style fails the build, and so does `import * as` of `theme.ts`. A class built from a raw color would keep that color in dark mode. The error says to use a color token from `theme.colors`.
+
+To add a token, add a key to `light` and to `dark` with a palette value each, and use `colors.<key>` in a style. The builder checks each token value in both modes as a CSS color, because the validator skips values that use `var()`. A bad value fails the build with an error such as `color token "canvasBackgroundColor": color: oklch(0.9 0`, or `color token "canvasBackgroundColor" (dark): ...` for a dark value. A token name can only use letters, digits, `-`, and `_`, because it goes into the variable name and the class name without escaping.
 
 ## Merging and overrides
 
@@ -494,7 +513,7 @@ These mistakes fail the typecheck:
 ```ts
 css({ backgroundColr: colors.textColor })               // unknown property
 css({ backgroundColor: theme.borders })                 // object value
-css({ backgroundColor: colors.slate[100] })             // raw palette color; use a color token
+css({ backgroundColor: colors.zinc[100] })              // raw palette color; use a color token
 css({ fontWeight: 600 })                                // number value; write "600"
 css({ ":hovr": { color: colors.textColor } })           // unknown pseudo-state
 css({ "@tablet": { color: colors.textColor } })         // unknown breakpoint

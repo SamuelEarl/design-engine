@@ -15,9 +15,10 @@ export type BuildInput = {
     fontFaces?: AtRule.FontFace[];
     fontFamilies?: Record<string, string | undefined>;
   };
-  // colorModes.light holds the raw value of each color token, and becomes the :root variables. It is separate
-  // from theme, so styles can't read a raw color through theme.
-  colorModes?: { light: Record<string, string> };
+  // colorModes holds the raw value of each color token in each mode. light becomes the :root variables, and dark
+  // becomes the variables for data-theme="dark" and the OS dark setting. It is separate from theme, so styles
+  // can't read a raw color through theme.
+  colorModes?: { light: Record<string, string>; dark: Record<string, string> };
   global: GlobalStyles;
   // Keyed by where each style came from, such as "elementSizes.md". Error messages use the key.
   styles: Record<string, StyleObject>;
@@ -78,28 +79,57 @@ function fontStackDeclarations(fontFamilies: Record<string, string | undefined>)
   );
 }
 
+type ColorModes = NonNullable<BuildInput["colorModes"]>;
+type ColorMode = keyof ColorModes;
+
+// Each mode with its tokens, light first, so errors list the light tokens before the dark ones.
+function colorModeEntries(colorModes: BuildInput["colorModes"]): [ColorMode, Record<string, string>][] {
+  if (!colorModes) return [];
+  return (["light", "dark"] as const).map(mode => [mode, colorModes[mode]]);
+}
+
+// Error messages name a light token as `color token "textColor"` and a dark one as `color token "textColor" (dark)`.
+
+function colorTokenSource(name: string, mode: ColorMode): string {
+  return mode === "light" ? `color token "${name}"` : `color token "${name}" (${mode})`;
+}
+
 // Styles hold var(--colors-<name>), which the validator skips, so this checks each raw token value as a color.
-function colorTokenDeclarations(tokens: Record<string, string>): Declaration[] {
-  return Object.entries(tokens).map(([name, value]) => ({ property: "color", value, source: `color token "${name}"` }));
+function colorTokenDeclarations(tokens: Record<string, string>, mode: ColorMode): Declaration[] {
+  return Object.entries(tokens).map(([name, value]) => ({ property: "color", value, source: colorTokenSource(name, mode) }));
 }
 
 // A token name goes into a variable name and a class name as is, and the validator skips custom properties, so a
 // name such as "fill color" would write broken CSS. Letters, digits, "-" and "_" need no escaping.
 const colorTokenName = /^[A-Za-z0-9_-]+$/;
 
-function colorTokenNameErrors(tokens: Record<string, string>): ValidationError[] {
+function colorTokenNameErrors(tokens: Record<string, string>, mode: ColorMode): ValidationError[] {
   return Object.keys(tokens)
     .filter(name => !colorTokenName.test(name))
     .map(name => ({
-      source: `color token "${name}"`,
+      source: colorTokenSource(name, mode),
       reason: "A color token name can only use letters, digits, \"-\", and \"_\".",
     }));
 }
 
-// One custom property per color token, such as ":root{--colors-textColor:oklch(...)}". No tokens give no rule.
-function serializeColorTokens(tokens: Record<string, string>): string {
-  const declarations = Object.entries(tokens).map(([name, value]) => `${colorVariableName(name)}:${value}`);
-  return declarations.length > 0 ? `:root{${declarations.join(";")}}` : "";
+// The color-scheme and one custom property per color token, such as "color-scheme:dark;--colors-textColor:oklch(...)".
+// color-scheme makes the browser draw native controls and scrollbars in the same mode.
+function colorModeDeclarations(tokens: Record<string, string>, mode: ColorMode): string {
+  const variables = Object.entries(tokens).map(([name, value]) => `${colorVariableName(name)}:${value}`);
+  return [`color-scheme:${mode}`, ...variables].join(";");
+}
+
+// Light mode is on :root. Dark mode applies under data-theme="dark", and under the OS dark setting unless
+// data-theme="light" is set. The theme toggle sets data-theme on <html>, and leaves it unset for the System choice.
+// No color modes give no rules.
+function serializeColorModes(colorModes: ColorModes | undefined): string {
+  if (!colorModes) return "";
+  const dark = colorModeDeclarations(colorModes.dark, "dark");
+  return joinNonEmpty([
+    `:root{${colorModeDeclarations(colorModes.light, "light")}}`,
+    `[data-theme="dark"]{${dark}}`,
+    `@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){${dark}}}`,
+  ]);
 }
 
 // Each breakpoint value becomes "@media (min-width: <value>)", as in buildMediaQueryMap in engine.ts.
@@ -161,11 +191,11 @@ export function buildCSS({ theme, colorModes, global, styles }: BuildInput): str
   const globalRules = collectGlobalRules(global);
   const keyframes = collectKeyframes(theme.keyframes);
   const fontFaces = collectFontFaces(theme.fontFaces ?? []);
-  const lightTokens = colorModes?.light ?? {};
+  const colorTokens = colorModeEntries(colorModes);
 
-  const errors = [...colorTokenNameErrors(lightTokens), ...validate({
+  const errors = [...colorTokens.flatMap(([mode, tokens]) => colorTokenNameErrors(tokens, mode)), ...validate({
     declarations: [
-      ...colorTokenDeclarations(lightTokens),
+      ...colorTokens.flatMap(([mode, tokens]) => colorTokenDeclarations(tokens, mode)),
       ...globalDeclarations(globalRules),
       ...keyframeDeclarations(keyframes),
       ...styleDeclarations(styles, engine),
@@ -185,7 +215,7 @@ export function buildCSS({ theme, colorModes, global, styles }: BuildInput): str
     serializeFontFaces(fontFaces),
     layerOrder,
     wrapInLayer("base", joinNonEmpty([globalCSS, keyframesCSS])),
-    wrapInLayer("tokens", serializeColorTokens(lightTokens)),
+    wrapInLayer("tokens", serializeColorModes(colorModes)),
     wrapInLayer("atomic-classes", atomicCSS),
   ]);
 }

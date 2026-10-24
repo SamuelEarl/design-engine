@@ -20,6 +20,19 @@ export const palette = {
     900: "oklch(0.208 0.042 265.755)",
     950: "oklch(0.129 0.042 264.695)",
   },
+  zinc: {
+    50:  "oklch(.985 0 0)",
+    100: "oklch(.967 .001 286.375)",
+    200: "oklch(.92 .004 286.32)",
+    300: "oklch(.871 .006 286.286)",
+    400: "oklch(.705 .015 286.067)",
+    500: "oklch(.552 .016 285.938)",
+    600: "oklch(.442 .017 285.786)",
+    700: "oklch(.37 .013 285.805)",
+    800: "oklch(.274 .006 286.033)",
+    900: "oklch(.21 .006 285.885)",
+    950: "oklch(.141 .005 285.823)",
+  },
   green: {
     700: "oklch(0.527 0.154 150.069)",
   },
@@ -31,28 +44,53 @@ export const palette = {
 // The color tokens and their light mode values. Each token's name says what the color is for, and the builder
 // writes each one as a CSS variable on :root.
 // A fill color and the text color that goes on it share a prefix, such as primaryFillColor and primaryTextColor.
-// A future mode, such as dark, is another object with the same keys.
+// The dark mode below has the same keys.
 export const light = {
-  canvasBackgroundColor: palette.slate[200],
+  canvasBackgroundColor: palette.zinc[200],
   surfaceBackgroundColor: palette.white,
-  surfaceBorderColor: palette.slate[200],
-  textColor: palette.slate[800],
-  headingColor: palette.slate[950],
-  mutedTextColor: palette.slate[500],
-  fieldTextColor: palette.slate[900],
-  placeholderColor: palette.slate[500],
-  disabledBackgroundColor: palette.slate[100],
-  disabledTextColor: palette.slate[400],
-  scrollbarThumbColor: palette.slate[500],
+  surfaceBorderColor: palette.zinc[200],
+  textColor: palette.zinc[800],
+  headingColor: palette.zinc[950],
+  mutedTextColor: palette.zinc[500],
+  fieldTextColor: palette.zinc[900],
+  placeholderColor: palette.zinc[500],
+  disabledBackgroundColor: palette.zinc[100],
+  disabledTextColor: palette.zinc[400],
+  scrollbarThumbColor: palette.zinc[500],
   // The hover thumb mixes toward the CSS white keyword, not palette.white, so it keeps its color from before tokens.
-  scrollbarThumbHoverColor: `color-mix(in srgb, ${palette.slate[500]}, white 20%)`,
+  scrollbarThumbHoverColor: `color-mix(in srgb, ${palette.zinc[500]}, white 20%)`,
   primaryFillColor: palette.black,
   primaryTextColor: palette.white,
   secondaryFillColor: palette.white,
   secondaryTextColor: palette.black,
-  tertiaryFillColor: palette.slate[500],
+  tertiaryFillColor: palette.zinc[500],
   tertiaryTextColor: palette.white,
   // successFillColor: palette.green[700],
+};
+
+// The dark mode value of each color token. It is typed `typeof light`, so a token without a dark value fails the
+// typecheck. It is not an inversion of light mode. The canvas is dark gray rather than black, surfaces are
+// lighter than the canvas so raised parts stand out, the fills use lighter shades, and the text is off-white.
+// Body text meets 4.5:1 contrast and the scrollbar thumb meets 3:1 against the background it sits on.
+export const dark: typeof light = {
+  canvasBackgroundColor: palette.zinc[900],
+  surfaceBackgroundColor: palette.zinc[800],
+  surfaceBorderColor: palette.zinc[700],
+  textColor: palette.zinc[200],
+  headingColor: palette.zinc[50],
+  mutedTextColor: palette.zinc[400],
+  fieldTextColor: palette.zinc[100],
+  placeholderColor: palette.zinc[400],
+  disabledBackgroundColor: palette.zinc[800],
+  disabledTextColor: palette.zinc[500],
+  scrollbarThumbColor: palette.zinc[500],
+  scrollbarThumbHoverColor: `color-mix(in srgb, ${palette.zinc[500]}, white 20%)`,
+  primaryFillColor: palette.white,
+  primaryTextColor: palette.zinc[900],
+  secondaryFillColor: palette.zinc[700],
+  secondaryTextColor: palette.zinc[50],
+  tertiaryFillColor: palette.zinc[400],
+  tertiaryTextColor: palette.zinc[950],
 };
 
 // Each color token as its CSS variable, such as `colors.textColor` → "var(--colors-textColor)".
@@ -60,7 +98,7 @@ export const colors = colorVariables(light);
 
 // The raw value of each color token by mode. It is not in `theme`, so components and style modules can't read a
 // raw color through it. vite-plugin.ts passes it to the builder.
-export const colorModes = { light };
+export const colorModes = { light, dark };
 
 // This theme uses an 8px baseline grid system in most places, but also uses a 4px variant along with a few 2px sizes.
 const gridSystemSizes = {

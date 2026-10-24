@@ -54,17 +54,17 @@ const btnStyles = {
     color: colors.secondaryTextColor,
     borderColor: "transparent",
     ":hover": {
-      // TODO: Replace the `colors.slate` values with semantic color values.
-      // backgroundColor: colors.slate[200],
-      // outlineColor: colors.slate[300],
+      // TODO: Replace the `colors.zinc` values with semantic color values.
+      // backgroundColor: colors.zinc[200],
+      // outlineColor: colors.zinc[300],
       boxShadow: theme.boxShadows.surface,
     },
     ":active": {
-      // backgroundColor: colors.slate[200],
+      // backgroundColor: colors.zinc[200],
       boxShadow: theme.boxShadows.surface,
     },
     ":focus-visible": {
-      // outlineColor: colors.slate[200],
+      // outlineColor: colors.zinc[200],
       boxShadow: theme.boxShadows.surface,
     },
   },

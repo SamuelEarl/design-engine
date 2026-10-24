@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildCSS, buildRuntimeData } from "./builder";
 import { buildShorthandTable } from "./shorthands";
-import { colorModes as appColorModes, light as appLight, theme as appTheme } from "./theme";
+import { colorModes as appColorModes, dark as appDark, light as appLight, theme as appTheme } from "./theme";
 import { colorVariables } from "./utils";
 import { global as appGlobal } from "./global";
 
@@ -492,18 +492,39 @@ describe("buildCSS", () => {
 
   describe("color tokens", () => {
     const light = { canvasColor: "oklch(0.9 0 0)", inkColor: "oklch(0.2 0 0)" };
+    const dark = { canvasColor: "oklch(0.25 0 0)", inkColor: "oklch(0.95 0 0)" };
     const tokenTheme = { ...theme, colors: colorVariables(light) };
-    const colorModes = { light };
+    const colorModes = { light, dark };
 
-    it("writes one :root variable per light token in the tokens layer", () => {
+    it("writes the light variables on :root, and the dark variables under data-theme and the OS dark setting", () => {
       const css = buildCSS({ theme: tokenTheme, colorModes, global: {}, styles: {} });
+      const darkVariables = "color-scheme:dark;--colors-canvasColor:oklch(0.25 0 0);--colors-inkColor:oklch(0.95 0 0)";
 
       expect(css).toBe([
         "@layer reset, base, tokens, atomic-classes;",
         "@layer tokens{",
-        ":root{--colors-canvasColor:oklch(0.9 0 0);--colors-inkColor:oklch(0.2 0 0)}",
+        ":root{color-scheme:light;--colors-canvasColor:oklch(0.9 0 0);--colors-inkColor:oklch(0.2 0 0)}",
+        `[data-theme="dark"]{${darkVariables}}`,
+        `@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){${darkVariables}}}`,
         "}",
       ].join("\n"));
+    });
+
+    // The System choice leaves data-theme unset, so the OS setting applies. Light sets data-theme="light", which
+    // the media query block skips, so the :root light variables stay.
+    it("skips the OS dark setting when data-theme is light", () => {
+      const css = buildCSS({ theme: tokenTheme, colorModes, global: {}, styles: {} });
+      const mediaBlock = css.split("\n").find(line => line.startsWith("@media (prefers-color-scheme: dark)"));
+
+      expect(mediaBlock).toMatch(/^@media \(prefers-color-scheme: dark\)\{:root:not\(\[data-theme="light"\]\)\{/);
+    });
+
+    // Without color-scheme, native controls and the standard scrollbars stay light in dark mode.
+    it("sets color-scheme in every mode block, so native controls and scrollbars match the mode", () => {
+      const css = buildCSS({ theme: tokenTheme, colorModes, global: {}, styles: {} });
+
+      expect(css.match(/color-scheme:light/g)).toHaveLength(1);
+      expect(css.match(/color-scheme:dark/g)).toHaveLength(2);
     });
 
     it("names a token's class after the token, with the variable as its value", () => {
@@ -527,17 +548,32 @@ describe("buildCSS", () => {
     // The validator skips values that use var(), so the raw value is checked where the token is declared.
     it("fails on a bad token value and names the token", () => {
       const badLight = { ...light, canvasColor: "oklch(0.9 0" };
-      const message = buildError({ theme: tokenTheme, colorModes: { light: badLight }, global: {}, styles: {} });
+      const message = buildError({ theme: tokenTheme, colorModes: { light: badLight, dark }, global: {}, styles: {} });
 
       expect(message).toContain("color token \"canvasColor\": color: oklch(0.9 0");
+    });
+
+    it("fails on a bad dark token value and names the token and the mode", () => {
+      const badDark = { ...dark, inkColor: "not-a-color" };
+      const message = buildError({ theme: tokenTheme, colorModes: { light, dark: badDark }, global: {}, styles: {} });
+
+      expect(message).toContain("color token \"inkColor\" (dark): color: not-a-color");
+      expect(message).toContain("1 CSS validation error");
     });
 
     // The validator skips custom properties, so a name that isn't a plain identifier would write broken CSS.
     it("fails on a token name that would need escaping, and names the token", () => {
       const badLight = { ...light, "fill color": "oklch(0.5 0 0)" };
-      const message = buildError({ theme: tokenTheme, colorModes: { light: badLight }, global: {}, styles: {} });
+      const message = buildError({ theme: tokenTheme, colorModes: { light: badLight, dark }, global: {}, styles: {} });
 
       expect(message).toContain("color token \"fill color\"\n    A color token name can only use letters, digits");
+    });
+
+    it("fails on a dark token name that would need escaping, and names the mode", () => {
+      const badDark = { ...dark, "fill color": "oklch(0.5 0 0)" };
+      const message = buildError({ theme: tokenTheme, colorModes: { light, dark: badDark }, global: {}, styles: {} });
+
+      expect(message).toContain("color token \"fill color\" (dark)\n    A color token name can only use letters, digits");
     });
 
     describe("the app theme", () => {
@@ -547,6 +583,17 @@ describe("buildCSS", () => {
         for (const [name, value] of Object.entries(appLight)) {
           expect(css).toContain(`--colors-${name}:${value}`);
           expect(appTheme.colors[name as keyof typeof appLight]).toBe(`var(--colors-${name})`);
+        }
+      });
+
+      it("writes every dark token in the data-theme block and the OS dark block", () => {
+        const lines = css.split("\n");
+        const dataThemeBlock = lines.find(line => line.startsWith("[data-theme=\"dark\"]{"));
+        const mediaBlock = lines.find(line => line.startsWith("@media (prefers-color-scheme: dark){"));
+
+        for (const [name, value] of Object.entries(appDark)) {
+          expect(dataThemeBlock).toContain(`--colors-${name}:${value}`);
+          expect(mediaBlock).toContain(`--colors-${name}:${value}`);
         }
       });
 

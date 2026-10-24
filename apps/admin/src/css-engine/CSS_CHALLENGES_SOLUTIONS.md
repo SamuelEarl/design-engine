@@ -169,7 +169,7 @@ With atomic CSS classes, a bunch of unique, single-property classes are generate
 .input {
   border-width: 1px;
   border-style: solid;
-  border-color: var(--slate-200);
+  border-color: var(--zinc-200);
   border-radius: 5px;
 }
 ```
@@ -181,7 +181,7 @@ That CSS would actually look like this in TypeScript:
   base: {
     borderWidth: "1px",
     borderStyle: "solid",
-    borderColor: colors.slate[200],
+    borderColor: colors.zinc[200],
     borderRadius: "5px",
   }
 }
@@ -192,7 +192,7 @@ That would generate the following atomic CSS classes:
 ```css
 .borderWidth_borders-borderWidth{border-width:1px}
 .borderStyle_borders-borderStyle{border-style:solid}
-.borderColor_slate-200{border-color:oklch(0.929 0.013 255.508)}
+.borderColor_zinc-200{border-color:oklch(.92 .004 286.32)}
 .borderRadius_borders-borderRadius{border-radius:5px}
 ```
 
