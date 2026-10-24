@@ -471,7 +471,7 @@ Each condition merges separately, and breakpoint rules always come last. A paren
 
 ## How `cssOverrides` uses the merge
 
-`Button` passes `props.cssOverrides` to `css()` last. The scanner generates the parent's literal at the parent's call site, and `css()` keeps one class per key, so the parent's values win. Example from the session, for `<Button color="primary" hollow cssOverrides={{ color: theme.colors.tertiary, _hover: { outlineColor: theme.colors.tertiary } }}>`:
+`Button` passes `props.cssOverrides` to `css()` last. The scanner generates the parent's literal at the parent's call site, and `css()` keeps one class per key, so the parent's values win. Example from the session, for `<Button variant="primary" hollow cssOverrides={{ color: theme.colors.tertiary, _hover: { outlineColor: theme.colors.tertiary } }}>`:
 
 | Key | 1. btnBaseStyles | 2. primary | 3. hollow | 7. overrides | Result |
 |---|---|---|---|---|---|
@@ -549,4 +549,3 @@ The #31 review found that `ClassNames` arguments couldn't take part in the merge
 6. **This change is part of #31.** The style recognition rule from session 2 (CSS property keys or `_` and `@` keys) moved into today's `element-styles.ts` walk, because the walk found styles by their `base` key. #33 later moves the walk to the style-module glob.
 
 Session 3's shorthand handling still applies. #32 adds it inside the same merge loop: before a shorthand is set at one level, the merge deletes the longhands it covers at that level.
-

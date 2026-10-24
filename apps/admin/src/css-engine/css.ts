@@ -91,6 +91,22 @@ export function createCSS({ shorthands, classNames }: CreateCSSOptions): (...arg
   };
 }
 
+export type RuntimeCopies = {
+  shorthands: ShorthandTable;
+  classNames?: Set<string>;
+};
+
+// Refills the copies a css() from createCSS reads, in place, from a new version of the virtual module. The
+// css() keeps the same objects, so it sees the new class list and shorthand entries on its next call.
+export function refillRuntimeCopies(copies: RuntimeCopies, mod: { classNames: string[]; shorthands: ShorthandTable }): void {
+  if (copies.classNames) {
+    copies.classNames.clear();
+    for (const cls of mod.classNames) copies.classNames.add(cls);
+  }
+  for (const key of Object.keys(copies.shorthands)) delete copies.shorthands[key];
+  Object.assign(copies.shorthands, mod.shorthands);
+}
+
 // The app's css() reads the class list and the shorthand entries from the plugin's virtual module. It keeps its
 // own copies, so a dev update can refill them in place without making every module that imports css() reload.
 const runtimeShorthands: ShorthandTable = { ...shorthands };
@@ -103,12 +119,10 @@ const devClassNames = import.meta.env.DEV && import.meta.env.MODE !== "test" ? n
 if (import.meta.hot) {
   import.meta.hot.accept("virtual:css-engine", (mod) => {
     if (!mod) return;
-    if (devClassNames) {
-      devClassNames.clear();
-      for (const cls of mod.classNames as string[]) devClassNames.add(cls);
-    }
-    for (const key of Object.keys(runtimeShorthands)) delete runtimeShorthands[key];
-    Object.assign(runtimeShorthands, mod.shorthands);
+    refillRuntimeCopies(
+      { shorthands: runtimeShorthands, classNames: devClassNames },
+      { classNames: mod.classNames, shorthands: mod.shorthands },
+    );
   });
 }
 

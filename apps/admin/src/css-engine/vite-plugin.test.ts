@@ -207,6 +207,50 @@ describe("cssEnginePlugin", () => {
       expect(config.logger.error).toHaveBeenCalledWith(expect.stringContaining("height: 5emm"));
     });
 
+    // Vite's client clears the error overlay on every update, so an update would hide the build error.
+    it("sends the build error and holds back Vite's update when a rebuild fails", async () => {
+      const server = fakeServer();
+      const plugin = await startPlugin(fakeConfig("serve", "development"), server, scanFixture("invalid-inline.fixture.tsx"));
+      vi.clearAllMocks();
+
+      const result = await hotUpdate(plugin, `${root}/src/css-engine/fixtures/invalid-inline.fixture.tsx`, {
+        modules: [{ id: "invalid-inline.fixture.tsx" }],
+      });
+
+      expect(result).toEqual([]);
+      expect(server.ws.send).toHaveBeenCalledWith({
+        type: "error",
+        err: expect.objectContaining({ message: expect.stringContaining("height: 5emm") }),
+      });
+    });
+
+    // While the build failed, the browser kept older code than the files on disk, so a module update isn't enough.
+    it("reloads the page on the save that fixes a failed rebuild", async () => {
+      const fixture = "invalid-inline.fixture.tsx";
+      const server = fakeServer();
+      const plugin = await startPlugin(fakeConfig("serve", "development"), server, scanFixture(fixture));
+      const file = `${root}/src/css-engine/fixtures/${fixture}`;
+      await hotUpdate(plugin, file);
+      vi.clearAllMocks();
+      const realReadFileSync = vi.mocked(readFileSync).getMockImplementation()!;
+      vi.mocked(readFileSync).mockImplementation(((path: string, ...rest: [BufferEncoding]) =>
+        String(path).endsWith(fixture)
+          ? "import { css } from \"@/css-engine\";\nexport const Box = () => <div class={css({ height: \"5em\" })} />;\n"
+          : realReadFileSync(path, ...rest)) as typeof readFileSync);
+
+      try {
+        const result = await hotUpdate(plugin, file, { modules: [{ id: fixture }] });
+
+        expect(result).toEqual([]);
+        expect(server.ws.send).toHaveBeenCalledWith({ type: "full-reload" });
+        // Later saves go back to normal updates.
+        expect(await hotUpdate(plugin, file, { modules: [{ id: fixture }] })).toBeUndefined();
+      }
+      finally {
+        vi.mocked(readFileSync).mockImplementation(realReadFileSync);
+      }
+    });
+
     it("doesn't rebuild when a file that is neither scanned nor imported by a style module is saved", async () => {
       const plugin = await startPlugin(fakeConfig("serve", "development"), fakeServer(), defaultGlob);
       vi.clearAllMocks();

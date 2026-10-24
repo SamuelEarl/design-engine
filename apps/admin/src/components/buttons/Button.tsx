@@ -84,7 +84,7 @@ const loadingStyles = {
 } satisfies StyleObject;
 
 type ButtonProps = Omit<ComponentProps<"button">, "class"> & {
-  color: keyof typeof btnStyles;
+  variant: keyof typeof btnStyles;
   size?: keyof typeof elementStyles.elementSizes;
   hollow?: boolean;
   width?: Width;
@@ -93,7 +93,7 @@ type ButtonProps = Omit<ComponentProps<"button">, "class"> & {
 };
 
 export function Button(props: ButtonProps) {
-  const rest = omit(props, "color", "size", "hollow", "width", "isLoading", "cssOverrides");
+  const rest = omit(props, "variant", "size", "hollow", "width", "isLoading", "cssOverrides");
 
   return (
     <button
@@ -104,8 +104,8 @@ export function Button(props: ButtonProps) {
       disabled={props.isLoading || props.disabled}
       class={css(
         btnBaseStyles,
-        btnStyles[props.color],
-        props.hollow && hollowBtnStyles[props.color],
+        btnStyles[props.variant],
+        props.hollow && hollowBtnStyles[props.variant],
         elementStyles.elementSizes[props.size ?? "md"],
         props.width && elementStyles.widthStyles[props.width],
         props.isLoading && loadingStyles,

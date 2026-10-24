@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createCSS, css as appCSS } from "./css";
+import { createCSS, css as appCSS, refillRuntimeCopies } from "./css";
 import { buildShorthandTable } from "./shorthands";
 import type { StyleObject } from "./types";
 
@@ -159,5 +159,22 @@ describe("css() dev check", () => {
 
   it("checks only the classes left after the merge", () => {
     expect(checked({ width: "37%" }, { width: "10px" })).toBe("width_[10px]");
+  });
+});
+
+// In dev, css.ts calls refillRuntimeCopies when the plugin sends a new version of the virtual module.
+describe("refillRuntimeCopies", () => {
+  it("gives an existing css() the new class list and shorthand entries", () => {
+    const copies = { shorthands: {}, classNames: new Set(["color_[red]"]) };
+    const live = createCSS(copies);
+    // The unchecked css() above gives the class name, whether or not the value is a theme token.
+    const marginClass = css({ margin: "13px" });
+    expect(() => live({ marginTop: "11px" }, { margin: "13px" })).toThrow("has no rule");
+
+    refillRuntimeCopies(copies, { classNames: [marginClass], shorthands: { margin: buildShorthandTable().margin } });
+
+    // The new margin entry drops marginTop, and the new list has the margin class.
+    expect(live({ marginTop: "11px" }, { margin: "13px" })).toBe(marginClass);
+    expect(() => live({ color: "red" })).toThrow("color_[red]");
   });
 });

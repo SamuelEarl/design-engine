@@ -404,7 +404,7 @@ describe("scanFile", () => {
       const source = [
         "import { theme } from \"@/css-engine\";",
         "export const Page = () => (",
-        "  <Button color=\"primary\" cssOverrides={{ color: theme.colors.paper, \":hover\": { outlineColor: \"red\" } }} />",
+        "  <Button variant=\"primary\" cssOverrides={{ color: theme.colors.paper, \":hover\": { outlineColor: \"red\" } }} />",
         ");",
       ].join("\n");
 
@@ -412,7 +412,7 @@ describe("scanFile", () => {
         styles: [{
           style: { color: "oklch(0.98 0 0)", ":hover": { outlineColor: "red" } },
           line: 3,
-          column: 41,
+          column: 43,
         }],
         errors: [],
       });
@@ -421,7 +421,7 @@ describe("scanFile", () => {
     it("lets a wrapper forward props.cssOverrides to another component", () => {
       const source = `
         function SaveButton(props: { cssOverrides?: StyleObject }) {
-          return <Button color="primary" cssOverrides={props.cssOverrides} />;
+          return <Button variant="primary" cssOverrides={props.cssOverrides} />;
         }
       `;
 
@@ -431,14 +431,14 @@ describe("scanFile", () => {
     it("fails on a cssOverrides value that comes from a prop, with the file and line", () => {
       const source = [
         "function Wide(props: { w: string }) {",
-        "  return <Button color=\"primary\" cssOverrides={{ width: props.w }} />;",
+        "  return <Button variant=\"primary\" cssOverrides={{ width: props.w }} />;",
         "}",
       ].join("\n");
 
       const { errors } = scan(source);
 
       expect(errors).toHaveLength(1);
-      expect(errors[0]).toContain("can't resolve a style value at build time\n  src/Test.tsx:2:50\n  width: props.w\n");
+      expect(errors[0]).toContain("can't resolve a style value at build time\n  src/Test.tsx:2:52\n  width: props.w\n");
     });
   });
 });

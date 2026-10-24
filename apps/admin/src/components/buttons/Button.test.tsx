@@ -10,7 +10,7 @@ const classesOf = (el: HTMLElement) => el.className.split(" ");
 
 describe("<Button />", () => {
   test("a hollow button gets only the transparent background class", () => {
-    const { getByRole } = render(() => <Button color="primary" hollow>Save</Button>);
+    const { getByRole } = render(() => <Button variant="primary" hollow>Save</Button>);
     const classes = classesOf(getByRole("button"));
 
     expect(classes).toContain(css({ backgroundColor: "transparent" }));
@@ -20,7 +20,7 @@ describe("<Button />", () => {
   test("cssOverrides beat the variant styles", () => {
     const { getByRole } = render(() => (
       <Button
-        color="primary"
+        variant="primary"
         hollow
         cssOverrides={{ color: theme.colors.tertiary, ":hover": { outlineColor: theme.colors.tertiary } }}
       >
@@ -40,7 +40,7 @@ describe("<Button />", () => {
   // The disabled styles set ":disabled" backgroundColor, and the loading styles set the ":disabled" background
   // shorthand later, so the shorthand replaces it.
   test("a loading button's disabled background replaces the disabled background color", () => {
-    const { getByRole } = render(() => <Button color="primary" isLoading>Save</Button>);
+    const { getByRole } = render(() => <Button variant="primary" isLoading>Save</Button>);
     const classes = classesOf(getByRole("button"));
 
     expect(classes).toContain(css({ ":disabled": { background: "linear-gradient(currentColor 0 0) 0 100%/0% 3px no-repeat" } }));
@@ -51,7 +51,7 @@ describe("<Button />", () => {
 
   test("a width prop and a cssOverrides width keep the override", () => {
     const { getByRole } = render(() => (
-      <Button color="primary" width="100%" cssOverrides={{ width: "auto" }}>Save</Button>
+      <Button variant="primary" width="100%" cssOverrides={{ width: "auto" }}>Save</Button>
     ));
     const classes = classesOf(getByRole("button"));
 

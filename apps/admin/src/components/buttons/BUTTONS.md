@@ -5,11 +5,11 @@
 ## Example usage
 
 ```tsx
-import { Button, EColors, ESizes } from "@/components";
+import { Button } from "@/components";
 
 <Button
-  colors={EColors.SECONDARY}
-  size={ESizes.MD}
+  variant="secondary"
+  size="md"
 >
   Secondary Button
 </Button>
@@ -29,16 +29,16 @@ import { Button, EColors, ESizes } from "@/components";
 import { Button, EColors, EWidth } from "@/components";
 
 <Button>Primary (default)</Button>
-<Button colors={EColors.SECONDARY}>Secondary</Button>
-<Button colors={EColors.DANGER}>Danger</Button>
-<Button colors={EColors.SUCCESS}>Success</Button>
-<Button colors={EColors.WARNING}>Warning</Button>
-<Button colors={EColors.INFO}>Info</Button>
-<Button colors={EColors.TERTIARY}>Tertiary</Button>
+<Button variant="secondary">Secondary</Button>
+<Button variant="danger">Danger</Button>
+<Button variant="success">Success</Button>
+<Button variant="warning">Warning</Button>
+<Button variant="info">Info</Button>
+<Button variant="tertiary">Tertiary</Button>
 
 <Button hollow>Primary Hollow</Button>
-<Button colors={EColors.SECONDARY} hollow>Secondary Hollow</Button>
-<Button colors={EColors.WHITE} hollow>White Hollow</Button>
+<Button variant="secondary" hollow>Secondary Hollow</Button>
+<Button variant="white" hollow>White Hollow</Button>
 
 <Button width={EWidth.Full}>Full width</Button>
 ```
@@ -50,7 +50,7 @@ import { Button, EColors, EWidth } from "@/components";
 `EColors.WHITE` is a white button with no visible border — the border effect comes from the `shadow.button` token already applied in `buttonBase`. Background color shifts on hover and active give tactile feedback.
 
 ```tsx
-<Button colors={EColors.WHITE}>Continue with Email</Button>
+<Button variant="white">Continue with Email</Button>
 ```
 
 | State   | Background     |
@@ -120,43 +120,39 @@ const [isSaving, setIsSaving] = createSignal(false);
 
 <br />
 
-## Colors & sizes
-
-Use a preset from `EColors`:
+## Variants & Sizes
 
 ```tsx
-import { Button, EColors } from "@/components";
+import { Button } from "@/components";
 
-<Button colors={EColors.PRIMARY}>Primary</Button>
-<Button colors={EColors.SECONDARY}>Secondary</Button>
-<Button colors={EColors.TERTIARY}>Tertiary</Button>
-<Button colors={EColors.SUCCESS}>Success</Button>
-<Button colors={EColors.DANGER}>Danger</Button>
-<Button colors={EColors.INFO}>Info</Button>
-<Button colors={EColors.WARNING}>Warning</Button>
-<Button colors={EColors.WHITE}>White</Button>
+<Button variant="primary">Primary</Button>
+<Button variant="secondary">Secondary</Button>
+<Button variant="tertiary">Tertiary</Button>
+<Button variant="success">Success</Button>
+<Button variant="danger">Danger</Button>
+<Button variant="info">Info</Button>
+<Button variant="warning">Warning</Button>
+<Button variant="white">White</Button>
 ```
 
-Use a preset from `ESizes`:
-
 ```tsx
-import { Button, ESizes } from "@/components";
+import { Button } from "@/components";
 
-<Button size={ESizes.XS}>Extra Small</Button>
-<Button size={ESizes.SM}>Small</Button>
-<Button size={ESizes.MD}>Medium (default)</Button>
-<Button size={ESizes.LG}>Large</Button>
-<Button size={ESizes.XL}>Extra Large</Button>
+<Button size="xs">Extra Small</Button>
+<Button size="sm">Small</Button>
+<Button size="md">Medium (default)</Button>
+<Button size="lg">Large</Button>
+<Button size="xl">Extra Large</Button>
 ```
 
 Icon button sizes use equal padding on all sides to produce a square button:
 
 ```tsx
-<Button size={ESizes.XS_ICON}><MyIcon /></Button>
-<Button size={ESizes.SM_ICON}><MyIcon /></Button>
-<Button size={ESizes.MD_ICON}><MyIcon /></Button>
-<Button size={ESizes.LG_ICON}><MyIcon /></Button>
-<Button size={ESizes.XL_ICON}><MyIcon /></Button>
+<Button size="xsIcon"><MyIcon /></Button>
+<Button size="smIcon"><MyIcon /></Button>
+<Button size="mdIcon"><MyIcon /></Button>
+<Button size="lgIcon"><MyIcon /></Button>
+<Button size="xlIcon"><MyIcon /></Button>
 ```
 
 <br />

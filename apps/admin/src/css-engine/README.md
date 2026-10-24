@@ -126,7 +126,7 @@ class={css(
 
 `css()` merges its arguments with JavaScript spread rules, one level deep. A later top-level property replaces the earlier value, and a `:` or `@` object is spread into the earlier one. The element gets one class per condition and property, so the stylesheet order doesn't decide which value wins.
 
-This table shows the merge for `<Button color="primary" hollow cssOverrides={{ color: theme.colors.tertiary, ":hover": { outlineColor: theme.colors.tertiary } }}>`. Each row is a key and each column is an argument. The result is the one class the button gets for that key.
+This table shows the merge for `<Button variant="primary" hollow cssOverrides={{ color: theme.colors.tertiary, ":hover": { outlineColor: theme.colors.tertiary } }}>`. Each row is a key and each column is an argument. The result is the one class the button gets for that key.
 
 | Key | btnBaseStyles | primary | hollow | overrides | Result |
 |---|---|---|---|---|---|
@@ -194,7 +194,7 @@ The loading button is the real case. `btnBaseStyles` sets `":disabled"` to the d
 Atomic classes are in the `atomic-classes` layer, above the global styles, so a global selector such as `tbody tr:last-child` can't beat a class. Breakpoint rules always come after plain rules (see [Layers](#layers)). So a parent's plain `width` in `cssOverrides` doesn't beat a component's `@md` width on screens where `@md` matches. To override it, the parent sets `@md` too:
 
 ```tsx
-<Button color="primary" cssOverrides={{ width: "auto", "@md": { width: "auto" } }}>Save</Button>
+<Button variant="primary" cssOverrides={{ width: "auto", "@md": { width: "auto" } }}>Save</Button>
 ```
 
 ### Why components pass cssOverrides last
@@ -225,7 +225,7 @@ The values aren't unknown. They're written as a literal in the parent's file:
 
 ```tsx
 // SomePage.tsx
-<Button color="primary" cssOverrides={{ width: "auto" }}>Save</Button>
+<Button variant="primary" cssOverrides={{ width: "auto" }}>Save</Button>
 ```
 
 When the scanner reads `SomePage.tsx`, it finds the `cssOverrides={{...}}` attribute, resolves `width: "auto"`, and generates `width_auto` right there. It doesn't need to know which component receives the prop or what that component does with it.

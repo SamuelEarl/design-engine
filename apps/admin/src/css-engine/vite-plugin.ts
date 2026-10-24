@@ -206,6 +206,9 @@ export function cssEnginePlugin({
   let runtimeModule = emptyRuntimeModule;
   // The newest build, so the virtual module's load waits for it.
   let latestBuild: Promise<void> = Promise.resolve();
+  // True after hotUpdate held back Vite's update because a rebuild failed. The browser then has older code than
+  // the files on disk, so the save that fixes the build reloads the page.
+  let heldBackUpdate = false;
 
   function isStyleModule(file: string): boolean {
     return matchesGlob(relative(config.root, file), styleModulesGlob);
@@ -302,6 +305,17 @@ export function cssEnginePlugin({
       const before = runtimeModule;
       latestBuild = writeCSS();
       await latestBuild;
+      // writeCSS sent the build error to the overlay, and Vite's client clears the overlay on every update. So the
+      // hook sends no update, and the browser keeps the last good code while the overlay shows the error.
+      if (lastError) {
+        heldBackUpdate = true;
+        return [];
+      }
+      if (heldBackUpdate) {
+        heldBackUpdate = false;
+        devServer?.ws.send({ type: "full-reload" });
+        return [];
+      }
       if (runtimeModule === before) return;
       const runtime = this.environment.moduleGraph.getModuleById(resolvedRuntimeModuleId);
       // No browser has loaded the virtual module yet, so there is nothing to update.
