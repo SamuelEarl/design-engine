@@ -483,23 +483,6 @@ The type tests are in `types.test-d.ts`. Vitest runs them through `tsc` because 
 
 Fonts follow the same rule as style objects: TypeScript that mirrors CSS one-to-one.
 
-### The CSS being generated
-
-A browser loads a custom font through an `@font-face` rule:
-
-```css
-@font-face {
-  font-family: 'Inter Variable';
-  font-style: normal;
-  font-weight: 100 900;          /* variable font: every weight in one file */
-  font-display: swap;            /* show fallback text until the font loads */
-  src: url(./files/inter-latin-wght-normal.woff2) format('woff2-variations');
-  unicode-range: U+0000-00FF, U+0131, ...;   /* only download for these characters */
-}
-```
-
-Fontsource packages split a font into one file per alphabet (latin, latin-ext, cyrillic, greek, ...). The `unicode-range` descriptor tells the browser to download a file only when the page uses those characters. Each file needs its own `@font-face` rule.
-
 ### Declaring a font in theme.ts
 
 Each `@font-face` rule is an object with camelCase descriptor keys. csstype's `AtRule.FontFace` type catches key typos in the editor.
@@ -567,6 +550,23 @@ const fontFamilies = {
 The build doesn't check that a `src` file exists. Vite leaves a path it can't resolve unchanged and logs a warning.
 
 Fontsource packages stay installed only as the source of the font files. Do not also import them in `App.tsx`, or the font is declared twice.
+
+### The CSS being generated
+
+A browser loads a custom font through an `@font-face` rule:
+
+```css
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-weight: 100 900;          /* variable font: every weight in one file */
+  font-display: swap;            /* show fallback text until the font loads */
+  src: url(./files/inter-latin-wght-normal.woff2) format('woff2-variations');
+  unicode-range: U+0000-00FF, U+0131, ...;   /* only download for these characters */
+}
+```
+
+Fontsource packages split a font into one file per alphabet (latin, latin-ext, cyrillic, greek, ...). The `unicode-range` descriptor tells the browser to download a file only when the page uses those characters. Each file needs its own `@font-face` rule.
 
 ## Adding a new pseudo-state
 
