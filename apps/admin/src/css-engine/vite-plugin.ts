@@ -4,10 +4,12 @@ import { runnerImport } from "vite";
 import type { ErrorPayload, Plugin, ResolvedConfig, ViteDevServer } from "vite";
 import { theme } from "./theme";
 import { global } from "./global";
-import { buildCSS } from "./builder";
+import { buildCSS, buildRuntimeData } from "./builder";
+import type { RuntimeData } from "./builder";
 import { isConditionKey } from "./engine";
-import { buildShorthandTable, serializeShorthandTable } from "./shorthands";
 import { scanFile } from "./scanner";
+import { missingClassEvent } from "./dev-events";
+import type { MissingClassData } from "./dev-events";
 import type { StyleObject } from "./types";
 
 // An object is a style if it has a CSS property with a string value, or a ":" or "@" key.
@@ -67,6 +69,7 @@ async function loadStyleModules(
       root: config.root,
       resolve: { alias: config.resolve.alias },
       logLevel: "silent",
+      plugins: [emptyRuntimeModulePlugin],
     });
     return { file, module, dependencies };
   }));
@@ -135,6 +138,39 @@ function scanSources(
   return styles;
 }
 
+// The module css() imports in the browser. It holds the class list for the dev check and the shorthand table
+// entries for the shorthands in use. The module exports plain literals, so a production build can drop the class
+// list, because only a dev-only branch reads it.
+const runtimeModuleId = "virtual:css-engine";
+const resolvedRuntimeModuleId = `\0${runtimeModuleId}`;
+
+function serializeRuntimeModule({ classNames, shorthands }: RuntimeData): string {
+  return [
+    `export const classNames = ${JSON.stringify(classNames)};`,
+    `export const shorthands = ${JSON.stringify(shorthands)};`,
+    "",
+  ].join("\n");
+}
+
+// The virtual module text with no classes and no shorthands.
+const emptyRuntimeModule = serializeRuntimeModule({ classNames: [], shorthands: {} });
+
+// The resolveId hook for the virtual module. The \0 prefix tells other plugins not to process it.
+function resolveRuntimeModuleId(id: string): string | undefined {
+  if (id === runtimeModuleId) return resolvedRuntimeModuleId;
+}
+
+// index.ts imports css.ts, which imports the virtual module. runnerImport doesn't run this plugin, so it gets an
+// empty virtual module. The scanner reads only `theme` and `elementStyles` from index.ts, so the build never
+// calls that css().
+const emptyRuntimeModulePlugin: Plugin = {
+  name: "css-engine:empty-runtime-module",
+  resolveId: resolveRuntimeModuleId,
+  load(id: string) {
+    if (id === resolvedRuntimeModuleId) return emptyRuntimeModule;
+  },
+};
+
 // Skips the write when the text is the same, so a dev start doesn't make Vite reload the modules that import
 // the file.
 function writeIfChanged(path: string, text: string): void {
@@ -159,7 +195,6 @@ export function cssEnginePlugin({
 }: CSSEngineOptions = {}): Plugin {
   let config: ResolvedConfig;
   let outPath: string;
-  let shorthandsPath: string;
   let devServer: ViteDevServer | undefined;
   // The last dev build error. Each browser that connects gets it, so the overlay shows it after a reload.
   let lastError: ErrorPayload["err"] | undefined;
@@ -167,6 +202,10 @@ export function cssEnginePlugin({
   let buildCount = 0;
   // The files the style modules imported in the last build, such as theme.ts. Saving one changes the CSS.
   let styleDependencies = new Set<string>();
+  // The virtual module text from the last good build. Until a build succeeds, the class list is empty.
+  let runtimeModule = emptyRuntimeModule;
+  // The newest build, so the virtual module's load waits for it.
+  let latestBuild: Promise<void> = Promise.resolve();
 
   function isStyleModule(file: string): boolean {
     return matchesGlob(relative(config.root, file), styleModulesGlob);
@@ -181,7 +220,7 @@ export function cssEnginePlugin({
   // terminal and Vite's error overlay instead, so the server stays up. Vitest runs with command "serve",
   // so the mode check keeps tests failing. Saving theme.ts or global.ts restarts the server, because
   // vite.config.ts imports them, so this runs in buildStart. Saving a style module only triggers the
-  // file watcher below.
+  // hotUpdate hook below.
   async function writeCSS(): Promise<void> {
     const build = ++buildCount;
     try {
@@ -194,9 +233,10 @@ export function cssEnginePlugin({
         .map(toPosixPath)
         .filter(isScanned)
         .sort();
-      const inlineStyles = scanSources(config, sources, modules);
+      const allStyles = { ...styles, ...scanSources(config, sources, modules) };
       // Skips an unchanged write, so saving a file with no style changes doesn't send a CSS update.
-      writeIfChanged(outPath, buildCSS({ theme, global, styles: { ...styles, ...inlineStyles } }));
+      writeIfChanged(outPath, buildCSS({ theme, global, styles: allStyles }));
+      runtimeModule = serializeRuntimeModule(buildRuntimeData({ theme, styles: allStyles }));
       lastError = undefined;
     }
     catch (thrown) {
@@ -215,18 +255,22 @@ export function cssEnginePlugin({
     configResolved(resolvedConfig: ResolvedConfig) {
       config = resolvedConfig;
       outPath = resolve(config.root, "src/css-engine/css/generated.css");
-      shorthandsPath = resolve(config.root, "src/css-engine/shorthands.generated.ts");
       if (!existsSync(outPath)) {
         writeFileSync(outPath, "/* generated */\n", "utf-8");
       }
     },
 
-    // css() imports the shorthand table from shorthands.generated.ts, so the browser never loads mdn-data.
-    // The table only changes with mdn-data or shorthands.ts, and changing shorthands.ts restarts the server,
-    // so the file watcher doesn't rewrite it.
     async buildStart() {
-      writeIfChanged(shorthandsPath, serializeShorthandTable(buildShorthandTable()));
-      await writeCSS();
+      latestBuild = writeCSS();
+      await latestBuild;
+    },
+
+    resolveId: resolveRuntimeModuleId,
+
+    async load(id: string) {
+      if (id !== resolvedRuntimeModuleId) return;
+      await latestBuild;
+      return runtimeModule;
     },
 
     configureServer(server) {
@@ -234,16 +278,35 @@ export function cssEnginePlugin({
       server.ws.on("vite:client:connect", (_data, client) => {
         if (lastError) client.send({ type: "error", err: lastError });
       });
-      // A new or deleted style module or source file changes the CSS too, not only a saved one. The glob check
-      // also covers a style module whose last build failed, because it isn't in styleDependencies. Saving any
-      // other file doesn't rebuild.
-      for (const event of ["add", "change", "unlink"] as const) {
-        server.watcher.on(event, (file: string) => {
-          if (isStyleModule(file) || styleDependencies.has(file) || isScanned(toRootPath(config.root, file))) {
-            void writeCSS();
-          }
-        });
-      }
+      server.ws.on(missingClassEvent, (data: MissingClassData, client) => {
+        // When the last build failed, the class list may be empty, so css() reports classes that do have rules.
+        // The build error is the real cause, so the overlay keeps it.
+        if (lastError) {
+          client.send({ type: "error", err: lastError });
+          return;
+        }
+        config.logger.error(data.message);
+        client.send({ type: "error", err: { message: data.message, stack: data.stack, plugin: "css-engine" } });
+      });
+    },
+
+    // Rebuilds when a style module or a scanned source file is added, saved, or deleted, or when a file that a
+    // style module imports is saved. The glob check also covers a style module whose last build failed, because
+    // it isn't in styleDependencies. Saving any other file doesn't rebuild. Vite waits for this hook before it
+    // sends the update. When the class list changed, the virtual module goes first in the update, so the browser
+    // has the new list before the saved component runs again and css() checks its classes. The generated.css
+    // write sends its own CSS-only update.
+    async hotUpdate({ file, modules }) {
+      if (this.environment.name !== "client") return;
+      if (!isStyleModule(file) && !styleDependencies.has(file) && !isScanned(toRootPath(config.root, file))) return;
+      const before = runtimeModule;
+      latestBuild = writeCSS();
+      await latestBuild;
+      if (runtimeModule === before) return;
+      const runtime = this.environment.moduleGraph.getModuleById(resolvedRuntimeModuleId);
+      // No browser has loaded the virtual module yet, so there is nothing to update.
+      if (!runtime) return;
+      return [runtime, ...modules];
     },
   };
 }

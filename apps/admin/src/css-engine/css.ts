@@ -1,84 +1,115 @@
+import { classNames, shorthands } from "virtual:css-engine";
+import { missingClassEvent } from "./dev-events";
+import type { MissingClassData } from "./dev-events";
 import { createEngine, isConditionKey } from "./engine";
-import { shorthands } from "./shorthands.generated";
+import type { ShorthandTable } from "./engine";
 import { theme } from "./theme";
 import type { ClassNames, StyleObject } from "./types";
 
 // css() skips a falsy argument, so `condition && styles` works.
 type CSSArgument = StyleObject | false | null | undefined;
 
-const { generateAtomicRules, sortRules } = createEngine(theme, shorthands);
+export type CreateCSSOptions = {
+  // The shorthand table entries the merge uses to drop the longhands a shorthand covers.
+  shorthands: ShorthandTable;
+  // Every class with a rule in generated.css. When given, css() throws in dev on a class that isn't in it.
+  classNames?: ReadonlySet<string>;
+};
 
-let styleEl: HTMLStyleElement | null = null;
-const injected = new Set<string>();
+// Returns a css() that merges its arguments and returns one class per condition and property. It writes no
+// CSS, because generated.css already has a rule for every class the build found.
+export function createCSS({ shorthands, classNames }: CreateCSSOptions): (...args: CSSArgument[]) => ClassNames {
+  const { generateAtomicRules } = createEngine(theme, shorthands);
 
-function getStyleEl(): HTMLStyleElement {
-  if (!styleEl) {
-    styleEl = document.createElement("style");
-    document.head.appendChild(styleEl);
+  // If `key` is a shorthand, removes from `target` every longhand it covers, so the shorthand replaces the
+  // earlier longhands as it would in plain CSS. A longhand never removes a shorthand, because the shorthand still
+  // sets the other longhands. ":" and "@" keys are never shorthands, so they remove nothing.
+  function dropCoveredLonghands(target: Record<string, unknown>, key: string): void {
+    if (!Object.hasOwn(shorthands, key)) return;
+    for (const longhand of shorthands[key]) delete target[longhand];
   }
-  return styleEl;
-}
 
-// If `key` is a shorthand, removes from `target` every longhand it covers, so the shorthand replaces the
-// earlier longhands as it would in plain CSS. A longhand never removes a shorthand, because the shorthand still
-// sets the other longhands. ":" and "@" keys are never shorthands, so they remove nothing.
-function dropCoveredLonghands(target: Record<string, unknown>, key: string): void {
-  if (!Object.hasOwn(shorthands, key)) return;
-  for (const longhand of shorthands[key]) delete target[longhand];
-}
-
-// Copies each key of `source` into `target` in key order, after dropping the longhands it covers. It skips a
-// value of undefined or null, so that key never replaces or drops an earlier value.
-function assignDeclarations(target: Record<string, unknown>, source: object): void {
-  for (const [key, value] of Object.entries(source)) {
-    if (value === undefined || value === null) continue;
-    dropCoveredLonghands(target, key);
-    target[key] = value;
-  }
-}
-
-// Merges the arguments with JavaScript spread rules, one level deep. A top-level CSS property from a later
-// argument replaces the earlier value. The merge spreads a condition object into the earlier one, so
-// overriding `":hover"` `outlineColor` keeps the other `":hover"` properties. The merge skips a value of
-// undefined or null at both levels, so it never replaces an earlier value. It copies keys in argument order and
-// then key order, and a shorthand drops the longhands that came before it, from earlier arguments or earlier
-// in the same argument, separately for each condition. This follows StyleX's application-order mode.
-function mergeStyles(args: CSSArgument[]): StyleObject {
-  const merged: Record<string, unknown> = {};
-  for (const arg of args) {
-    if (!arg) continue;
-    for (const [key, value] of Object.entries(arg)) {
+  // Copies each key of `source` into `target` in key order, after dropping the longhands it covers. It skips a
+  // value of undefined or null, so that key never replaces or drops an earlier value.
+  function assignDeclarations(target: Record<string, unknown>, source: object): void {
+    for (const [key, value] of Object.entries(source)) {
       if (value === undefined || value === null) continue;
-      if (isConditionKey(key)) {
-        const condition = { ...(merged[key] as object) };
-        assignDeclarations(condition, value as object);
-        merged[key] = condition;
-      }
-      else {
-        dropCoveredLonghands(merged, key);
-        merged[key] = value;
-      }
-    }
-  }
-  return merged as StyleObject;
-}
-
-// Merges the arguments and returns one class per condition and property.
-export function css(...args: CSSArgument[]): ClassNames {
-  const rules = generateAtomicRules([mergeStyles(args)]);
-
-  if (typeof document !== "undefined") {
-    const el = getStyleEl();
-    // Shorthands go in before their longhands, as in the generated stylesheet. Rules that an earlier call
-    // injected keep their place, so the order only holds within one call.
-    for (const rule of sortRules([...rules])) {
-      if (!injected.has(rule.cls)) {
-        const decl = `${rule.selector}{${rule.property}:${rule.value}}`;
-        el.textContent += rule.mediaQuery ? `${rule.mediaQuery}{${decl}}` : decl;
-        injected.add(rule.cls);
-      }
+      dropCoveredLonghands(target, key);
+      target[key] = value;
     }
   }
 
-  return rules.map(rule => rule.cls).join(" ") as ClassNames;
+  // Merges the arguments with JavaScript spread rules, one level deep. A top-level CSS property from a later
+  // argument replaces the earlier value. The merge spreads a condition object into the earlier one, so
+  // overriding `":hover"` `outlineColor` keeps the other `":hover"` properties. The merge skips a value of
+  // undefined or null at both levels, so it never replaces an earlier value. It copies keys in argument order and
+  // then key order, and a shorthand drops the longhands that came before it, from earlier arguments or earlier
+  // in the same argument, separately for each condition. This follows StyleX's application-order mode.
+  function mergeStyles(args: CSSArgument[]): StyleObject {
+    const merged: Record<string, unknown> = {};
+    for (const arg of args) {
+      if (!arg) continue;
+      for (const [key, value] of Object.entries(arg)) {
+        if (value === undefined || value === null) continue;
+        if (isConditionKey(key)) {
+          const condition = { ...(merged[key] as object) };
+          assignDeclarations(condition, value as object);
+          merged[key] = condition;
+        }
+        else {
+          dropCoveredLonghands(merged, key);
+          merged[key] = value;
+        }
+      }
+    }
+    return merged as StyleObject;
+  }
+
+  return (...args) => {
+    const classes = generateAtomicRules([mergeStyles(args)]).map(rule => rule.cls);
+
+    // A class with no rule means the build couldn't read this call, usually because a value is only known at
+    // runtime. The page would show the element unstyled, so css() throws instead. It checks the classes left
+    // after the merge, because only those reach the page. A production build replaces import.meta.env.DEV with
+    // false, so it drops this branch and the error text.
+    const missing = import.meta.env.DEV && classNames && classes.find(cls => !classNames.has(cls));
+    if (missing) {
+      const call = args.map(arg => (arg ? JSON.stringify(arg) : String(arg))).join(", ");
+      const message = [
+        `css-engine: class "${missing}" has no rule in the generated stylesheet.`,
+        `  css(${call})`,
+        "  See \"Dynamic values\" in src/css-engine/README.md.",
+      ].join("\n");
+      const error = new Error(message);
+      // Sent before the throw, so the error shows in Vite's error overlay. See dev-events.ts.
+      const data: MissingClassData = { message, stack: error.stack ?? "" };
+      import.meta.hot?.send(missingClassEvent, data);
+      throw error;
+    }
+
+    return classes.join(" ") as ClassNames;
+  };
 }
+
+// The app's css() reads the class list and the shorthand entries from the plugin's virtual module. It keeps its
+// own copies, so a dev update can refill them in place without making every module that imports css() reload.
+const runtimeShorthands: ShorthandTable = { ...shorthands };
+
+// The check runs only in dev. A production build replaces import.meta.env.DEV with false, so it drops the class
+// list. Vitest runs with DEV true in mode "test". The scanner skips test files, so the styles a
+// component test passes have no rule, and the check would throw. css.test.ts tests the check through createCSS.
+const devClassNames = import.meta.env.DEV && import.meta.env.MODE !== "test" ? new Set(classNames) : undefined;
+
+if (import.meta.hot) {
+  import.meta.hot.accept("virtual:css-engine", (mod) => {
+    if (!mod) return;
+    if (devClassNames) {
+      devClassNames.clear();
+      for (const cls of mod.classNames as string[]) devClassNames.add(cls);
+    }
+    for (const key of Object.keys(runtimeShorthands)) delete runtimeShorthands[key];
+    Object.assign(runtimeShorthands, mod.shorthands);
+  });
+}
+
+export const css = createCSS({ shorthands: runtimeShorthands, classNames: devClassNames });

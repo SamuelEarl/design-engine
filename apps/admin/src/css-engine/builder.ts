@@ -1,7 +1,7 @@
 import { collectGlobalRules, collectKeyframes, createEngine, serializeGlobalRules, serializeKeyframes } from "./engine";
-import type { DeclarationBlock, EngineTheme, KeyframesBlock } from "./engine";
+import type { DeclarationBlock, EngineTheme, KeyframesBlock, ShorthandTable } from "./engine";
 import type { GlobalStyles, Keyframes, StyleObject } from "./types";
-import { buildShorthandTable } from "./shorthands";
+import { buildShorthandTable, pickShorthands } from "./shorthands";
 import { validate } from "./validator";
 import type { Declaration, SelectorInput, ValidationError } from "./validator";
 
@@ -129,4 +129,21 @@ export function buildCSS({ theme, global, styles }: BuildInput): string {
     wrapInLayer("base", joinNonEmpty([globalCSS, keyframesCSS])),
     wrapInLayer("atomic-classes", atomicCSS),
   ]);
+}
+
+export type RuntimeData = {
+  // Every atomic class in the stylesheet. css() checks its classes against this list in dev.
+  classNames: string[];
+  // The shorthand table entries for the shorthands that appear in a rule. css() needs them to merge.
+  shorthands: ShorthandTable;
+};
+
+// Returns the data css() needs in the browser for these styles. It reads the same rules as buildCSS, so every
+// class in the list has a rule in the stylesheet. It doesn't validate, because buildCSS does.
+export function buildRuntimeData({ theme, styles }: Pick<BuildInput, "theme" | "styles">): RuntimeData {
+  const rules = engineFor(theme).generateAtomicRules(Object.values(styles));
+  return {
+    classNames: [...new Set(rules.map(rule => rule.cls))],
+    shorthands: pickShorthands(shorthandTable, rules.map(rule => rule.property)),
+  };
 }

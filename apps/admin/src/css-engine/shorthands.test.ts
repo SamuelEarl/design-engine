@@ -1,7 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { buildShorthandTable, serializeShorthandTable } from "./shorthands";
-import { shorthands } from "./shorthands.generated";
+import { buildShorthandTable, pickShorthands } from "./shorthands";
 
 const table = buildShorthandTable();
 
@@ -64,13 +63,15 @@ describe("buildShorthandTable", () => {
   });
 });
 
-describe("shorthands.generated.ts", () => {
-  // The plugin rewrites the file on every build. A stale copy means the plugin didn't run after a change.
-  it("matches the table built from mdn-data", () => {
-    expect(shorthands).toEqual(table);
+describe("pickShorthands", () => {
+  it("keeps the shorthands whose CSS property is in the list, with all their longhands", () => {
+    expect(pickShorthands(table, ["margin", "border-radius", "color"])).toEqual({
+      margin: table.margin,
+      borderRadius: table.borderRadius,
+    });
   });
 
-  it("round-trips through serializeShorthandTable", () => {
-    expect(serializeShorthandTable(table)).toContain(`"margin": ${JSON.stringify(table.margin)},`);
+  it("returns an empty table when no property is a shorthand", () => {
+    expect(pickShorthands(table, ["color", "margin-top"])).toEqual({});
   });
 });

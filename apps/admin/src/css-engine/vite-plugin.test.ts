@@ -3,21 +3,20 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { runnerImport, type ResolvedConfig, type ViteDevServer } from "vite";
 import { resolve } from "node:path";
 import { readFileSync, writeFileSync } from "node:fs";
-import { buildShorthandTable, serializeShorthandTable } from "./shorthands";
+import { buildShorthandTable } from "./shorthands";
 import { theme } from "./theme";
 import { collectStyles, cssEnginePlugin } from "./vite-plugin";
 
-// The plugin writes generated.css and shorthands.generated.ts. The tests check what it does with errors and
-// which files it writes, not the files themselves. globSync stays real, so the plugin finds real style modules.
-// readFileSync returns "" for the two generated files and reads every other file, so the scanner sees the real
-// source.
+// The plugin writes generated.css. The tests check what it does with errors and which files it writes, not the
+// file itself. globSync stays real, so the plugin finds real style modules. readFileSync returns "" for
+// generated.css and reads every other file, so the scanner sees the real source.
 vi.mock("node:fs", async (importOriginal) => {
   const fs = await importOriginal<typeof import("node:fs")>();
   return {
     ...fs,
     existsSync: vi.fn(() => true),
     readFileSync: vi.fn((path: string, ...rest: [BufferEncoding]) =>
-      /(generated\.css|shorthands\.generated\.ts)$/.test(String(path)) ? "" : fs.readFileSync(path, ...rest)),
+      /generated\.css$/.test(String(path)) ? "" : fs.readFileSync(path, ...rest)),
     writeFileSync: vi.fn(),
   };
 });
@@ -39,8 +38,7 @@ function scanFixture(name: string): Parameters<typeof cssEnginePlugin>[0] {
   return { sourceGlob: `src/css-engine/fixtures/${name}`, sourceExclude: [] };
 }
 
-type ConnectHandler = (data: unknown, client: { send: (payload: unknown) => void }) => void;
-type FileHandler = (file: string) => void;
+type WsHandler = (data: unknown, client: { send: (payload: unknown) => void }) => void;
 
 function fakeConfig(command: "serve" | "build", mode: string) {
   // The "@" alias from vite.config.ts, in the array form Vite resolves it to.
@@ -49,23 +47,16 @@ function fakeConfig(command: "serve" | "build", mode: string) {
 }
 
 function fakeServer() {
-  const connectHandlers: ConnectHandler[] = [];
-  const fileHandlers: Record<string, FileHandler[]> = {};
+  const wsHandlers: Record<string, WsHandler[]> = {};
   return {
-    connectHandlers,
-    // Calls the plugin's watcher handlers, as if Vite saw this file event.
-    emitFileEvent(event: string, file: string): void {
-      for (const handler of fileHandlers[event] ?? []) handler(file);
+    // Calls the plugin's handlers for a custom event, as if this browser sent it.
+    emitWsEvent(event: string, data: unknown, client: { send: (payload: unknown) => void }): void {
+      for (const handler of wsHandlers[event] ?? []) handler(data, client);
     },
     ws: {
       send: vi.fn(),
-      on: vi.fn((event: string, handler: ConnectHandler) => {
-        if (event === "vite:client:connect") connectHandlers.push(handler);
-      }),
-    },
-    watcher: {
-      on: vi.fn((event: string, handler: FileHandler) => {
-        (fileHandlers[event] ??= []).push(handler);
+      on: vi.fn((event: string, handler: WsHandler) => {
+        (wsHandlers[event] ??= []).push(handler);
       }),
     },
   };
@@ -76,11 +67,39 @@ async function startPlugin(
   config: ReturnType<typeof fakeConfig>,
   server?: ReturnType<typeof fakeServer>,
   options: Parameters<typeof cssEnginePlugin>[0] = { styleModulesGlob: badModulesGlob },
-): Promise<void> {
+): Promise<ReturnType<typeof cssEnginePlugin>> {
   const plugin = cssEnginePlugin(options);
   (plugin.configResolved as (config: ResolvedConfig) => void)(config as unknown as ResolvedConfig);
   if (server) (plugin.configureServer as (server: ViteDevServer) => void)(server as unknown as ViteDevServer);
   await (plugin.buildStart as () => Promise<void>)();
+  return plugin;
+}
+
+const resolvedRuntimeModuleId = "\0virtual:css-engine";
+// Stands in for the virtual module's entry in the client module graph.
+const runtimeModuleNode = { id: resolvedRuntimeModuleId };
+
+type HotUpdate = (options: { file: string; modules: unknown[]; type: string }) => Promise<unknown[] | undefined>;
+
+// Calls the plugin's hotUpdate hook as Vite does when a file is created, saved, or deleted. The virtual module is
+// in the module graph, as it is once a browser has loaded the page.
+function hotUpdate(
+  plugin: ReturnType<typeof cssEnginePlugin>,
+  file: string,
+  { type = "update", modules = [] as unknown[], environment = "client" } = {},
+): Promise<unknown[] | undefined> {
+  const getModuleById = (id: string) => (id === resolvedRuntimeModuleId ? runtimeModuleNode : undefined);
+  const context = { environment: { name: environment, moduleGraph: { getModuleById } } };
+  return (plugin.hotUpdate as HotUpdate).call(context, { file, modules, type });
+}
+
+// Loads the virtual module and reads its two exports.
+async function loadRuntimeModule(
+  plugin: ReturnType<typeof cssEnginePlugin>,
+): Promise<{ classNames: string[]; shorthands: Record<string, string[]> }> {
+  const text = String(await (plugin.load as (id: string) => Promise<string>)(resolvedRuntimeModuleId));
+  const read = (name: string) => JSON.parse(new RegExp(`^export const ${name} = (.*);$`, "m").exec(text)![1]);
+  return { classNames: read("classNames"), shorthands: read("shorthands") };
 }
 
 // The text the plugin wrote to generated.css.
@@ -99,7 +118,7 @@ describe("cssEnginePlugin", () => {
       const config = fakeConfig("serve", "development");
       const server = fakeServer();
 
-      await expect(startPlugin(config, server)).resolves.toBeUndefined();
+      await expect(startPlugin(config, server)).resolves.toBeDefined();
       expect(config.logger.error).toHaveBeenCalledWith(expect.stringContaining("width: 10pxx"));
       expect(server.ws.send).toHaveBeenCalledWith({
         type: "error",
@@ -112,7 +131,7 @@ describe("cssEnginePlugin", () => {
       await startPlugin(fakeConfig("serve", "development"), server);
       const client = { send: vi.fn() };
 
-      for (const handler of server.connectHandlers) handler(undefined, client);
+      server.emitWsEvent("vite:client:connect", undefined, client);
 
       expect(client.send).toHaveBeenCalledWith({
         type: "error",
@@ -120,70 +139,168 @@ describe("cssEnginePlugin", () => {
       });
     });
 
-    // A new or deleted style module changes the CSS, so the plugin rebuilds on those events as well as on a save.
-    it.each(["add", "change", "unlink"])("rebuilds when a style module fires %s", async (event) => {
+    it("logs a missing class that css() reports and sends it back to that browser's error overlay", async () => {
+      const config = fakeConfig("serve", "development");
+      const server = fakeServer();
+      await startPlugin(config, server, defaultGlob);
+      const client = { send: vi.fn() };
+      const message = "css-engine: class \"width_[37%]\" has no rule in the generated stylesheet.";
+
+      server.emitWsEvent("css-engine:missing-class", { message, stack: "Error: at App.tsx" }, client);
+
+      expect(config.logger.error).toHaveBeenCalledWith(message);
+      expect(client.send).toHaveBeenCalledWith({
+        type: "error",
+        err: { message, stack: "Error: at App.tsx", plugin: "css-engine" },
+      });
+    });
+
+    // When the first build fails, the class list stays empty, so every css() call reports a missing class. The
+    // overlay keeps the build error, because that error is the real cause.
+    it("sends the build error instead of a missing class while the last build failed", async () => {
       const config = fakeConfig("serve", "development");
       const server = fakeServer();
       await startPlugin(config, server);
+      vi.mocked(config.logger.error).mockClear();
+      const client = { send: vi.fn() };
+      const message = "css-engine: class \"width_[37%]\" has no rule in the generated stylesheet.";
+
+      server.emitWsEvent("css-engine:missing-class", { message, stack: "Error: at App.tsx" }, client);
+
+      expect(config.logger.error).not.toHaveBeenCalled();
+      expect(client.send).toHaveBeenCalledTimes(1);
+      expect(client.send).toHaveBeenCalledWith({
+        type: "error",
+        err: expect.objectContaining({ message: expect.stringContaining("width: 10pxx") }),
+      });
+    });
+
+    // A new or deleted style module changes the CSS, so the plugin rebuilds on those events as well as on a save.
+    it.each(["create", "update", "delete"])("rebuilds when a style module fires %s", async (type) => {
+      const config = fakeConfig("serve", "development");
+      const plugin = await startPlugin(config, fakeServer());
       vi.clearAllMocks();
 
-      server.emitFileEvent(event, `${root}/src/css-engine/fixtures/bad.fixture.ts`);
+      await hotUpdate(plugin, `${root}/src/css-engine/fixtures/bad.fixture.ts`, { type });
 
-      await vi.waitFor(() => expect(config.logger.error).toHaveBeenCalledWith(expect.stringContaining("width: 10pxx")));
+      expect(config.logger.error).toHaveBeenCalledWith(expect.stringContaining("width: 10pxx"));
     });
 
     it("rebuilds when a file that a style module imports is saved", async () => {
-      const server = fakeServer();
-      await startPlugin(fakeConfig("serve", "development"), server, defaultGlob);
+      const plugin = await startPlugin(fakeConfig("serve", "development"), fakeServer(), defaultGlob);
       vi.clearAllMocks();
 
       // elements.styles.ts imports theme.ts.
-      server.emitFileEvent("change", `${root}/src/css-engine/theme.ts`);
+      await hotUpdate(plugin, `${root}/src/css-engine/theme.ts`);
 
-      await vi.waitFor(() => expect(writeFileSync).toHaveBeenCalledWith(outPath, expect.any(String), "utf-8"));
+      expect(writeFileSync).toHaveBeenCalledWith(outPath, expect.any(String), "utf-8");
     });
 
     // The scanner reads every source file under src/, so saving one can change the CSS.
     it("rebuilds and reports an invalid inline value when a source file is saved", async () => {
       const config = fakeConfig("serve", "development");
-      const server = fakeServer();
-      await startPlugin(config, server, scanFixture("invalid-inline.fixture.tsx"));
+      const plugin = await startPlugin(config, fakeServer(), scanFixture("invalid-inline.fixture.tsx"));
       vi.clearAllMocks();
 
-      server.emitFileEvent("change", `${root}/src/css-engine/fixtures/invalid-inline.fixture.tsx`);
+      await hotUpdate(plugin, `${root}/src/css-engine/fixtures/invalid-inline.fixture.tsx`);
 
-      await vi.waitFor(() => expect(config.logger.error).toHaveBeenCalledWith(expect.stringContaining("height: 5emm")));
+      expect(config.logger.error).toHaveBeenCalledWith(expect.stringContaining("height: 5emm"));
     });
 
     it("doesn't rebuild when a file that is neither scanned nor imported by a style module is saved", async () => {
-      const server = fakeServer();
-      await startPlugin(fakeConfig("serve", "development"), server, defaultGlob);
+      const plugin = await startPlugin(fakeConfig("serve", "development"), fakeServer(), defaultGlob);
       vi.clearAllMocks();
 
       // The default sourceExclude skips test files.
-      server.emitFileEvent("change", `${root}/src/components/buttons/Button.test.tsx`);
+      const result = await hotUpdate(plugin, `${root}/src/components/buttons/Button.test.tsx`);
 
-      // A rebuild imports the style modules before its first await, so a skipped rebuild shows up right away.
       expect(runnerImport).not.toHaveBeenCalled();
+      expect(result).toBeUndefined();
+    });
+
+    // Vite calls hotUpdate once for each environment. The client one is enough, since the CSS is the same.
+    it("rebuilds only for the client environment", async () => {
+      const plugin = await startPlugin(fakeConfig("serve", "development"), fakeServer(), defaultGlob);
+      vi.clearAllMocks();
+
+      await hotUpdate(plugin, `${root}/src/App.tsx`, { environment: "ssr" });
+
+      expect(runnerImport).not.toHaveBeenCalled();
+    });
+
+    it("leaves Vite's update alone when the class list didn't change", async () => {
+      const plugin = await startPlugin(fakeConfig("serve", "development"), fakeServer(), defaultGlob);
+
+      const result = await hotUpdate(plugin, `${root}/src/App.tsx`, { modules: [{ id: "App.tsx" }] });
+
+      expect(result).toBeUndefined();
+    });
+
+    // The browser gets the new class list before the saved component runs again, so css() finds the new class.
+    it("puts the virtual module first in the update when the class list changed", async () => {
+      const fixture = "theme-import.fixture.tsx";
+      const plugin = await startPlugin(fakeConfig("serve", "development"), fakeServer(), scanFixture(fixture));
+      expect((await loadRuntimeModule(plugin)).classNames.some(cls => cls.startsWith("columnRuleColor_"))).toBe(true);
+      const realReadFileSync = vi.mocked(readFileSync).getMockImplementation()!;
+      vi.mocked(readFileSync).mockImplementation(((path: string, ...rest: [BufferEncoding]) =>
+        String(path).endsWith(fixture)
+          ? "import { css } from \"../css\";\nexport const Box = () => <div class={css({ width: \"12px\" })} />;\n"
+          : realReadFileSync(path, ...rest)) as typeof readFileSync);
+
+      try {
+        const appModule = { id: "theme-import.fixture.tsx" };
+        const result = await hotUpdate(plugin, `${root}/src/css-engine/fixtures/${fixture}`, { modules: [appModule] });
+
+        expect(result).toEqual([runtimeModuleNode, appModule]);
+        const { classNames } = await loadRuntimeModule(plugin);
+        expect(classNames).toContain("width_[12px]");
+        // The class from the fixture's old css() call is gone.
+        expect(classNames.filter(cls => cls.startsWith("columnRuleColor_"))).toEqual([]);
+      }
+      finally {
+        vi.mocked(readFileSync).mockImplementation(realReadFileSync);
+      }
     });
   });
 
-  describe("the shorthand table", () => {
-    const tablePath = resolve(root, "src/css-engine/shorthands.generated.ts");
-    const tableText = serializeShorthandTable(buildShorthandTable());
+  describe("the virtual module", () => {
+    it("lists every class in generated.css", async () => {
+      const plugin = await startPlugin(fakeConfig("serve", "test"), undefined, defaultGlob);
 
-    it("writes shorthands.generated.ts at build start", async () => {
-      await startPlugin(fakeConfig("serve", "development"), fakeServer());
+      const { classNames } = await loadRuntimeModule(plugin);
 
-      expect(writeFileSync).toHaveBeenCalledWith(tablePath, tableText, "utf-8");
+      // From disabledStyles in elements.styles.ts.
+      expect(classNames).toContain("pointerEvents_[none]");
+      expect(classNames.length).toBe(new Set(classNames).size);
     });
 
-    it("leaves shorthands.generated.ts alone when the table hasn't changed", async () => {
-      vi.mocked(readFileSync).mockReturnValueOnce(tableText);
+    it("has only the shorthands the app uses", async () => {
+      const plugin = await startPlugin(fakeConfig("serve", "test"), undefined, defaultGlob);
 
-      await startPlugin(fakeConfig("serve", "development"), fakeServer());
+      const { shorthands } = await loadRuntimeModule(plugin);
 
-      expect(writeFileSync).not.toHaveBeenCalledWith(tablePath, expect.anything(), expect.anything());
+      // Card.tsx sets padding. Nothing in the app sets columnRule.
+      expect(shorthands.padding).toEqual(buildShorthandTable().padding);
+      expect(shorthands).not.toHaveProperty("columnRule");
+    });
+
+    it("waits for the build that is running", async () => {
+      const plugin = cssEnginePlugin(defaultGlob);
+      (plugin.configResolved as (config: ResolvedConfig) => void)(fakeConfig("serve", "test") as unknown as ResolvedConfig);
+      const build = (plugin.buildStart as () => Promise<void>)();
+
+      const { classNames } = await loadRuntimeModule(plugin);
+
+      expect(classNames).toContain("pointerEvents_[none]");
+      await build;
+    });
+
+    it("resolves only its own id", () => {
+      const plugin = cssEnginePlugin();
+      const resolveId = plugin.resolveId as (id: string) => string | undefined;
+
+      expect(resolveId("virtual:css-engine")).toBe(resolvedRuntimeModuleId);
+      expect(resolveId("./css")).toBeUndefined();
     });
   });
 

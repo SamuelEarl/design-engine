@@ -35,11 +35,10 @@ A hand-rolled atomic CSS engine that replaces Panda CSS. It generates class name
 
 ## Files
 
-- `css.ts` — the `css()` function; the public API
+- `css.ts` holds the `css()` function, which is the public API. It returns class names and writes no CSS. `createCSS({ shorthands, classNames })` builds a `css()` from a shorthand table and, for the dev check, a class list. The exported `css()` reads both from the `virtual:css-engine` module
 - `engine.ts` — core class name and CSS generation logic; `createEngine(theme, shorthands)` binds class names and media queries to a theme, and uses the shorthand table to order rules
-- `shorthands.ts` — builds the shorthand table from the `computed` lists in `mdn-data`, plus hand-written entries for the logical longhands (`margin` covers `marginInline`) and reset-only longhands (`border` covers `borderImage`, and `font` covers `fontKerning`). It also fixes mdn-data's wrong entries for the logical border sides, and adds the longhands of `fontVariant`, `fontSynthesis`, and `whiteSpace`, which mdn-data doesn't list. It runs only in Node, so mdn-data never reaches the browser bundle
-- `shorthands.generated.ts` — the shorthand table that `css()` imports. The Vite plugin rewrites it at the start of every dev server and build; do not edit by hand
-- `builder.ts` — `buildCSS({ theme, global, styles })` returns the full generated CSS text; reads no files. `styles` is keyed by where each style came from, such as `src/css-engine/elements.styles.ts#elementSizes.md`. It validates every declaration and global selector after theme values resolve. On failure it throws one error that lists every problem. `pnpm build` then fails, and `pnpm dev` shows the error in the terminal and in Vite's error overlay
+- `shorthands.ts` builds the shorthand table from the `computed` lists in `mdn-data`, plus hand-written entries for the logical longhands (`margin` covers `marginInline`) and reset-only longhands (`border` covers `borderImage`, and `font` covers `fontKerning`). It also fixes mdn-data's wrong entries for the logical border sides, and adds the longhands of `fontVariant`, `fontSynthesis`, and `whiteSpace`, which mdn-data doesn't list. `pickShorthands` keeps the entries for the shorthands the generated rules use. It runs only in Node, so mdn-data never reaches the browser bundle
+- `builder.ts` has `buildCSS({ theme, global, styles })`, which returns the full generated CSS text and reads no files. `styles` is keyed by where each style came from, such as `src/css-engine/elements.styles.ts#elementSizes.md`. It validates every declaration and global selector after theme values resolve. On failure it throws one error that lists every problem. `pnpm build` then fails, and `pnpm dev` shows the error in the terminal and in Vite's error overlay. `buildRuntimeData({ theme, styles })` returns the class list and the shorthand entries for the `virtual:css-engine` module
 - `validator.ts` — checks declarations with the css-tree lexer and selectors with the css-tree parser. It skips custom properties and values that use `var()`, which css-tree can't match. It also catches what css-tree lets through: `!important` (not supported), `var()` not written in lowercase, a selector list ending in a comma, a combinator with no selector on one side (`a > > b`), and keyframe stops other than `from`, `to`, or 0% to 100%. Each theme breakpoint value must be a length, such as `900px` or `40rem`, because a media query rejects `auto` and percentages. The breakpoints must also use one unit and go from narrowest to widest, because breakpoint rules come out in theme order (see "Layers"). It runs only in Node, so css-tree never reaches the browser bundle
 - `scanner.ts` reads every `css()` call and `cssOverrides` attribute in a source file with the TypeScript compiler, and returns the styles they can pass with their line and column, or errors. It runs only in Node (see [Inline styles](#inline-styles))
 - `elements.styles.ts` holds the shared element styles: `disabledStyles`, `fieldStyles`, `elementSizes`, and `widthStyles`. It is a style module (see [Style modules](#style-modules))
@@ -51,7 +50,9 @@ A hand-rolled atomic CSS engine that replaces Panda CSS. It generates class name
 - `mappings.ts` holds the pseudo-selector list
 - `types.ts` holds the style types and the `ClassNames` type
 - `utils.ts` — utility functions (e.g. `serializeBoxShadow`)
-- `vite-plugin.ts` — vite plugin that loads the theme, global styles, and every style module, calls `buildCSS`, and writes `css/generated.css`. At build start it also writes `shorthands.generated.ts`, but only when the table changed. Saving `theme.ts` or `global.ts` restarts the dev server, because `vite.config.ts` imports them. Saving a style module rebuilds `generated.css` without a restart. If the build fails in dev, the server stays up, keeps the last good `generated.css`, and sends the error to every browser that connects. In `pnpm build` and `pnpm test` the error stops the run instead
+- `vite-plugin.ts` is the Vite plugin. It loads the theme, global styles, and every style module, scans the source files, calls `buildCSS`, and writes `css/generated.css`. It also serves the `virtual:css-engine` module, which exports `classNames` (every class in `generated.css`) and `shorthands` (the shorthand table entries for the shorthands in the generated rules). Saving `theme.ts` or `global.ts` restarts the dev server, because `vite.config.ts` imports them. Saving a style module or a scanned source file rebuilds `generated.css` in Vite's `hotUpdate` hook, without a restart. Vite sends a CSS-only update for the new stylesheet. When the class list changed, the new virtual module goes in the same update as the saved file. If the build fails in dev, the server stays up, keeps the last good `generated.css`, and sends the error to every browser that connects. While the last build failed, it answers a missing-class report from `css()` with the build error, because the class list may be empty. In `pnpm build` and `pnpm test` the error stops the run instead
+- `dev-events.ts` holds the name and data type of the event `css()` sends to the dev server on a missing class. `css.ts` and `vite-plugin.ts` both import it
+- `virtual-module.d.ts` holds the types for `virtual:css-engine`
 - `index.ts` — re-exports everything
 
 ## How css() works
@@ -77,7 +78,7 @@ css({ backgroundColor: colors.slate[100], paddingInline: sizes[3] })
 // → "backgroundColor_slate-100 paddingInline_size-3"
 ```
 
-The class names are injected into a single `<style>` element in `<head>`. A rule is only written once, no matter how many times the same class is generated.
+`css()` only returns class names. It writes no CSS. The build writes a rule for every class into `generated.css`, from the style modules and from the `css()` calls the scanner reads. `main.css` loads it, so the page is styled before JavaScript runs. In `pnpm dev`, `css()` throws if a class it returns has no rule. See [Dynamic values](#dynamic-values).
 
 ## Layers
 
@@ -103,7 +104,7 @@ Rules inside one group also have the same specificity, so the engine sorts each 
 - Within one condition, a shorthand comes before the shorthands and longhands it covers: `margin`, then `marginInline`, then `marginInlineStart`, and `border` before `borderColor`. See [Shorthands and longhands](#shorthands-and-longhands).
 - Other rules with the same condition keep the order in which they were first seen.
 
-`css()` still writes rules into a `<style>` element in the browser, with no layer, so on a live page those rules beat `generated.css`. Within one `css()` call it writes shorthands before longhands. The fixed order fully holds once static extraction, slice 4 of [PRD #17](https://github.com/SamuelEarl/headless-horseman-solidjs/issues/17), stops `css()` from writing CSS.
+`generated.css` is the only CSS the engine writes, so this order holds on a live page too. `css()` creates no `<style>` element.
 
 ## Merging and overrides
 
@@ -145,7 +146,7 @@ Overriding `outlineColor` under `":hover"` leaves the plain `outlineColor` and t
 
 The merge handles shorthands the same way plain CSS does when every declaration is written into one rule in argument order, and in key order within each argument. This follows the `application-order` mode of StyleX.
 
-A later shorthand drops the earlier longhands it covers, under the same condition. "Earlier" means an earlier argument, or an earlier key in the same argument. `shorthands.generated.ts` lists every longhand each shorthand covers, so `margin` covers `marginTop` and `marginInline`, and `border` covers `borderColor`, `borderTopColor`, and `borderImage`.
+A later shorthand drops the earlier longhands it covers, under the same condition. "Earlier" means an earlier argument, or an earlier key in the same argument. The shorthand table in `shorthands.ts` lists every longhand each shorthand covers, so `margin` covers `marginTop` and `marginInline`, and `border` covers `borderColor`, `borderTopColor`, and `borderImage`.
 
 ```ts
 css({ backgroundColor: "red" }, { background: "blue" })
@@ -200,6 +201,44 @@ Atomic classes are in the `atomic-classes` layer, above the global styles, so a 
 
 The last argument wins by the merge rule. `Button` passes `props.cssOverrides` last, so a parent's value beats every variant, size, and state style. Every component that accepts `cssOverrides` must do the same.
 
+### How the build finds override values
+
+The scanner in `scanner.ts` does this.
+
+#### The problem from Button's side
+
+When the scanner reads `Button.tsx`, it sees this:
+
+```tsx
+class={css(
+  btnBaseStyles,
+  ...
+  props.cssOverrides,   // what's in here?
+)}
+```
+
+`props.cssOverrides` is a prop. From inside `Button.tsx`, the scanner has no way to know what any parent will pass. If it had to work that out from Button's side, the build would have to find every place that renders `<Button>` and follow each `cssOverrides` value through the props into Button. That cross-file tracing is the hard, fragile part of static extraction, and the scanner doesn't do it.
+
+#### Generate the rules where the values are written
+
+The values aren't unknown. They're written as a literal in the parent's file:
+
+```tsx
+// SomePage.tsx
+<Button color="primary" cssOverrides={{ width: "auto" }}>Save</Button>
+```
+
+When the scanner reads `SomePage.tsx`, it finds the `cssOverrides={{...}}` attribute, resolves `width: "auto"`, and generates `width_auto` right there. It doesn't need to know which component receives the prop or what that component does with it.
+
+At runtime, Button's `css()` gets `{ width: "auto" }` as its last argument and merges it. The `width_auto` rule is already in the stylesheet, because the scanner generated it from the parent's file.
+
+So two things are true together:
+
+- In Button's file, passing a whole style object like `props.cssOverrides` to `css()` is allowed. Every value it could hold was generated wherever someone wrote it.
+- In the parent's file, the override must be scannable: a literal, a same-file `const`, or a style module export. Something like `cssOverrides={{ width: props.w }}` fails the build with the dynamic-value error. Forwarding the prop is fine, as in `<Button cssOverrides={props.cssOverrides} />` inside a wrapper component, because the original literal was generated where it was written.
+
+The dynamic-value rule applies to values inside a style object, not to a whole style object passed through a prop. That's why `props.cssOverrides` doesn't fail while `{ width: props.width }` does.
+
 ## Style modules
 
 Any file that matches the plugin's `styleModulesGlob` is a style module. The glob is relative to the Vite root and defaults to `src/**/*.styles.ts`, so a new `*.styles.ts` file needs no registration. In `pnpm dev` the plugin rebuilds the CSS when a style module is added, saved, or deleted, or when a file that a style module imports is saved. It also rebuilds when a scanned source file is added, saved, or deleted. See [Inline styles](#inline-styles). Saving any other file, such as a test, doesn't rebuild.
@@ -245,8 +284,8 @@ The scanner works out every value a style can have at build time. A style can us
 
 The scanner doesn't follow other imports or calls to helper functions. The build fails on:
 
-- A value inside a style that depends on a prop, a signal, or another runtime value. Use a CSS variable set in `style`, or a lookup object.
-- A whole style that comes from a call or a signal. A whole style from a prop, such as `props.cssOverrides`, is allowed, and so is one from props passed through Solid's `merge()` or `omit()`. See [How the build finds cssOverrides values](#how-the-build-finds-cssoverrides-values).
+- A value inside a style that depends on a prop, a signal, or another runtime value. Use a CSS variable set in `style`, or a lookup object. See [Dynamic values](#dynamic-values).
+- A whole style that comes from a call or a signal. A whole style from a prop, such as `props.cssOverrides`, is allowed, and so is one from props passed through Solid's `merge()` or `omit()`. See [How the build finds override values](#how-the-build-finds-override-values).
 - A style imported from a file that isn't a style module. Move it to a `.styles.ts` file.
 - A computed key, such as `[prop]: "red"`. Write the key out.
 
@@ -254,13 +293,88 @@ Each error names the file, line, column, and expression, and says how to fix it:
 
 ```
 css-engine: can't resolve a style value at build time
-  src/components/ProgressBar.tsx:8:28
+  src/components/ProgressBar.tsx:4:28
   width: `${pct()}%`
   The value depends on pct(), which is only known at runtime.
   Fix: use a CSS variable set in `style`, or a lookup object.
 ```
 
 `pnpm build` and `pnpm test` fail on an error. `pnpm dev` shows it in the terminal and in Vite's error overlay.
+
+## Dynamic values
+
+The scanner reads the source files at build time. It can't see a value that only exists while the page runs, such as a progress bar's percentage:
+
+```tsx
+export function ProgressBar(props: { value: number }) {
+  const pct = () => props.value * 100;
+
+  return <div class={css({ width: `${pct()}%` })} />;
+}
+```
+
+`css()` would return `width_[37%]` at 37% and `width_[38%]` at 38%. The build can't write a rule for every number, so it fails:
+
+```
+css-engine: can't resolve a style value at build time
+  src/components/ProgressBar.tsx:4:28
+  width: `${pct()}%`
+  The value depends on pct(), which is only known at runtime.
+  Fix: use a CSS variable set in `style`, or a lookup object.
+```
+
+### Fix A uses a CSS variable set in `style`
+
+Use this for values with no fixed list, such as percentages, pixel positions, and colors a user picks. The style sets the property to a CSS variable, and the `style` attribute sets the variable:
+
+```tsx
+<div class={css({ width: "var(--progress)" })} style={{ "--progress": `${pct()}%` }} />
+```
+
+The build writes one rule, `width: var(--progress)`. The browser reads the variable from the element's `style` attribute, which updates when `pct()` changes. The server renders the `style` attribute too, so this works with SSR.
+
+### Fix B uses a lookup object
+
+Use this when the value comes from a fixed set. This helper fails the build, because the scanner doesn't follow calls to helper functions:
+
+```tsx
+function paddingFor(density: "compact" | "comfortable") {
+  return density === "compact" ? theme.sizes[2] : theme.sizes[4];
+}
+
+<td class={css({ padding: paddingFor(props.density) })} />
+```
+
+Write each choice as a style in an object, and look it up by key. The scanner generates every key of the object, because the key is only known at runtime:
+
+```tsx
+const cellPadding = {
+  compact: { padding: theme.sizes[2] },
+  comfortable: { padding: theme.sizes[4] },
+};
+
+<td class={css(cellPadding[props.density])} />
+```
+
+To share the object between files, move it to a style module. `widthStyles` in `elements.styles.ts` is a lookup object that `Button` and `Input` share.
+
+### Why there's no staticCss list
+
+Panda has a `staticCss` option that lists values to generate whether or not the code uses them. This engine has no such list. With one, a call like `` css({ width: `${pct()}%` }) `` would work for the listed values and render unstyled for the rest, and the call itself wouldn't say which. Fix A and Fix B keep every value next to the code that uses it, and the scanner checks them on every build.
+
+### The dev check
+
+In `pnpm dev`, `css()` checks each class it returns against `classNames` in the `virtual:css-engine` module, which lists every class in `generated.css`. If a class has no rule, `css()` throws:
+
+```
+css-engine: class "width_[37%]" has no rule in the generated stylesheet.
+  css({"width":"37%"})
+  See "Dynamic values" in src/css-engine/README.md.
+```
+
+The error shows in the browser console, in the terminal, and in Vite's error overlay. The scanner fails the build on every runtime value it reads, so this error means a style reached `css()` from somewhere the scanner doesn't read, such as a file that matches a `sourceExclude` glob.
+
+`pnpm build` drops the check and the class list from the bundle. Unit tests skip the check, because component tests pass styles from test files, which the scanner skips. `css.test.ts` tests the check through `createCSS`.
 
 ## Style object shapes
 
@@ -364,44 +478,6 @@ export const fieldStyles = {
 `satisfies` also keeps keyword values such as `"solid"` from widening to `string`, which some properties (`outlineStyle`, `position`, `textAlign`) reject.
 
 The type tests are in `types.test-d.ts`. Vitest runs them through `tsc` because `typecheck.enabled` is on in `vite.config.ts`.
-
-## How the build finds cssOverrides values
-
-> The scanner in `scanner.ts` does this. `css()` also still writes rules into a `<style>` element in the browser, until a later slice of [PRD #17](https://github.com/SamuelEarl/headless-horseman-solidjs/issues/17) removes that path.
-
-### The problem from Button's side
-
-When the scanner reads `Button.tsx`, it sees this:
-
-```tsx
-class={css(
-  btnBaseStyles,
-  ...
-  props.cssOverrides,   // what's in here?
-)}
-```
-
-`props.cssOverrides` is a prop. From inside `Button.tsx`, the scanner has no way to know what any parent will pass. If it had to work that out from Button's side, the build would have to find every place that renders `<Button>` and follow each `cssOverrides` value through the props into Button. That cross-file tracing is the hard, fragile part of static extraction, and the scanner doesn't do it.
-
-### The fix: generate the rules where the values are written
-
-The values aren't unknown. They're written as a literal in the parent's file:
-
-```tsx
-// SomePage.tsx
-<Button color="primary" cssOverrides={{ width: "auto" }}>Save</Button>
-```
-
-When the scanner reads `SomePage.tsx`, it finds the `cssOverrides={{...}}` attribute, resolves `width: "auto"`, and generates `width_auto` right there. It doesn't need to know which component receives the prop or what that component does with it.
-
-At runtime, Button's `css()` gets `{ width: "auto" }` as its last argument and merges it. The `width_auto` rule is already in the stylesheet, because the scanner generated it from the parent's file.
-
-So two things are true together:
-
-- In Button's file, passing a whole style object like `props.cssOverrides` to `css()` is allowed. Every value it could hold was generated wherever someone wrote it.
-- In the parent's file, the override must be scannable: a literal, a same-file `const`, or a style module export. Something like `cssOverrides={{ width: props.w }}` fails the build with the dynamic-value error. Forwarding the prop is fine, as in `<Button cssOverrides={props.cssOverrides} />` inside a wrapper component, because the original literal was generated where it was written.
-
-The dynamic-value rule applies to values inside a style object, not to a whole style object passed through a prop. That's why `props.cssOverrides` doesn't fail while `{ width: props.width }` does.
 
 ## Fonts
 

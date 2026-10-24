@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { css } from "./css";
+import { createCSS, css as appCSS } from "./css";
+import { buildShorthandTable } from "./shorthands";
 import type { StyleObject } from "./types";
+
+// These tests use the full table, so they don't depend on which shorthands the app uses. They pass no class
+// list, so css() doesn't check classes.
+const css = createCSS({ shorthands: buildShorthandTable() });
 
 const classesOf = (classNames: string) => classNames.split(" ");
 
@@ -123,5 +128,36 @@ describe("css() arguments", () => {
   it("skips false, undefined, and null", () => {
     const hollow = false;
     expect(css({ color: "red" }, hollow && { color: "blue" }, undefined, null)).toBe("color_[red]");
+  });
+});
+
+describe("css() output", () => {
+  it("creates no <style> element", () => {
+    const before = document.querySelectorAll("style").length;
+
+    css({ color: "red", ":hover": { color: "blue" }, "@md": { width: "10px" } });
+    appCSS({ color: "red" });
+
+    expect(document.querySelectorAll("style").length).toBe(before);
+  });
+});
+
+// In dev the exported css() gets the class list from the plugin's virtual module.
+describe("css() dev check", () => {
+  const checked = createCSS({ shorthands: buildShorthandTable(), classNames: new Set(["color_[red]", "width_[10px]"]) });
+
+  it("returns the classes when every class has a rule", () => {
+    expect(checked({ color: "red" }, { width: "10px" })).toBe("color_[red] width_[10px]");
+  });
+
+  it("throws with the class and the call when a class has no rule", () => {
+    expect(() => checked({ color: "red" }, { width: "37%" })).toThrow([
+      "css-engine: class \"width_[37%]\" has no rule in the generated stylesheet.",
+      "  css({\"color\":\"red\"}, {\"width\":\"37%\"})",
+    ].join("\n"));
+  });
+
+  it("checks only the classes left after the merge", () => {
+    expect(checked({ width: "37%" }, { width: "10px" })).toBe("width_[10px]");
   });
 });

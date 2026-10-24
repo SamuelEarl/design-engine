@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildCSS } from "./builder";
+import { buildCSS, buildRuntimeData } from "./builder";
+import { buildShorthandTable } from "./shorthands";
 
 // A small theme whose values differ from the app theme, so the output shows which theme was used.
 const theme = {
@@ -377,6 +378,34 @@ describe("buildCSS", () => {
       expect(message).toContain("width: 3pxx");
       expect(message).toContain("opacity: abc");
       expect(message).toContain("global selector \"a[href\"");
+    });
+  });
+});
+
+describe("buildRuntimeData", () => {
+  const styles = {
+    card: { margin: "0", color: theme.colors.ink, ":hover": { borderRadius: theme.sizes[1] } },
+    banner: { color: theme.colors.ink, "@md": { padding: theme.sizes[2] } },
+  };
+
+  it("lists every atomic class in the stylesheet once", () => {
+    const { classNames } = buildRuntimeData({ theme, styles });
+    const css = buildCSS({ theme, global: {}, styles });
+    // A rule starts a line, or follows its media query's "){". The selector ends at the first unescaped "{" or ":".
+    const stylesheetClasses = [...css.matchAll(/(?:^|\)\{)\.((?:\\.|[^{:])+)/gm)]
+      .map(([, escaped]) => escaped.replace(/\\(.)/g, "$1"));
+
+    expect(classNames.toSorted()).toEqual(stylesheetClasses.toSorted());
+    expect(new Set(classNames).size).toBe(classNames.length);
+  });
+
+  it("keeps the shorthand table entries for the shorthands the styles use, under every condition", () => {
+    const table = buildShorthandTable();
+
+    expect(buildRuntimeData({ theme, styles }).shorthands).toEqual({
+      margin: table.margin,
+      borderRadius: table.borderRadius,
+      padding: table.padding,
     });
   });
 });
