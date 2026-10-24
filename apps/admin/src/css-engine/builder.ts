@@ -89,7 +89,6 @@ function colorModeEntries(colorModes: BuildInput["colorModes"]): [ColorMode, Rec
 }
 
 // Error messages name a light token as `color token "textColor"` and a dark one as `color token "textColor" (dark)`.
-
 function colorTokenSource(name: string, mode: ColorMode): string {
   return mode === "light" ? `color token "${name}"` : `color token "${name}" (${mode})`;
 }

@@ -192,7 +192,7 @@ That would generate the following atomic CSS classes:
 ```css
 .borderWidth_borders-borderWidth{border-width:1px}
 .borderStyle_borders-borderStyle{border-style:solid}
-.borderColor_zinc-200{border-color:oklch(.92 .004 286.32)}
+.borderColor_zinc-200{border-color:oklch(0.92 0.004 286.32)}
 .borderRadius_borders-borderRadius{border-radius:5px}
 ```
 

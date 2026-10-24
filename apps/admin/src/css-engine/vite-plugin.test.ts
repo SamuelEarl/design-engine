@@ -30,7 +30,7 @@ vi.mock("vite", async (importOriginal) => {
 const root = resolve(import.meta.dirname, "../..");
 const outPath = resolve(root, "src/css-engine/css/generated.css");
 // Matches only fixtures/bad.fixture.ts, whose styles all have invalid values.
-const badModulesGlob = "src/css-engine/fixtures/*.fixture.ts";
+const badModulesGlob = "src/css-engine/fixtures/bad.fixture.ts";
 // No styleModulesGlob, so the plugin uses its default glob and finds the real style modules.
 const defaultGlob = {};
 // Scans one fixture source file. The default sourceExclude skips fixtures, so these options clear it.
@@ -409,6 +409,21 @@ describe("cssEnginePlugin", () => {
         .rejects.toThrow([
           "css-engine: use a color token from `theme.colors`",
           "  src/css-engine/fixtures/palette-import.fixture.tsx:6:54",
+          "  palette",
+          "  palette reads `palette` from \"../theme\", and styles can only read `theme` from theme.ts.",
+        ].join("\n"));
+    });
+
+    // The plugin reads a style module's exports directly, so no css() call reads the raw color.
+    it("fails pnpm build on a style module that exports a raw palette color", async () => {
+      const fixture = "src/css-engine/fixtures/palette-module.fixture.ts";
+      await expect(startPlugin(fakeConfig("build", "production"), undefined, {
+        ...scanFixture("palette-module.fixture.ts"),
+        styleModulesGlob: fixture,
+      }))
+        .rejects.toThrow([
+          "css-engine: use a color token from `theme.colors`",
+          `  ${fixture}:4:10`,
           "  palette",
           "  palette reads `palette` from \"../theme\", and styles can only read `theme` from theme.ts.",
         ].join("\n"));

@@ -269,6 +269,61 @@ describe("scanFile", () => {
           "engine reads every export from \"@/css-engine/theme\", and styles can only read `theme` from theme.ts.",
         );
       });
+
+      describe("in a style module", () => {
+        // The plugin loads every style module into `modules`, which is how the scanner knows the file is one.
+        const file = "src/swatch.styles.ts";
+        const styleModules: ScanInput["modules"] = { ...themeModules, [file]: {} };
+
+        // The plugin reads the export directly, so no css() call reads the raw color.
+        it("fails on palette imported from theme.ts without a css() call", () => {
+          const source = [
+            "import { palette } from \"@/css-engine/theme\";",
+            "export const swatch = { color: palette.zinc[500] };",
+          ].join("\n");
+
+          expect(scan(source, { file, modules: styleModules }).errors).toEqual([[
+            "css-engine: use a color token from `theme.colors`",
+            "  src/swatch.styles.ts:1:10",
+            "  palette",
+            "  palette reads `palette` from \"@/css-engine/theme\", and styles can only read `theme` from theme.ts.",
+            "  Fix: use a token such as `theme.colors.textColor`, which changes with the color mode.",
+          ].join("\n")]);
+        });
+
+        it("fails on a namespace or default import of theme.ts", () => {
+          const source = `
+            import engine from "@/css-engine/theme";
+            import * as all from "@/css-engine/theme";
+          `;
+          const { errors } = scan(source, { file, modules: styleModules });
+
+          expect(errors.map(error => error.split("\n")[3])).toEqual([
+            "  engine reads `default` from \"@/css-engine/theme\", and styles can only read `theme` from theme.ts.",
+            "  all reads every export from \"@/css-engine/theme\", and styles can only read `theme` from theme.ts.",
+          ]);
+        });
+
+        it("reports the import once when a css() call reads it too", () => {
+          const source = `
+            import { css } from "@/css-engine";
+            import { palette } from "@/css-engine/theme";
+            export const swatch = css({ color: palette.zinc[500] });
+          `;
+
+          expect(scan(source, { file, modules: styleModules }).errors).toHaveLength(1);
+        });
+
+        it("allows theme and type imports from theme.ts", () => {
+          const source = `
+            import { theme, type light } from "@/css-engine/theme";
+            import type { palette } from "@/css-engine/theme";
+            export const swatch = { color: theme.colors.ink };
+          `;
+
+          expect(scan(source, { file, modules: styleModules }).errors).toEqual([]);
+        });
+      });
     });
   });
 

@@ -127,9 +127,9 @@ export const colors = colorVariables(light);
 ```css
 /* generated.css */
 @layer tokens{
-:root{color-scheme:light;--colors-canvasBackgroundColor:oklch(.92 .004 286.32);...}
-[data-theme="dark"]{color-scheme:dark;--colors-canvasBackgroundColor:oklch(.21 .006 285.885);...}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){color-scheme:dark;--colors-canvasBackgroundColor:oklch(.21 .006 285.885);...}}
+:root{color-scheme:light;--colors-canvasBackgroundColor:oklch(0.92 0.004 286.32);...}
+[data-theme="dark"]{color-scheme:dark;--colors-canvasBackgroundColor:oklch(0.21 0.006 285.885);...}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){color-scheme:dark;--colors-canvasBackgroundColor:oklch(0.21 0.006 285.885);...}}
 }
 @layer atomic-classes{
 .backgroundColor_canvasBackgroundColor{background-color:var(--colors-canvasBackgroundColor)}
@@ -154,7 +154,7 @@ The dark values are not an inversion of the light ones. The canvas is dark gray 
 
 `theme.ts` also exports `colorModes`, which holds `light` and `dark`. It is not in `theme`, so a style can't read a raw color as `theme.colorModes.light.textColor`. `vite-plugin.ts` passes it to `buildCSS({ theme, colorModes, global, styles })`.
 
-A style can only read `theme` from `theme.ts`. Importing `palette`, `light`, `dark`, `colorModes`, or any other export of `theme.ts` into a style fails the build, and so does `import * as` of `theme.ts`. A class built from a raw color would keep that color in dark mode. The error says to use a color token from `theme.colors`.
+A style can only read `theme` from `theme.ts`. Importing `palette`, `light`, `dark`, `colorModes`, or any other export of `theme.ts` into a style fails the build, and so does `import * as` of `theme.ts`. A class built from a raw color would keep that color in dark mode. The error says to use a color token from `theme.colors`. In a style module the import itself fails, even with no `css()` call, because the plugin reads the module's exports directly.
 
 To add a token, add a key to `light` and to `dark` with a palette value each, and use `colors.<key>` in a style. The builder checks each token value in both modes as a CSS color, because the validator skips values that use `var()`. A bad value fails the build with an error such as `color token "canvasBackgroundColor": color: oklch(0.9 0`, or `color token "canvasBackgroundColor" (dark): ...` for a dark value. A token name can only use letters, digits, `-`, and `_`, because it goes into the variable name and the class name without escaping.
 

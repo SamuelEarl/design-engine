@@ -57,6 +57,8 @@ export function scanFile({ source, file, modules, resolveImport }: ScanInput): S
   // Each const is evaluated once, however many calls use it.
   const constValues = new Map<ts.VariableDeclaration, unknown[]>();
   const { cssNames, namespaceNames } = cssImportNames(sourceFile);
+  // The plugin loads every style module into `modules`, and its exports become classes without a css() call.
+  const isStyleModule = file in modules;
 
   function position(node: ts.Node): { line: number; column: number } {
     const { line, character } = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile));
@@ -190,19 +192,37 @@ export function scanFile({ source, file, modules, resolveImport }: ScanInput): S
         "The build can only read styles from style modules and theme from the CSS engine.",
       );
     }
-    // theme.ts also exports the raw colors, such as palette and the color modes. A class built from a raw color
-    // keeps that color in dark mode, so a style can only read `theme`. A namespace import fails too, because it
-    // reaches every export.
+    // A style module's imports from theme.ts were checked where they are written, so this doesn't report twice.
     if (path === themeFile && exportName !== "theme") {
-      const read = exportName === undefined ? "every export" : `\`${exportName}\``;
-      return report(
-        "use a color token from `theme.colors`",
-        node,
-        `${node.text} reads ${read} from "${specifier}", and styles can only read \`theme\` from theme.ts.`,
-        "Fix: use a token such as `theme.colors.textColor`, which changes with the color mode.",
-      );
+      return isStyleModule ? new Reported() : reportThemeImport(node, specifier, exportName);
     }
     return exportName === undefined ? exports : property(exports, exportName);
+  }
+
+  // theme.ts also exports the raw colors, such as palette and the color modes. A class built from a raw color
+  // keeps that color in dark mode, so a style can only read `theme`. A namespace import fails too, because it
+  // reaches every export.
+  function reportThemeImport(node: ts.Identifier, specifier: string, exportName: string | undefined): Reported {
+    const read = exportName === undefined ? "every export" : `\`${exportName}\``;
+    return report(
+      "use a color token from `theme.colors`",
+      node,
+      `${node.text} reads ${read} from "${specifier}", and styles can only read \`theme\` from theme.ts.`,
+      "Fix: use a token such as `theme.colors.textColor`, which changes with the color mode.",
+    );
+  }
+
+  // The plugin reads a style module's exports without a css() call, so the scan of its css() calls can't see a
+  // raw color it exports. Each import from theme.ts other than `theme` fails where it is written instead.
+  function checkThemeImports(): void {
+    for (const statement of sourceFile.statements) {
+      if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) continue;
+      const specifier = statement.moduleSpecifier.text;
+      if (resolveImport(specifier, file) !== themeFile) continue;
+      for (const { name, exportName } of importedNames(statement)) {
+        if (exportName !== "theme") reportThemeImport(name, specifier, exportName);
+      }
+    }
   }
 
   // Finds what the identifier refers to, from the innermost scope out, so a parameter, a `let`, a loop or catch
@@ -346,6 +366,7 @@ export function scanFile({ source, file, modules, resolveImport }: ScanInput): S
     }
     ts.forEachChild(node, visit);
   }
+  if (isStyleModule) checkThemeImports();
   visit(sourceFile);
 
   return { styles, errors };
@@ -381,6 +402,23 @@ function importBinding(statement: ts.ImportDeclaration, name: string): Binding |
     if (element) return { kind: "import", specifier, exportName: (element.propertyName ?? element.name).text };
   }
   return undefined;
+}
+
+// Each value name an import declares, with the export it reads, or no export for `import * as`. Type imports
+// declare no values, so they are left out.
+function importedNames(statement: ts.ImportDeclaration): { name: ts.Identifier; exportName?: string }[] {
+  const clause = statement.importClause;
+  if (!clause || clause.isTypeOnly) return [];
+  const names: { name: ts.Identifier; exportName?: string }[] = [];
+  if (clause.name) names.push({ name: clause.name, exportName: "default" });
+  const bindings = clause.namedBindings;
+  if (bindings && ts.isNamespaceImport(bindings)) names.push({ name: bindings.name });
+  if (bindings && ts.isNamedImports(bindings)) {
+    for (const element of bindings.elements) {
+      if (!element.isTypeOnly) names.push({ name: element.name, exportName: (element.propertyName ?? element.name).text });
+    }
+  }
+  return names;
 }
 
 function isUnresolved(value: unknown): value is Dynamic | Reported {
