@@ -123,20 +123,97 @@ function checkMediaQueryOrder(mediaQueries: Declaration[]): ValidationError[] {
   return errors;
 }
 
+// An @font-face rule's descriptors as [name, value] pairs, with kebab-case names.
+export type FontFaceInput = { source: string; descriptors: [string, string][] };
+
+// A browser drops an @font-face rule that has no font-family or src.
+const requiredDescriptors = ["font-family", "src"];
+
+// css-tree checks each descriptor against the @font-face grammar, so a bad font-weight range, a src with a
+// typo'd format(), or an unknown descriptor fails. var() doesn't work in @font-face, so css-tree's mismatch
+// is the right error for it too.
+function checkFontFace({ source, descriptors }: FontFaceInput): ValidationError[] {
+  const errors: ValidationError[] = [];
+  for (const [property, value] of descriptors) {
+    const { error } = lexer.matchAtruleDescriptor("font-face", property, value);
+    if (error) errors.push({ source, property, value, reason: error.message });
+  }
+  for (const property of requiredDescriptors) {
+    if (!descriptors.some(([name]) => name === property)) {
+      errors.push({ source, property, reason: `An @font-face rule needs a ${property} descriptor` });
+    }
+  }
+  return errors;
+}
+
+// The generic families a browser always has a font for. A stack can start with one of these and needs no
+// @font-face rule. The set also holds the CSS-wide keywords, because they name no font either.
+const familiesWithoutFontFace = new Set([
+  "serif", "sans-serif", "monospace", "cursive", "fantasy", "system-ui", "math", "emoji", "fangsong",
+  "ui-serif", "ui-sans-serif", "ui-monospace", "ui-rounded",
+  "inherit", "initial", "unset", "revert", "revert-layer",
+]);
+
+// The first name in a font-family value, without quotes. A quoted name is a family name even when it spells a
+// generic family, so `generic` is true only for an unquoted keyword. Returns undefined when the value doesn't
+// start with a name.
+function firstFamilyName(value: string): { name: string; generic: boolean } | undefined {
+  const node = parse(value, { context: "value" });
+  if (node.type !== "Value") return undefined;
+  const words: string[] = [];
+  for (const part of node.children) {
+    if (part.type === "String") return { name: part.value, generic: false };
+    if (part.type !== "Identifier") break;
+    words.push(part.name);
+  }
+  if (words.length === 0) return undefined;
+  const name = words.join(" ");
+  return { name, generic: words.length === 1 && familiesWithoutFontFace.has(name.toLowerCase()) };
+}
+
+// A stack must be a valid font-family value whose first name is a generic family or a declared font face.
+// Otherwise the browser falls back to the next name with no warning. Family names match without case.
+function checkFontStack(declared: Set<string>, { property, value, source }: Declaration): ValidationError | undefined {
+  const fail = (reason: string): ValidationError => ({ source, property, value, reason });
+  const { error } = lexer.matchProperty("font-family", value);
+  if (error) return fail(error.message);
+  const first = firstFamilyName(value);
+  if (!first || first.generic || declared.has(first.name.toLowerCase())) return undefined;
+  return fail(`"${first.name}" has no fontFaces entry. Declare it in fontFaces, or start the stack with a generic family such as sans-serif or monospace`);
+}
+
+// The family names the font faces declare, lowercased.
+function declaredFamilies(fontFaces: FontFaceInput[]): Set<string> {
+  return new Set(fontFaces.flatMap(({ descriptors }) =>
+    descriptors.flatMap(([name, value]) => {
+      if (name !== "font-family") return [];
+      const first = firstFamilyName(value);
+      return first ? [first.name.toLowerCase()] : [];
+    }),
+  ));
+}
+
 // Returns every error: declarations, then selectors, then keyframe stops, then media queries, then
-// breakpoint order, each group in input order. Media queries must be in theme order.
+// breakpoint order, then font faces, then font stacks, each group in input order. Media queries must be in
+// theme order.
 export function validate(input: {
   declarations: Declaration[];
   selectors: SelectorInput[];
   keyframeStops?: SelectorInput[];
   mediaQueries?: Declaration[];
+  fontFaces?: FontFaceInput[];
+  fontStacks?: Declaration[];
 }): ValidationError[] {
   const mediaQueries = input.mediaQueries ?? [];
+  const fontFaces = input.fontFaces ?? [];
+  const declared = declaredFamilies(fontFaces);
   return [
     ...input.declarations.map(checkDeclaration),
     ...input.selectors.map(checkSelector),
     ...(input.keyframeStops ?? []).map(checkKeyframeStop),
     ...mediaQueries.map(checkMediaQuery),
     ...checkMediaQueryOrder(mediaQueries),
+    ...fontFaces.flatMap(checkFontFace),
+    ...(input.fontStacks ?? []).map(stack => checkFontStack(declared, stack)),
   ].filter((error): error is ValidationError => error !== undefined);
 }

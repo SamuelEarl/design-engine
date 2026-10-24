@@ -38,8 +38,8 @@ A hand-rolled atomic CSS engine that replaces Panda CSS. It generates class name
 - `css.ts` holds the `css()` function, which is the public API. It returns class names and writes no CSS. `createCSS({ shorthands, classNames })` builds a `css()` from a shorthand table and, for the dev check, a class list. The exported `css()` reads both from the `virtual:css-engine` module
 - `engine.ts` — core class name and CSS generation logic; `createEngine(theme, shorthands)` binds class names and media queries to a theme, and uses the shorthand table to order rules
 - `shorthands.ts` builds the shorthand table from the `computed` lists in `mdn-data`, plus hand-written entries for the logical longhands (`margin` covers `marginInline`) and reset-only longhands (`border` covers `borderImage`, and `font` covers `fontKerning`). It also fixes mdn-data's wrong entries for the logical border sides, and adds the longhands of `fontVariant`, `fontSynthesis`, and `whiteSpace`, which mdn-data doesn't list. `pickShorthands` keeps the entries for the shorthands the generated rules use. It runs only in Node, so mdn-data never reaches the browser bundle
-- `builder.ts` has `buildCSS({ theme, global, styles })`, which returns the full generated CSS text and reads no files. `styles` is keyed by where each style came from, such as `src/css-engine/elements.styles.ts#elementSizes.md`. It validates every declaration and global selector after theme values resolve. On failure it throws one error that lists every problem. `pnpm build` then fails, and `pnpm dev` shows the error in the terminal and in Vite's error overlay. `buildRuntimeData({ theme, styles })` returns the class list and the shorthand entries for the `virtual:css-engine` module
-- `validator.ts` — checks declarations with the css-tree lexer and selectors with the css-tree parser. It skips custom properties and values that use `var()`, which css-tree can't match. It also catches what css-tree lets through: `!important` (not supported), `var()` not written in lowercase, a selector list ending in a comma, a combinator with no selector on one side (`a > > b`), and keyframe stops other than `from`, `to`, or 0% to 100%. Each theme breakpoint value must be a length, such as `900px` or `40rem`, because a media query rejects `auto` and percentages. The breakpoints must also use one unit and go from narrowest to widest, because breakpoint rules come out in theme order (see "Layers"). It runs only in Node, so css-tree never reaches the browser bundle
+- `builder.ts` has `buildCSS({ theme, global, styles })`, which returns the full generated CSS text and reads no files. `styles` is keyed by where each style came from, such as `src/css-engine/elements.styles.ts#elementSizes.md`. It validates every declaration and global selector after theme values resolve, and every font face descriptor and font stack. It writes the `@font-face` rules first, outside the layers. On failure it throws one error that lists every problem. `pnpm build` then fails, and `pnpm dev` shows the error in the terminal and in Vite's error overlay. `buildRuntimeData({ theme, styles })` returns the class list and the shorthand entries for the `virtual:css-engine` module
+- `validator.ts` — checks declarations with the css-tree lexer and selectors with the css-tree parser. It skips custom properties and values that use `var()`, which css-tree can't match. It also catches what css-tree lets through: `!important` (not supported), `var()` not written in lowercase, a selector list ending in a comma, a combinator with no selector on one side (`a > > b`), and keyframe stops other than `from`, `to`, or 0% to 100%. It checks `@font-face` descriptors with the css-tree lexer, requires `font-family` and `src`, and checks that the first name in each font stack is a declared font face or a generic family. Each theme breakpoint value must be a length, such as `900px` or `40rem`, because a media query rejects `auto` and percentages. The breakpoints must also use one unit and go from narrowest to widest, because breakpoint rules come out in theme order (see "Layers"). It runs only in Node, so css-tree never reaches the browser bundle
 - `scanner.ts` reads every `css()` call and `cssOverrides` attribute in a source file with the TypeScript compiler, and returns the styles they can pass with their line and column, or errors. It runs only in Node (see [Inline styles](#inline-styles))
 - `elements.styles.ts` holds the shared element styles: `disabledStyles`, `fieldStyles`, `elementSizes`, and `widthStyles`. It is a style module (see [Style modules](#style-modules))
 - `global.ts` — global and base CSS styles
@@ -481,8 +481,6 @@ The type tests are in `types.test-d.ts`. Vitest runs them through `tsc` because 
 
 ## Fonts
 
-> Planned. The engine does not generate `@font-face` rules yet. Today `App.tsx` imports `@fontsource-variable/inter` directly.
-
 Fonts follow the same rule as style objects: TypeScript that mirrors CSS one-to-one.
 
 ### The CSS being generated
@@ -520,12 +518,12 @@ export const fontFaces: AtRule.FontFace[] = [
   {
     ...inter,
     src: "url(@fontsource-variable/inter/files/inter-latin-wght-normal.woff2) format('woff2-variations')",
-    unicodeRange: "U+0000-00FF, U+0131, U+0152-0153, ...",
+    unicodeRange: "U+0000-00FF,U+0131,U+0152-0153,...",
   },
   {
     ...inter,
     src: "url(@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2) format('woff2-variations')",
-    unicodeRange: "U+0100-02BA, U+02BD-02C5, ...",
+    unicodeRange: "U+0100-02BA,U+02BD-02C5,...",
   },
 ];
 ```
@@ -562,9 +560,11 @@ const fontFamilies = {
 ### What the engine does
 
 1. The Vite plugin writes each `fontFaces` entry as an `@font-face` rule at the top of `css/generated.css`.
-2. `generated.css` is imported through `main.css`, so Vite processes its `url(...)` paths. Vite copies each `.woff2` file into the build with a hashed name and rewrites the URL. If Vite can't resolve a package path inside `url()`, the plugin resolves it to a file path first. The `theme.ts` syntax is the same either way.
-3. css-tree validates each descriptor value, the same as style values.
-4. The build fails if the first name in a `fontFamilies` stack has no matching `fontFaces` entry and isn't a generic family (`serif`, `sans-serif`, `monospace`, `ui-monospace`, `system-ui`, ...).
+2. `generated.css` is imported through `main.css`, so Vite processes its `url(...)` paths. The plugin writes each `src` as declared. Vite resolves a package path such as `url(@fontsource-variable/inter/files/...)` and a project path through the `@` or `~` alias such as `url(@/fonts/my-font.woff2)`, copies each file into the build with a hashed name, and rewrites the URL. Vite serves a file in `public`, referenced as `url(/fonts/my-font.woff2)`, as is.
+3. css-tree validates each descriptor value, the same as style values. A bad `font-weight` range such as `100-900`, a `src` with a typo such as `formt('woff2')`, or an unknown descriptor fails the build. So does a font face with no `fontFamily` or `src`. css-tree doesn't know `tech()` or unquoted `format(woff2)`, so quote the format and leave out `tech()`.
+4. The build fails if the first name in a `fontFamilies` stack has no matching `fontFaces` entry and isn't a generic family (`serif`, `sans-serif`, `monospace`, `ui-monospace`, `system-ui`, ...). Names match without case. A quoted generic name such as `'sans-serif'` is a family name, so it needs an entry.
+
+The build doesn't check that a `src` file exists. Vite leaves a path it can't resolve unchanged and logs a warning.
 
 Fontsource packages stay installed only as the source of the font files. Do not also import them in `App.tsx`, or the font is declared twice.
 

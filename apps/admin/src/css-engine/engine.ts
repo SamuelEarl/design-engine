@@ -1,3 +1,4 @@
+import type { AtRule } from "csstype";
 import { pseudoSelectors } from "./mappings";
 
 // The parts of a theme the engine reads. Other top-level groups (borders, boxShadows, ...)
@@ -275,6 +276,16 @@ export function serializeKeyframes(blocks: KeyframesBlock[]): string {
       return `@keyframes ${name}{${body}}`;
     })
     .join("\n");
+}
+
+// Turns each theme font face into its kebab-case descriptors, in theme order.
+export function collectFontFaces(fontFaces: AtRule.FontFace[]): [string, string][][] {
+  return fontFaces.map(face => toDeclarations(face as Record<string, unknown>));
+}
+
+// Generates one @font-face rule per font face.
+export function serializeFontFaces(fontFaces: [string, string][][]): string {
+  return fontFaces.map(descriptors => `@font-face{${serializeDeclarations(descriptors)}}`).join("\n");
 }
 
 // Turns selector-keyed global styles (global.ts) into one block per selector.

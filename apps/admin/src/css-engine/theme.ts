@@ -1,3 +1,4 @@
+import type { AtRule } from "csstype";
 import { serializeBoxShadow } from "./utils";
 import type { CSSProperties, Keyframes } from "./types";
 
@@ -129,10 +130,43 @@ const outlines = {
   ...outlineParts,
 };
 
-const fontFamilies = {
-  heading: "'Inter Variable', sans-serif",
-  body: "'Inter Variable', sans-serif",
-  monospace: "Courier Prime, monospace",
+// The descriptors that Inter's latin and latin-ext files share. The files come from the Fontsource package,
+// which stays installed only as their source. Vite resolves the package path inside url() and copies each
+// file into the build with a hashed name.
+const inter = {
+  fontFamily: "Inter Variable",
+  fontStyle: "normal",
+  fontWeight: "100 900",
+  fontDisplay: "swap",
+} satisfies AtRule.FontFace;
+
+// Each entry becomes an @font-face rule. The unicodeRange values are copied from the package's index.css, so
+// the browser downloads a file only when the page uses its characters.
+export const fontFaces: AtRule.FontFace[] = [
+  {
+    ...inter,
+    src: "url(@fontsource-variable/inter/files/inter-latin-wght-normal.woff2) format('woff2-variations')",
+    unicodeRange: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD",
+  },
+  {
+    ...inter,
+    src: "url(@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2) format('woff2-variations')",
+    unicodeRange: "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF",
+  },
+];
+
+// Each stack starts with a fontFaces name or a generic family, or the build fails. There is no monospace stack,
+// so <pre> and <code> use the browser's monospace font. To add one, declare its files in fontFaces and add a
+// monospace stack that starts with its family name.
+type FontFamilies = {
+  heading: string;
+  body: string;
+  monospace?: string;
+};
+
+const fontFamilies: FontFamilies = {
+  heading: `'${inter.fontFamily}', sans-serif`,
+  body: `'${inter.fontFamily}', sans-serif`,
 };
 
 // You can set each boxShadow to a stringified boxShadow value or pass an array of boxShadow objects to the serializeBoxShadow function.
@@ -192,6 +226,7 @@ export const theme = {
   sizes,
   borders,
   outlines,
+  fontFaces,
   fontFamilies,
   boxShadows,
   mediaQueries,

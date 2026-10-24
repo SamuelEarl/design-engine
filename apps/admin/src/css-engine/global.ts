@@ -75,8 +75,9 @@ export const base = {
     borderTop: theme.borders.surfaceBorder,
   },
   // <pre> or triple backticks.
+  // Without a monospace stack in the theme, <pre> and <code> keep the browser's monospace font.
   "pre, code": {
-    fontFamily: theme.fontFamilies.monospace,
+    ...(theme.fontFamilies.monospace ? { fontFamily: theme.fontFamilies.monospace } : {}),
     lineHeight: sizes[7],
     borderRadius: theme.borders.borderRadius,
     backgroundColor: colors.pageColors.canvasBackgroundColor,

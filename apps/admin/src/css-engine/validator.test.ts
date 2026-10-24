@@ -199,6 +199,110 @@ describe("validate", () => {
     });
   });
 
+  describe("font faces", () => {
+    const inter = {
+      source: "font face \"Inter Variable\" (fontFaces[0])",
+      descriptors: [
+        ["font-family", "Inter Variable"],
+        ["font-weight", "100 900"],
+        ["src", "url(@fontsource-variable/inter/files/inter-latin-wght-normal.woff2) format('woff2-variations')"],
+        ["unicode-range", "U+0000-00FF, U+0131"],
+      ] as [string, string][],
+    };
+
+    function fontFaceErrors(descriptors: [string, string][]) {
+      return validate({ declarations: [], selectors: [], fontFaces: [{ ...inter, descriptors }] });
+    }
+
+    it("accepts valid descriptors, including project alias and public paths in src", () => {
+      const errors = validate({
+        declarations: [],
+        selectors: [],
+        fontFaces: [
+          inter,
+          { source: "b", descriptors: [["font-family", "'My Font'"], ["src", "url(@/fonts/test.woff2) format('woff2')"]] },
+          { source: "c", descriptors: [["font-family", "Other"], ["src", "url(/fonts/other.woff2) format('woff2'), local(Other)"]] },
+        ],
+      });
+
+      expect(errors).toEqual([]);
+    });
+
+    it("reports a bad font-weight range", () => {
+      const [error] = fontFaceErrors([["font-family", "Inter"], ["src", "url(a.woff2)"], ["font-weight", "100-900"]]);
+
+      expect(error).toMatchObject({ source: inter.source, property: "font-weight", value: "100-900" });
+      expect(error.reason).toContain("Mismatch");
+    });
+
+    it("reports a font-weight outside 1 to 1000", () => {
+      expect(fontFaceErrors([["font-family", "Inter"], ["src", "url(a.woff2)"], ["font-weight", "100 1100"]])).toHaveLength(1);
+    });
+
+    it("reports a bad src", () => {
+      const [error] = fontFaceErrors([["font-family", "Inter"], ["src", "url(a.woff2) formt('woff2')"]]);
+
+      expect(error).toMatchObject({ property: "src", value: "url(a.woff2) formt('woff2')" });
+    });
+
+    it("reports an unknown descriptor", () => {
+      const [error] = fontFaceErrors([["font-family", "Inter"], ["src", "url(a.woff2)"], ["font-colour", "red"]]);
+
+      expect(error.reason).toContain("Unknown at-rule descriptor `font-colour`");
+    });
+
+    it("reports a missing font-family or src", () => {
+      const errors = fontFaceErrors([["font-weight", "400"]]);
+
+      expect(errors).toEqual([
+        { source: inter.source, property: "font-family", reason: "An @font-face rule needs a font-family descriptor" },
+        { source: inter.source, property: "src", reason: "An @font-face rule needs a src descriptor" },
+      ]);
+    });
+  });
+
+  describe("font stacks", () => {
+    const fontFaces = [
+      { source: "a", descriptors: [["font-family", "Inter Variable"], ["src", "url(a.woff2)"]] as [string, string][] },
+      { source: "b", descriptors: [["font-family", "'JetBrains Mono'"], ["src", "url(b.woff2)"]] as [string, string][] },
+    ];
+
+    function stackErrors(...stacks: string[]) {
+      return validate({
+        declarations: [],
+        selectors: [],
+        fontFaces,
+        fontStacks: stacks.map((value, index) => ({ property: "font-family", value, source: `font stack ${index}` })),
+      });
+    }
+
+    it("accepts a stack that starts with a declared name, quoted or not, in any case", () => {
+      expect(stackErrors("'Inter Variable', sans-serif", "inter variable, sans-serif", "\"JetBrains Mono\", monospace")).toEqual([]);
+    });
+
+    it("accepts a stack that starts with a generic family", () => {
+      expect(stackErrors("sans-serif", "monospace", "ui-monospace, monospace", "system-ui, sans-serif")).toEqual([]);
+    });
+
+    it("reports a stack whose first name has no font face", () => {
+      const [error] = stackErrors("Courier Prime, monospace");
+
+      expect(error).toMatchObject({ source: "font stack 0", property: "font-family", value: "Courier Prime, monospace" });
+      expect(error.reason).toContain("\"Courier Prime\" has no fontFaces entry");
+    });
+
+    // A quoted generic name is a family name, not the generic family.
+    it("reports a quoted generic family name", () => {
+      expect(stackErrors("'sans-serif'")).toHaveLength(1);
+    });
+
+    it("reports a stack that isn't a valid font-family value", () => {
+      const [error] = stackErrors("Inter Variable,, sans-serif");
+
+      expect(error.reason).toContain("Mismatch");
+    });
+  });
+
   it("returns every error, in input order", () => {
     const errors = validate({
       declarations: [

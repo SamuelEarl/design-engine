@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { buildCSS, buildRuntimeData } from "./builder";
 import { buildShorthandTable } from "./shorthands";
+import { theme as appTheme } from "./theme";
+import { global as appGlobal } from "./global";
 
 // A small theme whose values differ from the app theme, so the output shows which theme was used.
 const theme = {
@@ -378,6 +380,111 @@ describe("buildCSS", () => {
       expect(message).toContain("width: 3pxx");
       expect(message).toContain("opacity: abc");
       expect(message).toContain("global selector \"a[href\"");
+    });
+  });
+
+  describe("fonts", () => {
+    const inter = {
+      fontFamily: "Inter Variable",
+      fontStyle: "normal",
+      fontWeight: "100 900",
+      src: "url(@fontsource-variable/inter/files/inter-latin-wght-normal.woff2) format('woff2-variations')",
+      unicodeRange: "U+0000-00FF, U+0131",
+    };
+    const fontTheme = {
+      ...theme,
+      fontFaces: [inter],
+      fontFamilies: { body: `'${inter.fontFamily}', sans-serif` },
+    };
+
+    it("writes @font-face rules first, outside the layers, with the declared descriptors", () => {
+      const css = buildCSS({ theme: fontTheme, global: { body: { color: theme.colors.ink } }, styles: {} });
+
+      expect(css.split("\n").slice(0, 2)).toEqual([
+        "@font-face{font-family:Inter Variable;font-style:normal;font-weight:100 900;src:url(@fontsource-variable/inter/files/inter-latin-wght-normal.woff2) format('woff2-variations');unicode-range:U+0000-00FF, U+0131}",
+        "@layer reset, base, tokens, atomic-classes;",
+      ]);
+    });
+
+    it("writes a project alias path in src as declared", () => {
+      const css = buildCSS({
+        theme: { ...fontTheme, fontFaces: [{ ...inter, src: "url(@/fonts/test.woff2) format('woff2')" }] },
+        global: {},
+        styles: {},
+      });
+
+      expect(css).toContain("src:url(@/fonts/test.woff2) format('woff2')");
+    });
+
+    it("fails on a bad font-weight range and names the font face", () => {
+      const message = buildError({ theme: { ...fontTheme, fontFaces: [{ ...inter, fontWeight: "100-900" }] }, global: {}, styles: {} });
+
+      expect(message).toContain("font face \"Inter Variable\" (fontFaces[0]): font-weight: 100-900");
+    });
+
+    it("fails on a bad src", () => {
+      const message = buildError({ theme: { ...fontTheme, fontFaces: [{ ...inter, src: "url(a.woff2) formt('woff2')" }] }, global: {}, styles: {} });
+
+      expect(message).toContain("font face \"Inter Variable\" (fontFaces[0]): src: url(a.woff2) formt('woff2')");
+    });
+
+    it("fails on a font face with no src", () => {
+      const { src: _src, ...noSrc } = inter;
+      const message = buildError({ theme: { ...fontTheme, fontFaces: [noSrc] }, global: {}, styles: {} });
+
+      expect(message).toContain("font face \"Inter Variable\" (fontFaces[0]): src\n    An @font-face rule needs a src descriptor");
+    });
+
+    it("fails on a font stack whose first name has no font face, and names the stack", () => {
+      const message = buildError({
+        theme: { ...fontTheme, fontFamilies: { ...fontTheme.fontFamilies, monospace: "Courier Prime, monospace" } },
+        global: {},
+        styles: {},
+      });
+
+      expect(message).toContain("font stack \"monospace\": font-family: Courier Prime, monospace");
+      expect(message).toContain("\"Courier Prime\" has no fontFaces entry");
+    });
+
+    it("accepts a font stack that starts with a generic family", () => {
+      const build = () => buildCSS({
+        theme: { ...fontTheme, fontFamilies: { ...fontTheme.fontFamilies, heading: "system-ui, sans-serif" } },
+        global: {},
+        styles: {},
+      });
+
+      expect(build).not.toThrow();
+    });
+
+    // An undefined stack would fail the font-family check if the builder passed it on.
+    it("skips a stack that is undefined", () => {
+      const build = () => buildCSS({
+        theme: { ...fontTheme, fontFamilies: { ...fontTheme.fontFamilies, monospace: undefined } },
+        global: {},
+        styles: {},
+      });
+
+      expect(build).not.toThrow();
+    });
+
+    describe("the app theme", () => {
+      const css = buildCSS({ theme: appTheme, global: appGlobal, styles: {} });
+
+      it("declares Inter latin and latin-ext from the Fontsource package", () => {
+        const fontFaceRules = css.split("\n").filter(line => line.startsWith("@font-face"));
+
+        expect(fontFaceRules).toHaveLength(2);
+        expect(fontFaceRules[0]).toContain("src:url(@fontsource-variable/inter/files/inter-latin-wght-normal.woff2)");
+        expect(fontFaceRules[1]).toContain("src:url(@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2)");
+      });
+
+      it("gives pre and code no font-family, because the theme has no monospace stack", () => {
+        const preCode = css.split("\n").find(line => line.startsWith("pre, code{"));
+
+        expect(appTheme.fontFamilies.monospace).toBeUndefined();
+        expect(preCode).toBeDefined();
+        expect(preCode).not.toContain("font-family");
+      });
     });
   });
 });

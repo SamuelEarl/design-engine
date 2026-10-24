@@ -1,12 +1,19 @@
-import { collectGlobalRules, collectKeyframes, createEngine, serializeGlobalRules, serializeKeyframes } from "./engine";
+import type { AtRule } from "csstype";
+import { collectFontFaces, collectGlobalRules, collectKeyframes, createEngine, serializeFontFaces, serializeGlobalRules, serializeKeyframes } from "./engine";
 import type { DeclarationBlock, EngineTheme, KeyframesBlock, ShorthandTable } from "./engine";
 import type { GlobalStyles, Keyframes, StyleObject } from "./types";
 import { buildShorthandTable, pickShorthands } from "./shorthands";
 import { validate } from "./validator";
-import type { Declaration, SelectorInput, ValidationError } from "./validator";
+import type { Declaration, FontFaceInput, SelectorInput, ValidationError } from "./validator";
 
 export type BuildInput = {
-  theme: EngineTheme & { keyframes: Keyframes };
+  // fontFaces become @font-face rules. The first name in each fontFamilies stack must be one of their
+  // font-family names or a generic family. A stack can be undefined, such as an optional monospace stack.
+  theme: EngineTheme & {
+    keyframes: Keyframes;
+    fontFaces?: AtRule.FontFace[];
+    fontFamilies?: Record<string, string | undefined>;
+  };
   global: GlobalStyles;
   // Keyed by where each style came from, such as "elementSizes.md". Error messages use the key.
   styles: Record<string, StyleObject>;
@@ -51,6 +58,22 @@ function keyframeStops(blocks: KeyframesBlock[]): SelectorInput[] {
   );
 }
 
+// Error messages name a font face by its family and its position in theme.fontFaces, because the latin and
+// latin-ext files of one font share a family name.
+function fontFaceInputs(fontFaces: [string, string][][]): FontFaceInput[] {
+  return fontFaces.map((descriptors, index) => {
+    const family = descriptors.find(([name]) => name === "font-family")?.[1];
+    const label = family === undefined ? "font face" : `font face "${family}"`;
+    return { source: `${label} (fontFaces[${index}])`, descriptors };
+  });
+}
+
+function fontStackDeclarations(fontFamilies: Record<string, string | undefined>): Declaration[] {
+  return Object.entries(fontFamilies).flatMap(([key, value]) =>
+    value === undefined ? [] : [{ property: "font-family", value, source: `font stack "${key}"` }],
+  );
+}
+
 // Each breakpoint value becomes "@media (min-width: <value>)", as in buildMediaQueryMap in engine.ts.
 // The property name only labels the error message. They stay in theme order, so the validator can check
 // that they go from narrowest to widest.
@@ -87,12 +110,11 @@ function wrapInLayer(name: Layer, css: string): string {
   return css ? `@layer ${name}{\n${css}\n}` : "";
 }
 
-// css-tree's reason can span several lines, so each line is indented under its heading.
+// css-tree's reason can span several lines, so each line is indented under its heading. A selector error has
+// no property, and a missing descriptor error has no value, so the heading leaves out the parts an error lacks.
 function formatErrors(errors: ValidationError[]): string {
   const entries = errors.map((error) => {
-    const heading = error.selector === undefined
-      ? `${error.source}: ${error.property}: ${error.value}`
-      : error.source;
+    const heading = [error.source, error.property, error.value].filter(part => part !== undefined).join(": ");
     const reason = error.reason.split("\n").map(line => `    ${line}`).join("\n");
     return `  ${heading}\n${reason}`;
   });
@@ -102,12 +124,15 @@ function formatErrors(errors: ValidationError[]): string {
 
 // Turns the theme, global styles, and style objects into the full stylesheet text.
 // It reads no files and imports no config, so tests can pass in a small theme.
-// It validates every declaration, global selector, keyframe stop, and breakpoint value after theme values resolve,
-// and throws one error that lists every failure.
+// It validates every declaration, global selector, keyframe stop, breakpoint value, font face descriptor, and font
+// stack after theme values resolve, and throws one error that lists every failure.
+// The @font-face rules come first, outside the layers. It writes each src url() as declared, and Vite resolves
+// package paths and the @ and ~ aliases when it processes the stylesheet.
 export function buildCSS({ theme, global, styles }: BuildInput): string {
   const engine = engineFor(theme);
   const globalRules = collectGlobalRules(global);
   const keyframes = collectKeyframes(theme.keyframes);
+  const fontFaces = collectFontFaces(theme.fontFaces ?? []);
 
   const errors = validate({
     declarations: [
@@ -118,6 +143,8 @@ export function buildCSS({ theme, global, styles }: BuildInput): string {
     selectors: globalRules.map(({ selector }) => ({ selector, source: globalSource(selector) })),
     keyframeStops: keyframeStops(keyframes),
     mediaQueries: mediaQueryDeclarations(theme.mediaQueries),
+    fontFaces: fontFaceInputs(fontFaces),
+    fontStacks: fontStackDeclarations(theme.fontFamilies ?? {}),
   });
   if (errors.length > 0) throw new Error(formatErrors(errors));
 
@@ -125,6 +152,7 @@ export function buildCSS({ theme, global, styles }: BuildInput): string {
   const keyframesCSS = serializeKeyframes(keyframes);
   const atomicCSS = engine.generateAtomicCSS(Object.values(styles));
   return joinNonEmpty([
+    serializeFontFaces(fontFaces),
     layerOrder,
     wrapInLayer("base", joinNonEmpty([globalCSS, keyframesCSS])),
     wrapInLayer("atomic-classes", atomicCSS),
