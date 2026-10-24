@@ -31,8 +31,7 @@ export function cssEscape(str: string): string {
 
 // Reverse map: raw CSS value → human-readable token name.
 // First-write-wins so short names from colors/sizes always beat longer paths.
-// colors holds var(--colors-<name>) values, so a color class takes its token's name. colorModes holds the raw
-// values behind those variables, which styles never use, so the map skips it.
+// colors holds var(--colors-<name>) values, so a color class takes its token's name.
 function buildTokenMap(theme: EngineTheme): Map<string, string> {
   const map = new Map<string, string>();
 
@@ -53,7 +52,7 @@ function buildTokenMap(theme: EngineTheme): Map<string, string> {
     if (!map.has(val)) map.set(val, `size-${key}`);
   }
   for (const [topKey, topVal] of Object.entries(theme)) {
-    if (topKey === "colors" || topKey === "sizes" || topKey === "colorModes") continue;
+    if (topKey === "colors" || topKey === "sizes") continue;
     if (typeof topVal === "object" && topVal !== null && !Array.isArray(topVal)) {
       walk(topVal as Record<string, unknown>, topKey);
     }

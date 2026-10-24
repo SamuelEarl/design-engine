@@ -37,7 +37,7 @@ export const base = {
       backgroundColor: colors.scrollbarThumbColor,
     },
     "&::-webkit-scrollbar-thumb:hover": {
-      backgroundColor: `color-mix(in srgb, ${colors.scrollbarThumbColor}, white 20%)`,
+      backgroundColor: colors.scrollbarThumbHoverColor,
       cursor: "pointer",
     },
   },

@@ -10,13 +10,14 @@ import type { Declaration, FontFaceInput, SelectorInput, ValidationError } from 
 export type BuildInput = {
   // fontFaces become @font-face rules. The first name in each fontFamilies stack must be one of their
   // font-family names or a generic family. A stack can be undefined, such as an optional monospace stack.
-  // colorModes.light holds the raw value of each color token, and becomes the :root variables.
   theme: EngineTheme & {
     keyframes: Keyframes;
     fontFaces?: AtRule.FontFace[];
     fontFamilies?: Record<string, string | undefined>;
-    colorModes?: { light: Record<string, string> };
   };
+  // colorModes.light holds the raw value of each color token, and becomes the :root variables. It is separate
+  // from theme, so styles can't read a raw color through theme.
+  colorModes?: { light: Record<string, string> };
   global: GlobalStyles;
   // Keyed by where each style came from, such as "elementSizes.md". Error messages use the key.
   styles: Record<string, StyleObject>;
@@ -82,6 +83,19 @@ function colorTokenDeclarations(tokens: Record<string, string>): Declaration[] {
   return Object.entries(tokens).map(([name, value]) => ({ property: "color", value, source: `color token "${name}"` }));
 }
 
+// A token name goes into a variable name and a class name as is, and the validator skips custom properties, so a
+// name such as "fill color" would write broken CSS. Letters, digits, "-" and "_" need no escaping.
+const colorTokenName = /^[A-Za-z0-9_-]+$/;
+
+function colorTokenNameErrors(tokens: Record<string, string>): ValidationError[] {
+  return Object.keys(tokens)
+    .filter(name => !colorTokenName.test(name))
+    .map(name => ({
+      source: `color token "${name}"`,
+      reason: "A color token name can only use letters, digits, \"-\", and \"_\".",
+    }));
+}
+
 // One custom property per color token, such as ":root{--colors-textColor:oklch(...)}". No tokens give no rule.
 function serializeColorTokens(tokens: Record<string, string>): string {
   const declarations = Object.entries(tokens).map(([name, value]) => `${colorVariableName(name)}:${value}`);
@@ -136,20 +150,20 @@ function formatErrors(errors: ValidationError[]): string {
   return [`css-engine: ${errors.length} CSS validation ${noun}`, ...entries].join("\n");
 }
 
-// Turns the theme, global styles, and style objects into the full stylesheet text.
+// Turns the theme, color modes, global styles, and style objects into the full stylesheet text.
 // It reads no files and imports no config, so tests can pass in a small theme.
 // It validates every declaration, global selector, keyframe stop, breakpoint value, font face descriptor, font
-// stack, and color token after theme values resolve, and throws one error that lists every failure.
+// stack, and color token name and value after theme values resolve, and throws one error that lists every failure.
 // The @font-face rules come first, outside the layers. It writes each src url() as declared, and Vite resolves
 // package paths and the @ and ~ aliases when it processes the stylesheet.
-export function buildCSS({ theme, global, styles }: BuildInput): string {
+export function buildCSS({ theme, colorModes, global, styles }: BuildInput): string {
   const engine = engineFor(theme);
   const globalRules = collectGlobalRules(global);
   const keyframes = collectKeyframes(theme.keyframes);
   const fontFaces = collectFontFaces(theme.fontFaces ?? []);
-  const lightTokens = theme.colorModes?.light ?? {};
+  const lightTokens = colorModes?.light ?? {};
 
-  const errors = validate({
+  const errors = [...colorTokenNameErrors(lightTokens), ...validate({
     declarations: [
       ...colorTokenDeclarations(lightTokens),
       ...globalDeclarations(globalRules),
@@ -161,7 +175,7 @@ export function buildCSS({ theme, global, styles }: BuildInput): string {
     mediaQueries: mediaQueryDeclarations(theme.mediaQueries),
     fontFaces: fontFaceInputs(fontFaces),
     fontStacks: fontStackDeclarations(theme.fontFamilies ?? {}),
-  });
+  })];
   if (errors.length > 0) throw new Error(formatErrors(errors));
 
   const globalCSS = serializeGlobalRules(globalRules);

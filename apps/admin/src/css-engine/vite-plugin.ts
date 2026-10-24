@@ -2,7 +2,7 @@ import { dirname, matchesGlob, relative, resolve, sep } from "node:path";
 import { globSync, readFileSync, statSync, writeFileSync, existsSync } from "node:fs";
 import { runnerImport } from "vite";
 import type { ErrorPayload, Plugin, ResolvedConfig, ViteDevServer } from "vite";
-import { theme } from "./theme";
+import { colorModes, theme } from "./theme";
 import { global } from "./global";
 import { buildCSS, buildRuntimeData } from "./builder";
 import type { RuntimeData } from "./builder";
@@ -238,7 +238,7 @@ export function cssEnginePlugin({
         .sort();
       const allStyles = { ...styles, ...scanSources(config, sources, modules) };
       // Skips an unchanged write, so saving a file with no style changes doesn't send a CSS update.
-      writeIfChanged(outPath, buildCSS({ theme, global, styles: allStyles }));
+      writeIfChanged(outPath, buildCSS({ theme, colorModes, global, styles: allStyles }));
       runtimeModule = serializeRuntimeModule(buildRuntimeData({ theme, styles: allStyles }));
       lastError = undefined;
     }

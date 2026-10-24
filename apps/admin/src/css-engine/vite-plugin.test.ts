@@ -4,7 +4,7 @@ import { runnerImport, type ResolvedConfig, type ViteDevServer } from "vite";
 import { resolve } from "node:path";
 import { readFileSync, writeFileSync } from "node:fs";
 import { buildShorthandTable } from "./shorthands";
-import { theme } from "./theme";
+import { light, theme } from "./theme";
 import { collectStyles, cssEnginePlugin } from "./vite-plugin";
 
 // The plugin writes generated.css. The tests check what it does with errors and which files it writes, not the
@@ -411,6 +411,14 @@ describe("cssEnginePlugin", () => {
       expect(generatedCSS()).toContain("{background-color:#282c34}");
       // Card.tsx reads its padding from the theme.
       expect(generatedCSS()).toContain(`{padding:${theme.sizes[12]}}`);
+    });
+
+    // colorModes is not in theme, so the plugin passes it to buildCSS on its own. Without it, every color class
+    // points at a variable that doesn't exist.
+    it("writes the app's color token variables", async () => {
+      await startPlugin(fakeConfig("serve", "test"), undefined, defaultGlob);
+
+      expect(generatedCSS()).toContain(`--colors-canvasBackgroundColor:${light.canvasBackgroundColor}`);
     });
   });
 });

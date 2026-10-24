@@ -44,6 +44,8 @@ export const light = {
   disabledBackgroundColor: palette.slate[100],
   disabledTextColor: palette.slate[400],
   scrollbarThumbColor: palette.slate[500],
+  // The hover thumb mixes toward the CSS white keyword, not palette.white, so it keeps its color from before tokens.
+  scrollbarThumbHoverColor: `color-mix(in srgb, ${palette.slate[500]}, white 20%)`,
   primaryFillColor: palette.black,
   primaryTextColor: palette.white,
   secondaryFillColor: palette.white,
@@ -56,7 +58,9 @@ export const light = {
 // Each color token as its CSS variable, such as `colors.textColor` → "var(--colors-textColor)".
 export const colors = colorVariables(light);
 
-const colorModes = { light };
+// The raw value of each color token by mode. It is not in `theme`, so components and style modules can't read a
+// raw color through it. vite-plugin.ts passes it to the builder.
+export const colorModes = { light };
 
 // This theme uses an 8px baseline grid system in most places, but also uses a 4px variant along with a few 2px sizes.
 const gridSystemSizes = {
@@ -236,7 +240,6 @@ export const keyframes = {
 
 export const theme = {
   colors,
-  colorModes,
   sizes,
   borders,
   outlines,

@@ -1,6 +1,6 @@
 # CSS Engine
 
-A hand-rolled atomic CSS engine that replaces Panda CSS. It generates class names from style objects and injects the corresponding CSS rules into the document at runtime.
+A hand-rolled atomic CSS engine that replaces Panda CSS. It generates class names from style objects, and the build writes the matching CSS rules into `css/generated.css`.
 
 ## Core Principles
 
@@ -30,7 +30,7 @@ A hand-rolled atomic CSS engine that replaces Panda CSS. It generates class name
     - Property Keys: Any property keys that are normally written in kebab-case in CSS must be written in camelCase in TypeScript (e.g. `background-color` > `backgroundColor`, `font-family` > `fontFamily`) so that the TypeScript version can be converted to the correct CSS equivalent. All other property keys (that are not written in kebab-case) must be written as they are normally written in CSS.
     - Property Values: All values must be written as strings. References to anything other than a string (e.g. object, array, Boolean) will cause errors.
     - The style types in `types.ts` check property keys and value types. See [Style types](#style-types).
-- If a reference to a theme token returns something other than a string, then a TypeScript error will occur. For example, `theme.colorModes.light` is an object, so `backgroundColor: theme.colorModes.light` throws a TypeScript error. The value reference needs to chain another nested reference to the end (e.g. `theme.borders.surfaceBorder`).
+- If a reference to a theme token returns something other than a string, then a TypeScript error will occur. For example, `theme.borders` is an object, so `backgroundColor: theme.borders` throws a TypeScript error. The value reference needs to chain another nested reference to the end (e.g. `theme.borders.surfaceBorder`).
 - Generated atomic class names use this syntax: `propertyKey_propertyValue`.
 - When customizing the tokens in the `theme.ts` file, it is recommended to name all parent objects with a plural form and the actual token value with a singular form. This will help you to identify whether you have set a string value in your style objects (required for CSS class generation) or an object value (throws a TypeScript error). For example: `theme.fontFamilies.body`, `theme.colors.canvasBackgroundColor`
 
@@ -39,7 +39,7 @@ A hand-rolled atomic CSS engine that replaces Panda CSS. It generates class name
 - `css.ts` holds the `css()` function, which is the public API. It returns class names and writes no CSS. `createCSS({ shorthands, classNames })` builds a `css()` from a shorthand table and, for the dev check, a class list. The exported `css()` reads both from the `virtual:css-engine` module
 - `engine.ts` — core class name and CSS generation logic; `createEngine(theme, shorthands)` binds class names and media queries to a theme, and uses the shorthand table to order rules
 - `shorthands.ts` builds the shorthand table from the `computed` lists in `mdn-data`, plus hand-written entries for the logical longhands (`margin` covers `marginInline`) and reset-only longhands (`border` covers `borderImage`, and `font` covers `fontKerning`). It also fixes mdn-data's wrong entries for the logical border sides, and adds the longhands of `fontVariant`, `fontSynthesis`, and `whiteSpace`, which mdn-data doesn't list. `pickShorthands` keeps the entries for the shorthands the generated rules use. It runs only in Node, so mdn-data never reaches the browser bundle
-- `builder.ts` has `buildCSS({ theme, global, styles })`, which returns the full generated CSS text and reads no files. `styles` is keyed by where each style came from, such as `src/css-engine/elements.styles.ts#elementSizes.md`. It validates every declaration and global selector after theme values resolve, and every font face descriptor and font stack. It writes the `@font-face` rules first, outside the layers. On failure it throws one error that lists every problem. `pnpm build` then fails, and `pnpm dev` shows the error in the terminal and in Vite's error overlay. `buildRuntimeData({ theme, styles })` returns the class list and the shorthand entries for the `virtual:css-engine` module
+- `builder.ts` has `buildCSS({ theme, colorModes, global, styles })`, which returns the full generated CSS text and reads no files. `styles` is keyed by where each style came from, such as `src/css-engine/elements.styles.ts#elementSizes.md`. It validates every declaration and global selector after theme values resolve, and every font face descriptor, font stack, and color token name and value. It writes the `@font-face` rules first, outside the layers. On failure it throws one error that lists every problem. `pnpm build` then fails, and `pnpm dev` shows the error in the terminal and in Vite's error overlay. `buildRuntimeData({ theme, styles })` returns the class list and the shorthand entries for the `virtual:css-engine` module
 - `validator.ts` — checks declarations with the css-tree lexer and selectors with the css-tree parser. It skips custom properties and values that use `var()`, which css-tree can't match. It also catches what css-tree lets through: `!important` (not supported), `var()` not written in lowercase, a selector list ending in a comma, a combinator with no selector on one side (`a > > b`), and keyframe stops other than `from`, `to`, or 0% to 100%. It checks `@font-face` descriptors with the css-tree lexer, requires `font-family` and `src`, and checks that the first name in each font stack is a declared font face or a generic family. Each theme breakpoint value must be a length, such as `900px` or `40rem`, because a media query rejects `auto` and percentages. The breakpoints must also use one unit and go from narrowest to widest, because breakpoint rules come out in theme order (see "Layers"). It runs only in Node, so css-tree never reaches the browser bundle
 - `scanner.ts` reads every `css()` call and `cssOverrides` attribute in a source file with the TypeScript compiler, and returns the styles they can pass with their line and column, or errors. It runs only in Node (see [Inline styles](#inline-styles))
 - `elements.styles.ts` holds the shared element styles: `disabledStyles`, `fieldStyles`, `elementSizes`, and `widthStyles`. It is a style module (see [Style modules](#style-modules))
@@ -51,7 +51,7 @@ A hand-rolled atomic CSS engine that replaces Panda CSS. It generates class name
 - `mappings.ts` holds the pseudo-selector list
 - `types.ts` holds the style types and the `ClassNames` type
 - `utils.ts` — utility functions (e.g. `serializeBoxShadow`)
-- `vite-plugin.ts` is the Vite plugin. It loads the theme, global styles, and every style module, scans the source files, calls `buildCSS`, and writes `css/generated.css`. It also serves the `virtual:css-engine` module, which exports `classNames` (every class in `generated.css`) and `shorthands` (the shorthand table entries for the shorthands in the generated rules). Saving `theme.ts` or `global.ts` restarts the dev server, because `vite.config.ts` imports them. Saving a style module or a scanned source file rebuilds `generated.css` in Vite's `hotUpdate` hook, without a restart. Vite sends a CSS-only update for the new stylesheet. When the class list changed, the new virtual module goes in the same update as the saved file. If the build fails in dev, the server stays up, keeps the last good `generated.css`, and sends the error to every browser that connects. While the last build failed, it answers a missing-class report from `css()` with the build error, because the class list may be empty. In `pnpm build` and `pnpm test` the error stops the run instead
+- `vite-plugin.ts` is the Vite plugin. It loads the theme and its color modes, global styles, and every style module, scans the source files, calls `buildCSS`, and writes `css/generated.css`. It also serves the `virtual:css-engine` module, which exports `classNames` (every class in `generated.css`) and `shorthands` (the shorthand table entries for the shorthands in the generated rules). Saving `theme.ts` or `global.ts` restarts the dev server, because `vite.config.ts` imports them. Saving a style module or a scanned source file rebuilds `generated.css` in Vite's `hotUpdate` hook, without a restart. Vite sends a CSS-only update for the new stylesheet. When the class list changed, the new virtual module goes in the same update as the saved file. If the build fails in dev, the server stays up, keeps the last good `generated.css`, and sends the error to every browser that connects. While the last build failed, it answers a missing-class report from `css()` with the build error, because the class list may be empty. In `pnpm build` and `pnpm test` the error stops the run instead
 - `dev-events.ts` holds the name and data type of the event `css()` sends to the dev server on a missing class. `css.ts` and `vite-plugin.ts` both import it
 - `virtual-module.d.ts` holds the types for `virtual:css-engine`
 - `index.ts` — re-exports everything
@@ -135,7 +135,9 @@ export const colors = colorVariables(light);
 
 The class holds the variable, not the raw color. A dark mode only has to set the variables to other values, and every class follows.
 
-To add a token, add a key to `light` with a palette value and use `colors.<key>` in a style. The builder checks each token value as a CSS color, because the validator skips values that use `var()`. A bad value fails the build with an error such as `color token "canvasBackgroundColor": color: oklch(0.9 0`.
+`theme.ts` also exports `colorModes`, which holds `light`. It is not in `theme`, so a style can't read a raw color as `theme.colorModes.light.textColor`. `vite-plugin.ts` passes it to `buildCSS({ theme, colorModes, global, styles })`.
+
+To add a token, add a key to `light` with a palette value and use `colors.<key>` in a style. The builder checks each token value as a CSS color, because the validator skips values that use `var()`. A bad value fails the build with an error such as `color token "canvasBackgroundColor": color: oklch(0.9 0`. A token name can only use letters, digits, `-`, and `_`, because it goes into the variable name and the class name without escaping.
 
 ## Merging and overrides
 
@@ -491,10 +493,10 @@ These mistakes fail the typecheck:
 
 ```ts
 css({ backgroundColr: colors.textColor })               // unknown property
-css({ backgroundColor: theme.colorModes.light })        // object value
+css({ backgroundColor: theme.borders })                 // object value
 css({ backgroundColor: colors.slate[100] })             // raw palette color; use a color token
 css({ fontWeight: 600 })                                // number value; write "600"
-css({ _hovr: { color: colors.textColor } })             // unknown pseudo-state
+css({ ":hovr": { color: colors.textColor } })           // unknown pseudo-state
 css({ "@tablet": { color: colors.textColor } })         // unknown breakpoint
 ```
 
