@@ -14,7 +14,7 @@ describe("<Button />", () => {
     const classes = classesOf(getByRole("button"));
 
     expect(classes).toContain(css({ backgroundColor: "transparent" }));
-    expect(classes).not.toContain(css({ backgroundColor: theme.colors.primary }));
+    expect(classes).not.toContain(css({ backgroundColor: theme.colors.primaryFillColor }));
   });
 
   test("cssOverrides beat the variant styles", () => {
@@ -22,19 +22,19 @@ describe("<Button />", () => {
       <Button
         variant="primary"
         hollow
-        cssOverrides={{ color: theme.colors.tertiary, ":hover": { outlineColor: theme.colors.tertiary } }}
+        cssOverrides={{ color: theme.colors.tertiaryFillColor, ":hover": { outlineColor: theme.colors.tertiaryFillColor } }}
       >
         Save
       </Button>
     ));
     const classes = classesOf(getByRole("button"));
 
-    expect(classes).toContain(css({ color: theme.colors.tertiary }));
-    expect(classes).not.toContain(css({ color: theme.colors.primary }));
-    expect(classes).toContain(css({ ":hover": { outlineColor: theme.colors.tertiary } }));
-    expect(classes).not.toContain(css({ ":hover": { outlineColor: theme.colors.primary } }));
+    expect(classes).toContain(css({ color: theme.colors.tertiaryFillColor }));
+    expect(classes).not.toContain(css({ color: theme.colors.primaryFillColor }));
+    expect(classes).toContain(css({ ":hover": { outlineColor: theme.colors.tertiaryFillColor } }));
+    expect(classes).not.toContain(css({ ":hover": { outlineColor: theme.colors.primaryFillColor } }));
     // Overriding ":hover" leaves ":focus-visible" alone.
-    expect(classes).toContain(css({ ":focus-visible": { outlineColor: theme.colors.primary } }));
+    expect(classes).toContain(css({ ":focus-visible": { outlineColor: theme.colors.primaryFillColor } }));
   });
 
   // The disabled styles set ":disabled" backgroundColor, and the loading styles set the ":disabled" background

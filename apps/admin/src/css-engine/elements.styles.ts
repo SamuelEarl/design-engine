@@ -5,25 +5,25 @@ const { colors, sizes } = theme;
 
 
 export const disabledStyles = {
-  backgroundColor: colors.slate[100],
-  color: colors.slate[400],
-  borderColor: colors.slate[100],
+  backgroundColor: colors.disabledBackgroundColor,
+  color: colors.disabledTextColor,
+  borderColor: colors.disabledBackgroundColor,
   pointerEvents: "none",
 } satisfies CSSProperties;
 
 
 export const fieldStyles = {
-  backgroundColor: colors.pageColors.canvasBackgroundColor,
-  color: colors.slate[900],
+  backgroundColor: colors.canvasBackgroundColor,
+  color: colors.fieldTextColor,
   // fields should have the same border width as buttons so they align properly with each other.
   // field borders will blend with the background, so no hover or focus styles.
   border: theme.borders.fieldBorder,
   borderRadius: theme.borders.borderRadius,
   outlineWidth: theme.sizes[0],
   outlineStyle: theme.outlines.outlineStyle,
-  outlineColor: colors.pageColors.canvasBackgroundColor,
+  outlineColor: colors.canvasBackgroundColor,
   outlineOffset: theme.outlines.outlineOffset,
-  "::placeholder": { color: colors.slate[500] },
+  "::placeholder": { color: colors.placeholderColor },
   ":hover": {
     // outlineWidth: "1px",
     boxShadow: theme.boxShadows.surface,

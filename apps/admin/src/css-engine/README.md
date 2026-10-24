@@ -17,21 +17,22 @@ A hand-rolled atomic CSS engine that replaces Panda CSS. It generates class name
 
     <button
       class={css({
-        backgroundColor: theme.colors.primary,
-        color: theme.colors.secondary,
+        backgroundColor: theme.colors.primaryFillColor,
+        color: theme.colors.primaryTextColor,
         border: theme.borders.primaryBorder,
         outline: theme.outlines.primaryOutline,
       })}
     />
     ```
     - Each value in a style object references a token from the `theme.ts` file.
+- Colors come in two parts. See [Color tokens](#color-tokens).
 - Every TypeScript propery key/value pair in a style object must convert to its CSS equivalent. 
     - Property Keys: Any property keys that are normally written in kebab-case in CSS must be written in camelCase in TypeScript (e.g. `background-color` > `backgroundColor`, `font-family` > `fontFamily`) so that the TypeScript version can be converted to the correct CSS equivalent. All other property keys (that are not written in kebab-case) must be written as they are normally written in CSS.
     - Property Values: All values must be written as strings. References to anything other than a string (e.g. object, array, Boolean) will cause errors.
     - The style types in `types.ts` check property keys and value types. See [Style types](#style-types).
-- If a reference to a theme token returns something other than a string, then a TypeScript error will occur. For example, if `theme.colors.light` returns an object, then TypeScript will throw an error, which indicates that the value reference needs to chain another nested reference to the end (e.g. `theme.colors.light.canavasSurface`).
+- If a reference to a theme token returns something other than a string, then a TypeScript error will occur. For example, `theme.colorModes.light` is an object, so `backgroundColor: theme.colorModes.light` throws a TypeScript error. The value reference needs to chain another nested reference to the end (e.g. `theme.borders.surfaceBorder`).
 - Generated atomic class names use this syntax: `propertyKey_propertyValue`.
-- When customizing the tokens in the `theme.ts` file, it is recommended to name all parent objects with a plural form and the actual token value with a singular form. This will help you to identify whether you have set a string value in your style objects (required for CSS class generation) or an object value (throws a TypeScript error). For example: `theme.fontFamilies.body`, `theme.colors.pageColors.canvasBackgroundColor`
+- When customizing the tokens in the `theme.ts` file, it is recommended to name all parent objects with a plural form and the actual token value with a singular form. This will help you to identify whether you have set a string value in your style objects (required for CSS class generation) or an object value (throws a TypeScript error). For example: `theme.fontFamilies.body`, `theme.colors.canvasBackgroundColor`
 
 ## Files
 
@@ -74,8 +75,8 @@ css(
 A style object has no `base` key. Default-state styles are top-level keys. The types reject `base`, and if untyped code still passes one, `css()` and the build throw an error that says to remove it.
 
 ```ts
-css({ backgroundColor: colors.slate[100], paddingInline: sizes[3] })
-// → "backgroundColor_slate-100 paddingInline_size-3"
+css({ backgroundColor: colors.canvasBackgroundColor, paddingInline: sizes[3] })
+// → "backgroundColor_canvasBackgroundColor paddingInline_size-3"
 ```
 
 `css()` only returns class names. It writes no CSS. The build writes a rule for every class into `generated.css`, from the style modules and from the `css()` calls the scanner reads. `main.css` loads it, so the page is styled before JavaScript runs. In `pnpm dev`, `css()` throws if a class it returns has no rule. See [Dynamic values](#dynamic-values).
@@ -90,7 +91,7 @@ css({ backgroundColor: colors.slate[100], paddingInline: sizes[3] })
 
 - `reset` holds `preflight.css`. `main.css` imports it with `layer(reset)`.
 - `base` holds the global styles from `global.ts` and the theme's keyframes.
-- `tokens` is empty for now.
+- `tokens` holds the color token variables on `:root`. See [Color tokens](#color-tokens).
 - `atomic-classes` holds the atomic classes.
 
 A rule in a later layer beats a rule in an earlier layer, whatever their specificity. So a global selector such as `tbody tr:last-child` can't beat an atomic class. Unlayered CSS beats all layered CSS, so every stylesheet the app loads must go in a layer.
@@ -105,6 +106,36 @@ Rules inside one group also have the same specificity, so the engine sorts each 
 - Other rules with the same condition keep the order in which they were first seen.
 
 `generated.css` is the only CSS the engine writes, so this order holds on a live page too. `css()` creates no `<style>` element.
+
+## Color tokens
+
+`theme.ts` splits colors into two objects:
+
+- `palette` holds the raw colors, such as `palette.slate[200]`. Only the color modes use it. It is not in `theme.colors`, so `colors.slate[200]` in a style fails the typecheck.
+- `light` holds the color tokens. Each token's name says what the color is for and ends in `Color`, such as `canvasBackgroundColor` or `mutedTextColor`. A fill color and the text color that goes on it share a prefix, such as `primaryFillColor` and `primaryTextColor`.
+
+`theme.colors` maps each token to its CSS variable, and the builder writes each `light` value as that variable on `:root`:
+
+```ts
+// theme.ts
+export const light = { canvasBackgroundColor: palette.slate[200], /* ... */ };
+export const colors = colorVariables(light);
+// colors.canvasBackgroundColor === "var(--colors-canvasBackgroundColor)"
+```
+
+```css
+/* generated.css */
+@layer tokens{
+:root{--colors-canvasBackgroundColor:oklch(0.929 0.013 255.508);...}
+}
+@layer atomic-classes{
+.backgroundColor_canvasBackgroundColor{background-color:var(--colors-canvasBackgroundColor)}
+}
+```
+
+The class holds the variable, not the raw color. A dark mode only has to set the variables to other values, and every class follows.
+
+To add a token, add a key to `light` with a palette value and use `colors.<key>` in a style. The builder checks each token value as a CSS color, because the validator skips values that use `var()`. A bad value fails the build with an error such as `color token "canvasBackgroundColor": color: oklch(0.9 0`.
 
 ## Merging and overrides
 
@@ -126,17 +157,17 @@ class={css(
 
 `css()` merges its arguments with JavaScript spread rules, one level deep. A later top-level property replaces the earlier value, and a `:` or `@` object is spread into the earlier one. The element gets one class per condition and property, so the stylesheet order doesn't decide which value wins.
 
-This table shows the merge for `<Button variant="primary" hollow cssOverrides={{ color: theme.colors.tertiary, ":hover": { outlineColor: theme.colors.tertiary } }}>`. Each row is a key and each column is an argument. The result is the one class the button gets for that key.
+This table shows the merge for `<Button variant="primary" hollow cssOverrides={{ color: theme.colors.tertiaryFillColor, ":hover": { outlineColor: theme.colors.tertiaryFillColor } }}>`. Each row is a key and each column is an argument. The result is the one class the button gets for that key.
 
 | Key | btnBaseStyles | primary | hollow | overrides | Result |
 |---|---|---|---|---|---|
-| `backgroundColor` | | primary | transparent | | `backgroundColor_transparent` |
-| `color` | | secondary | primary | tertiary | `color_slate-500` |
-| `outlineColor` | transparent | | | | `outlineColor_transparent` |
-| `hover:outlineColor` | | primary | | tertiary | `hover__outlineColor_slate-500` |
-| `focus-visible:outlineColor` | | primary | | | `focus-visible__outlineColor_black` |
+| `backgroundColor` | | primaryFillColor | transparent | | `backgroundColor_[transparent]` |
+| `color` | | primaryTextColor | primaryFillColor | tertiaryFillColor | `color_tertiaryFillColor` |
+| `outlineColor` | transparent | | | | `outlineColor_[transparent]` |
+| `hover:outlineColor` | | primaryFillColor | | tertiaryFillColor | `hover__outlineColor_tertiaryFillColor` |
+| `focus-visible:outlineColor` | | primaryFillColor | | | `focus-visible__outlineColor_primaryFillColor` |
 
-The class names use the palette names (`black`, `slate-500`), because `theme.colors.primary` is `black` and `theme.colors.tertiary` is `slate-500`.
+The class names use the color token names, because `theme.colors.tertiaryFillColor` is `var(--colors-tertiaryFillColor)`. `transparent` is not a token, so its class name wraps the raw value in brackets.
 
 ### Conditions merge separately
 
@@ -251,8 +282,8 @@ The plugin imports each style module in Node and walks its exports. An object wi
 
 ```ts
 // elements.styles.ts
-export const disabledStyles = { backgroundColor: colors.slate[100], pointerEvents: "none" }; // style
-export const fieldStyles = { color: colors.slate[900], ":focus": { ... } };                     // style
+export const disabledStyles = { backgroundColor: colors.disabledBackgroundColor, pointerEvents: "none" }; // style
+export const fieldStyles = { color: colors.fieldTextColor, ":focus": { ... } };                  // style
 export const elementSizes = { sm: { ... }, md: { ... }, lg: { ... } };                        // group
 ```
 
@@ -459,18 +490,19 @@ The injected CSS rule:
 These mistakes fail the typecheck:
 
 ```ts
-css({ backgroundColr: colors.primary })        // unknown property
-css({ backgroundColor: colors.pageColors })    // object value
-css({ fontWeight: 600 })                       // number value; write "600"
-css({ _hovr: { color: colors.primary } })      // unknown pseudo-state
-css({ "@tablet": { color: colors.primary } })  // unknown breakpoint
+css({ backgroundColr: colors.textColor })               // unknown property
+css({ backgroundColor: theme.colorModes.light })        // object value
+css({ backgroundColor: colors.slate[100] })             // raw palette color; use a color token
+css({ fontWeight: 600 })                                // number value; write "600"
+css({ _hovr: { color: colors.textColor } })             // unknown pseudo-state
+css({ "@tablet": { color: colors.textColor } })         // unknown breakpoint
 ```
 
 TypeScript checks unknown keys only in an object literal written where the type is expected. A style object declared in a `const` and passed to `css()` later can skip that check. TypeScript still rejects the object if none of its keys are CSS properties, but `{ color, backgroundColr }` passes. Add `satisfies` to the declaration:
 
 ```ts
 export const fieldStyles = {
-  color: colors.slate[900],
+  color: colors.fieldTextColor,
   ":hover": { ... },
 } satisfies StyleObject;
 ```
@@ -589,7 +621,7 @@ The `StyleObject` type reads its `:` keys from this list, so the new key typeche
 
 ```ts
 export const fieldStyles = {
-  color: colors.slate[900],
+  color: colors.fieldTextColor,
   ":hover": { ... },
   ":checked": { outlineWidth: "2px" },
 } satisfies StyleObject;
@@ -609,7 +641,7 @@ The property key and value are separated by a single underscore.
 
 **Property value**
 
-- If the value matches a theme token, it is replaced with the token name. Token path segments are joined with hyphens: `slate-200`, `size-4`, `boxShadows-surface`.
+- If the value matches a theme token, it is replaced with the token name. Token path segments are joined with hyphens: `size-4`, `boxShadows-surface`. A color token uses its own name, such as `canvasBackgroundColor`, because `theme.colors` holds `var(--colors-canvasBackgroundColor)`.
 - If the value has no matching token, it is wrapped in square brackets with spaces replaced by hyphens: `[0.25rem-0.75rem]`.
 
 **Variants**
@@ -621,7 +653,7 @@ Examples from the project:
 
 | Style object property | Class name |
 | --------------------- | ---------- |
-| `backgroundColor: colors.slate[200]` | `backgroundColor_slate-200` |
+| `backgroundColor: colors.canvasBackgroundColor` | `backgroundColor_canvasBackgroundColor` |
 | `outlineWidth: theme.sizes[0]` | `outlineWidth_size-0` |
 | `borderRadius: theme.borders.borderRadius` | `borderRadius_borders-borderRadius` |
 | `boxShadow: theme.boxShadows.surface` | `boxShadow_boxShadows-surface` |
@@ -629,6 +661,6 @@ Examples from the project:
 | `paddingTop: sizes[1], paddingLeft: sizes[3]` | `paddingTop_size-1 paddingLeft_size-3` |
 | `` padding: `${theme.sizes[1]} ${theme.sizes[3]}` `` | `padding_[0.25rem-0.75rem]` |
 | `":hover": { outlineWidth: "1px" }` | `hover__outlineWidth_borders-borderWidth` |
-| `":focus-visible": { backgroundColor: "transparent" }` | `focus-visible__backgroundColor_transparent` |
+| `":focus-visible": { backgroundColor: "transparent" }` | `focus-visible__backgroundColor_[transparent]` |
 
 *NOTE: The `tokenMap` uses first-write-wins, so `"1px"` enters the map via `borders.borderWidth` before `outlines.outlineWidth` is processed. Writing `outlineWidth: "1px"` and `outlineWidth: theme.outlines.outlineWidth` both produce `outlineWidth_borders-borderWidth` — same value, same class name.*

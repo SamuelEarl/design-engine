@@ -29,31 +29,32 @@ const btnBaseStyles = {
 
 const btnStyles = {
   primary: {
-    backgroundColor: colors.primary,
-    color: colors.secondary,
-    borderColor: colors.primary,
-    ":hover": { outlineColor: colors.primary },
-    ":focus-visible": { outlineColor: colors.primary },
+    backgroundColor: colors.primaryFillColor,
+    color: colors.primaryTextColor,
+    borderColor: colors.primaryFillColor,
+    ":hover": { outlineColor: colors.primaryFillColor },
+    ":focus-visible": { outlineColor: colors.primaryFillColor },
   },
   secondary: {
-    backgroundColor: colors.secondary,
-    color: colors.primary,
-    borderColor: colors.secondary,
-    ":hover": { outlineColor: colors.secondary },
-    ":focus-visible": { outlineColor: colors.secondary },
+    backgroundColor: colors.secondaryFillColor,
+    color: colors.secondaryTextColor,
+    borderColor: colors.secondaryFillColor,
+    ":hover": { outlineColor: colors.secondaryFillColor },
+    ":focus-visible": { outlineColor: colors.secondaryFillColor },
   },
   tertiary: {
-    backgroundColor: colors.tertiary,
-    color: colors.secondary,
-    borderColor: colors.tertiary,
-    ":hover": { outlineColor: colors.tertiary },
-    ":focus-visible": { outlineColor: colors.tertiary },
+    backgroundColor: colors.tertiaryFillColor,
+    color: colors.tertiaryTextColor,
+    borderColor: colors.tertiaryFillColor,
+    ":hover": { outlineColor: colors.tertiaryFillColor },
+    ":focus-visible": { outlineColor: colors.tertiaryFillColor },
   },
   white: {
-    backgroundColor: colors.secondary,
-    color: colors.primary,
+    backgroundColor: colors.secondaryFillColor,
+    color: colors.secondaryTextColor,
     borderColor: "transparent",
     ":hover": {
+      // TODO: Replace the `colors.slate` values with semantic color values.
       // backgroundColor: colors.slate[200],
       // outlineColor: colors.slate[300],
       boxShadow: theme.boxShadows.surface,
@@ -70,10 +71,10 @@ const btnStyles = {
 } satisfies Record<string, StyleObject>;
 
 const hollowBtnStyles = {
-  primary: { backgroundColor: "transparent", color: colors.primary },
-  secondary: { backgroundColor: "transparent", color: colors.secondary },
-  tertiary: { backgroundColor: "transparent", color: colors.tertiary },
-  white: { backgroundColor: "transparent", color: colors.secondary },
+  primary: { backgroundColor: "transparent", color: colors.primaryFillColor },
+  secondary: { backgroundColor: "transparent", color: colors.secondaryFillColor },
+  tertiary: { backgroundColor: "transparent", color: colors.tertiaryFillColor },
+  white: { backgroundColor: "transparent", color: colors.secondaryFillColor },
 } satisfies Record<string, CSSProperties>;
 
 const loadingStyles = {

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { buildCSS, buildRuntimeData } from "./builder";
 import { buildShorthandTable } from "./shorthands";
-import { theme as appTheme } from "./theme";
+import { light as appLight, theme as appTheme } from "./theme";
+import { colorVariables } from "./utils";
 import { global as appGlobal } from "./global";
 
 // A small theme whose values differ from the app theme, so the output shows which theme was used.
@@ -485,6 +486,62 @@ describe("buildCSS", () => {
         expect(appTheme.fontFamilies.monospace).toBeUndefined();
         expect(preCode).toBeDefined();
         expect(preCode).not.toContain("font-family");
+      });
+    });
+  });
+
+  describe("color tokens", () => {
+    const light = { canvasColor: "oklch(0.9 0 0)", inkColor: "oklch(0.2 0 0)" };
+    const tokenTheme = { ...theme, colors: colorVariables(light), colorModes: { light } };
+
+    it("writes one :root variable per light token in the tokens layer", () => {
+      const css = buildCSS({ theme: tokenTheme, global: {}, styles: {} });
+
+      expect(css).toBe([
+        "@layer reset, base, tokens, atomic-classes;",
+        "@layer tokens{",
+        ":root{--colors-canvasColor:oklch(0.9 0 0);--colors-inkColor:oklch(0.2 0 0)}",
+        "}",
+      ].join("\n"));
+    });
+
+    it("names a token's class after the token, with the variable as its value", () => {
+      const css = buildCSS({
+        theme: tokenTheme,
+        global: {},
+        styles: { card: { backgroundColor: tokenTheme.colors.canvasColor, ":hover": { color: tokenTheme.colors.inkColor } } },
+      });
+
+      expect(css).toContain(".backgroundColor_canvasColor{background-color:var(--colors-canvasColor)}");
+      expect(css).toContain(".hover__color_inkColor:hover{color:var(--colors-inkColor)}");
+    });
+
+    it("writes no tokens block when the theme has no color modes", () => {
+      const css = buildCSS({ theme: { ...tokenTheme, colorModes: undefined }, global: {}, styles: {} });
+
+      expect(css).toBe("@layer reset, base, tokens, atomic-classes;");
+    });
+
+    // The validator skips values that use var(), so the raw value is checked where the token is declared.
+    it("fails on a bad token value and names the token", () => {
+      const badLight = { ...light, canvasColor: "oklch(0.9 0" };
+      const message = buildError({ theme: { ...tokenTheme, colorModes: { light: badLight } }, global: {}, styles: {} });
+
+      expect(message).toContain("color token \"canvasColor\": color: oklch(0.9 0");
+    });
+
+    describe("the app theme", () => {
+      const css = buildCSS({ theme: appTheme, global: {}, styles: {} });
+
+      it("writes a :root variable for every light token, and theme.colors points at each one", () => {
+        for (const [name, value] of Object.entries(appLight)) {
+          expect(css).toContain(`--colors-${name}:${value}`);
+          expect(appTheme.colors[name as keyof typeof appLight]).toBe(`var(--colors-${name})`);
+        }
+      });
+
+      it("keeps raw palette colors out of theme.colors", () => {
+        expect(Object.keys(appTheme.colors)).toEqual(Object.keys(appLight));
       });
     });
   });

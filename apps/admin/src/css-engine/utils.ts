@@ -1,3 +1,18 @@
+// The CSS variable that holds a color token, such as "--colors-textColor". The builder declares it on :root.
+export function colorVariableName(token: string): string {
+  return `--colors-${token}`;
+}
+
+export type ColorVariables<Tokens> = { [Token in keyof Tokens & string]: `var(--colors-${Token})` };
+
+// Maps each color token to its CSS variable, so styles read `var(--colors-textColor)` instead of the raw color,
+// and a mode only has to change the variable.
+export function colorVariables<Tokens extends Record<string, string>>(tokens: Tokens): ColorVariables<Tokens> {
+  return Object.fromEntries(
+    Object.keys(tokens).map(token => [token, `var(${colorVariableName(token)})`]),
+  ) as ColorVariables<Tokens>;
+}
+
 type ShadowLayer = { hOffset: number; vOffset: number; blur: number; spread: number; color: string };
 
 export function serializeBoxShadow(layers: ShadowLayer[]): string {

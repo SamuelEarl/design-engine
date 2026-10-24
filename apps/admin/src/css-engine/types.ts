@@ -3,7 +3,7 @@ import type { pseudoSelectors } from "./mappings";
 import type { mediaQueries } from "./theme";
 
 // Standard CSS properties with camelCase keys. Values are strings only, so numbers such as
-// `fontWeight: 600` and objects such as `theme.colors.pageColors` fail the typecheck.
+// `fontWeight: 600` and objects such as `theme.colorModes.light` fail the typecheck.
 export type CSSProperties = {
   [K in keyof Properties<string>]?: Extract<Properties<string>[K], string>;
 };

@@ -1,9 +1,10 @@
 import type { AtRule } from "csstype";
-import { serializeBoxShadow } from "./utils";
+import { colorVariables, serializeBoxShadow } from "./utils";
 import type { CSSProperties, Keyframes } from "./types";
 
 
-const colorPalette = {
+// The raw colors. Only the color modes below use them. Components and style modules use theme.colors instead.
+export const palette = {
   // Color values taken from https://tailwindcolor.com/.
   // You can convert hex, rgb, and other color value to oklch at https://oklch.com/.
   slate: {
@@ -27,23 +28,35 @@ const colorPalette = {
   transparent: "transparent",
 };
 
-const semanticColors = {
-  primary: colorPalette.black,
-  secondary: colorPalette.white,
-  tertiary: colorPalette.slate[500],
-  // success: colorPalette.green[700],
-  // warning: colorPalette.yellow[400],
-  // danger: colorPalette.red[700],
-  // info: colorPalette.blue[700],
-  pageColors: {
-    canvasBackgroundColor: colorPalette.slate[200],
-    surfaceBackgroundColor: colorPalette.white,
-    surfaceBorderColor: colorPalette.slate[200],
-  },
-  textColor: colorPalette.slate[800],
+// The color tokens and their light mode values. Each token's name says what the color is for, and the builder
+// writes each one as a CSS variable on :root.
+// A fill color and the text color that goes on it share a prefix, such as primaryFillColor and primaryTextColor.
+// A future mode, such as dark, is another object with the same keys.
+export const light = {
+  canvasBackgroundColor: palette.slate[200],
+  surfaceBackgroundColor: palette.white,
+  surfaceBorderColor: palette.slate[200],
+  textColor: palette.slate[800],
+  headingColor: palette.slate[950],
+  mutedTextColor: palette.slate[500],
+  fieldTextColor: palette.slate[900],
+  placeholderColor: palette.slate[500],
+  disabledBackgroundColor: palette.slate[100],
+  disabledTextColor: palette.slate[400],
+  scrollbarThumbColor: palette.slate[500],
+  primaryFillColor: palette.black,
+  primaryTextColor: palette.white,
+  secondaryFillColor: palette.white,
+  secondaryTextColor: palette.black,
+  tertiaryFillColor: palette.slate[500],
+  tertiaryTextColor: palette.white,
+  // successFillColor: palette.green[700],
 };
 
-export const colors = { ...colorPalette, ...semanticColors };
+// Each color token as its CSS variable, such as `colors.textColor` → "var(--colors-textColor)".
+export const colors = colorVariables(light);
+
+const colorModes = { light };
 
 // This theme uses an 8px baseline grid system in most places, but also uses a 4px variant along with a few 2px sizes.
 const gridSystemSizes = {
@@ -106,11 +119,11 @@ const borderParts = {
 const borderDefaults = `${borderParts.borderWidth} ${borderParts.borderStyle}`;
 
 const borders = {
-  surfaceBorder: `${borderDefaults} ${colors.pageColors.surfaceBorderColor}`,
-  fieldBorder: `${borderDefaults} ${colors.pageColors.canvasBackgroundColor}`,
-  primaryBorder: `${borderDefaults} ${colors.primary}`,
-  secondaryBorder: `${borderDefaults} ${colors.secondary}`,
-  tertiaryBorder: `${borderDefaults} ${colors.tertiary}`,
+  surfaceBorder: `${borderDefaults} ${colors.surfaceBorderColor}`,
+  fieldBorder: `${borderDefaults} ${colors.canvasBackgroundColor}`,
+  primaryBorder: `${borderDefaults} ${colors.primaryFillColor}`,
+  secondaryBorder: `${borderDefaults} ${colors.secondaryFillColor}`,
+  tertiaryBorder: `${borderDefaults} ${colors.tertiaryFillColor}`,
   ...borderParts,
 };
 
@@ -123,10 +136,10 @@ const outlineParts = {
 const outlineDefaults = `${outlineParts.outlineWidth} ${outlineParts.outlineStyle}`;
 
 const outlines = {
-  fieldOutline: `${outlineDefaults} ${colors.pageColors.canvasBackgroundColor}`,
-  primaryOutline: `${outlineDefaults} ${colors.primary}`,
-  secondaryOutline: `${outlineDefaults} ${colors.secondary}`,
-  tertiaryOutline: `${outlineDefaults} ${colors.tertiary}`,
+  fieldOutline: `${outlineDefaults} ${colors.canvasBackgroundColor}`,
+  primaryOutline: `${outlineDefaults} ${colors.primaryFillColor}`,
+  secondaryOutline: `${outlineDefaults} ${colors.secondaryFillColor}`,
+  tertiaryOutline: `${outlineDefaults} ${colors.tertiaryFillColor}`,
   ...outlineParts,
 };
 
@@ -223,6 +236,7 @@ export const keyframes = {
 
 export const theme = {
   colors,
+  colorModes,
   sizes,
   borders,
   outlines,

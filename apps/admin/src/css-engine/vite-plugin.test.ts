@@ -401,7 +401,7 @@ describe("cssEnginePlugin", () => {
     it("resolves theme imported from the CSS engine's theme file, as a file inside the engine imports it", async () => {
       await startPlugin(fakeConfig("serve", "test"), undefined, scanFixture("theme-import.fixture.tsx"));
 
-      expect(generatedCSS()).toContain(`{column-rule-color:${theme.colors.slate[300]}}`);
+      expect(generatedCSS()).toContain(`{column-rule-color:${theme.colors.surfaceBorderColor}}`);
     });
 
     it("scans the real app and writes rules for its inline styles and cssOverrides", async () => {

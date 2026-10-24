@@ -10,7 +10,7 @@ export const base = {
     fontSize: sizes.baseFontSize,
   },
   body: {
-    backgroundColor: colors.pageColors.canvasBackgroundColor,
+    backgroundColor: colors.canvasBackgroundColor,
     fontFamily: theme.fontFamilies.body,
     fontSize: "100%",
     lineHeight: sizes[6],
@@ -31,13 +31,13 @@ export const base = {
       width: sizes[2],
     },
     "&::-webkit-scrollbar-track": {
-      backgroundColor: colors.pageColors.canvasBackgroundColor,
+      backgroundColor: colors.canvasBackgroundColor,
     },
     "&::-webkit-scrollbar-thumb": {
-      backgroundColor: colors.tertiary,
+      backgroundColor: colors.scrollbarThumbColor,
     },
     "&::-webkit-scrollbar-thumb:hover": {
-      backgroundColor: `color-mix(in srgb, ${colors.tertiary}, white 20%)`,
+      backgroundColor: `color-mix(in srgb, ${colors.scrollbarThumbColor}, white 20%)`,
       cursor: "pointer",
     },
   },
@@ -45,7 +45,7 @@ export const base = {
     marginBottom: sizes.base,
     fontFamily: theme.fontFamilies.heading,
     // TODO: I might use a slightly darker color for the headings. But I also might try a different fontFamily entirely.
-    color: colors.slate[950],
+    color: colors.headingColor,
     fontWeight: "bold",
   },
   h1: { fontSize: sizes[10], lineHeight: sizes[12] },
@@ -80,7 +80,7 @@ export const base = {
     ...(theme.fontFamilies.monospace ? { fontFamily: theme.fontFamilies.monospace } : {}),
     lineHeight: sizes[7],
     borderRadius: theme.borders.borderRadius,
-    backgroundColor: colors.pageColors.canvasBackgroundColor,
+    backgroundColor: colors.canvasBackgroundColor,
   },
   pre: {
     padding: sizes[2],

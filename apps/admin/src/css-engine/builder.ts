@@ -3,16 +3,19 @@ import { collectFontFaces, collectGlobalRules, collectKeyframes, createEngine, s
 import type { DeclarationBlock, EngineTheme, KeyframesBlock, ShorthandTable } from "./engine";
 import type { GlobalStyles, Keyframes, StyleObject } from "./types";
 import { buildShorthandTable, pickShorthands } from "./shorthands";
+import { colorVariableName } from "./utils";
 import { validate } from "./validator";
 import type { Declaration, FontFaceInput, SelectorInput, ValidationError } from "./validator";
 
 export type BuildInput = {
   // fontFaces become @font-face rules. The first name in each fontFamilies stack must be one of their
   // font-family names or a generic family. A stack can be undefined, such as an optional monospace stack.
+  // colorModes.light holds the raw value of each color token, and becomes the :root variables.
   theme: EngineTheme & {
     keyframes: Keyframes;
     fontFaces?: AtRule.FontFace[];
     fontFamilies?: Record<string, string | undefined>;
+    colorModes?: { light: Record<string, string> };
   };
   global: GlobalStyles;
   // Keyed by where each style came from, such as "elementSizes.md". Error messages use the key.
@@ -74,6 +77,17 @@ function fontStackDeclarations(fontFamilies: Record<string, string | undefined>)
   );
 }
 
+// Styles hold var(--colors-<name>), which the validator skips, so this checks each raw token value as a color.
+function colorTokenDeclarations(tokens: Record<string, string>): Declaration[] {
+  return Object.entries(tokens).map(([name, value]) => ({ property: "color", value, source: `color token "${name}"` }));
+}
+
+// One custom property per color token, such as ":root{--colors-textColor:oklch(...)}". No tokens give no rule.
+function serializeColorTokens(tokens: Record<string, string>): string {
+  const declarations = Object.entries(tokens).map(([name, value]) => `${colorVariableName(name)}:${value}`);
+  return declarations.length > 0 ? `:root{${declarations.join(";")}}` : "";
+}
+
 // Each breakpoint value becomes "@media (min-width: <value>)", as in buildMediaQueryMap in engine.ts.
 // The property name only labels the error message. They stay in theme order, so the validator can check
 // that they go from narrowest to widest.
@@ -96,7 +110,7 @@ function styleDeclarations(styles: Record<string, StyleObject>, engine: ReturnTy
 }
 
 // The cascade layers, lowest priority first. reset holds the preflight, which main.css imports into it.
-// tokens stays empty until the theme has CSS variables.
+// tokens holds the color token variables.
 const layers = ["reset", "base", "tokens", "atomic-classes"] as const;
 type Layer = typeof layers[number];
 const layerOrder = `@layer ${layers.join(", ")};`;
@@ -124,8 +138,8 @@ function formatErrors(errors: ValidationError[]): string {
 
 // Turns the theme, global styles, and style objects into the full stylesheet text.
 // It reads no files and imports no config, so tests can pass in a small theme.
-// It validates every declaration, global selector, keyframe stop, breakpoint value, font face descriptor, and font
-// stack after theme values resolve, and throws one error that lists every failure.
+// It validates every declaration, global selector, keyframe stop, breakpoint value, font face descriptor, font
+// stack, and color token after theme values resolve, and throws one error that lists every failure.
 // The @font-face rules come first, outside the layers. It writes each src url() as declared, and Vite resolves
 // package paths and the @ and ~ aliases when it processes the stylesheet.
 export function buildCSS({ theme, global, styles }: BuildInput): string {
@@ -133,9 +147,11 @@ export function buildCSS({ theme, global, styles }: BuildInput): string {
   const globalRules = collectGlobalRules(global);
   const keyframes = collectKeyframes(theme.keyframes);
   const fontFaces = collectFontFaces(theme.fontFaces ?? []);
+  const lightTokens = theme.colorModes?.light ?? {};
 
   const errors = validate({
     declarations: [
+      ...colorTokenDeclarations(lightTokens),
       ...globalDeclarations(globalRules),
       ...keyframeDeclarations(keyframes),
       ...styleDeclarations(styles, engine),
@@ -155,6 +171,7 @@ export function buildCSS({ theme, global, styles }: BuildInput): string {
     serializeFontFaces(fontFaces),
     layerOrder,
     wrapInLayer("base", joinNonEmpty([globalCSS, keyframesCSS])),
+    wrapInLayer("tokens", serializeColorTokens(lightTokens)),
     wrapInLayer("atomic-classes", atomicCSS),
   ]);
 }
