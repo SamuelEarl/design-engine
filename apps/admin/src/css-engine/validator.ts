@@ -9,7 +9,8 @@ export type Declaration = { property: string; value: string; source: string };
 export type SelectorInput = { selector: string; source: string };
 
 // `reason` is css-tree's message, or ours for the checks css-tree doesn't make.
-// A declaration error has `property` and `value`, a selector or keyframe stop error has `selector`.
+// A declaration error has `property` and `value`, a selector or keyframe stop error has `selector`, and a
+// missing @font-face descriptor error has `property` only.
 export type ValidationError = {
   source: string;
   property?: string;
@@ -175,6 +176,8 @@ function firstFamilyName(value: string): { name: string; generic: boolean } | un
 // Otherwise the browser falls back to the next name with no warning. Family names match without case.
 function checkFontStack(declared: Set<string>, { property, value, source }: Declaration): ValidationError | undefined {
   const fail = (reason: string): ValidationError => ({ source, property, value, reason });
+  // css-tree can't match var(), and the first name must be known to check it against fontFaces.
+  if (/var\(/i.test(value)) return fail("A font stack can't use var(), because the build checks its first name against fontFaces");
   const { error } = lexer.matchProperty("font-family", value);
   if (error) return fail(error.message);
   const first = firstFamilyName(value);

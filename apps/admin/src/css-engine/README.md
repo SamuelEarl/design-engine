@@ -545,7 +545,7 @@ const fontFamilies = {
 1. The Vite plugin writes each `fontFaces` entry as an `@font-face` rule at the top of `css/generated.css`.
 2. `generated.css` is imported through `main.css`, so Vite processes its `url(...)` paths. The plugin writes each `src` as declared. Vite resolves a package path such as `url(@fontsource-variable/inter/files/...)` and a project path through the `@` or `~` alias such as `url(@/fonts/my-font.woff2)`, copies each file into the build with a hashed name, and rewrites the URL. Vite serves a file in `public`, referenced as `url(/fonts/my-font.woff2)`, as is.
 3. css-tree validates each descriptor value, the same as style values. A bad `font-weight` range such as `100-900`, a `src` with a typo such as `formt('woff2')`, or an unknown descriptor fails the build. So does a font face with no `fontFamily` or `src`. css-tree doesn't know `tech()` or unquoted `format(woff2)`, so quote the format and leave out `tech()`.
-4. The build fails if the first name in a `fontFamilies` stack has no matching `fontFaces` entry and isn't a generic family (`serif`, `sans-serif`, `monospace`, `ui-monospace`, `system-ui`, ...). Names match without case. A quoted generic name such as `'sans-serif'` is a family name, so it needs an entry.
+4. The build fails if the first name in a `fontFamilies` stack has no matching `fontFaces` entry and isn't a generic family (`serif`, `sans-serif`, `monospace`, `ui-monospace`, `system-ui`, ...). Names match without case. A quoted generic name such as `'sans-serif'` is a family name, so it needs an entry. A stack can't use `var()`, because the build can't read its first name.
 
 The build doesn't check that a `src` file exists. Vite leaves a path it can't resolve unchanged and logs a warning.
 

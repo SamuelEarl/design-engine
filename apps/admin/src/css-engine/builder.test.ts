@@ -429,7 +429,8 @@ describe("buildCSS", () => {
     });
 
     it("fails on a font face with no src", () => {
-      const { src: _src, ...noSrc } = inter;
+      // flattenEntries drops undefined values, so the font face has no src descriptor.
+      const noSrc = { ...inter, src: undefined };
       const message = buildError({ theme: { ...fontTheme, fontFaces: [noSrc] }, global: {}, styles: {} });
 
       expect(message).toContain("font face \"Inter Variable\" (fontFaces[0]): src\n    An @font-face rule needs a src descriptor");

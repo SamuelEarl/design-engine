@@ -296,6 +296,12 @@ describe("validate", () => {
       expect(stackErrors("'sans-serif'")).toHaveLength(1);
     });
 
+    it("reports a stack that uses var()", () => {
+      const [error] = stackErrors("var(--brand-font), sans-serif");
+
+      expect(error.reason).toBe("A font stack can't use var(), because the build checks its first name against fontFaces");
+    });
+
     it("reports a stack that isn't a valid font-family value", () => {
       const [error] = stackErrors("Inter Variable,, sans-serif");
 
