@@ -88,3 +88,11 @@ describe("a base key", () => {
     expect(() => generateAtomicCSS([{ base: { color: "red" } }])).toThrow(/Remove "base" and pass a plain style object/);
   });
 });
+
+describe("whitespace in a value with no token", () => {
+  it("becomes one hyphen per run in the class name", () => {
+    const css = generateAtomicCSS([{ border: "\n  1px\tsolid   red\n" }]);
+
+    expect(css).toContain(".border_\\[1px-solid-red\\]{");
+  });
+});

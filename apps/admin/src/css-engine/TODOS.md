@@ -149,8 +149,9 @@ Removed `panda.config.ts`, the generated `~/styled-system/` directory, the `@pan
 ## Additional TODO Items
 
 * `cssOverrides` prop that will be passed as the second param to the css() function (or maybe a third param or even later?).
-* Incorporate `autoprefixer` (or an equivalent). See what other PostCSS plugins I should incorporate. Or maybe I could use LightningCSS instead of PostCSS.
-* Is there a way to tie PostCSS (or LightningCSS) into my CSS Engine so I can take advantage of the plugins?
+* UPDATE: Vite use LightningCSS already, so I don't need to incorporate `autoprefixer` into CSS Engine. Awesome!
+    * Incorporate `autoprefixer` (or an equivalent). See what other PostCSS plugins I should incorporate. Or maybe I could use LightningCSS instead of PostCSS.
+    * Is there a way to tie PostCSS (or LightningCSS) into my CSS Engine so I can take advantage of the plugins?
 * Shorthand vs. Longhand Resolution: StyleX understands CSS properties. If you merge a generic style like margin with a specific one like marginTop, StyleX always ensures the more specific property wins (marginTop), regardless of what order you wrote them in.
 * Read the notes above the `boxShadow` definitions in `theme.ts`. Should I update the logic for class name generation so `boxShadow` classes are generated correctly no matter what order the values are passed in the string format?
 * How comprehensive is the CSS support in CSS Engine? In other words, what other selectors or at-rules do I need to add support for? Can we have a separate file (maybe called `expansions.ts`) where a developer can list additional selectors, at-rules, etc that should be supported? Or, even better, would the `csstype` package help to ensure that all standard CSS features are supported in CSS Engine?

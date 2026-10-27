@@ -663,7 +663,7 @@ The property key and value are separated by a single underscore.
 **Property value**
 
 - If the value matches a theme token, it is replaced with the token name. Token path segments are joined with hyphens: `size-4`, `boxShadows-surface`. A color token uses its own name, such as `canvasBackgroundColor`, because `theme.colors` holds `var(--colors-canvasBackgroundColor)`.
-- If the value has no matching token, it is wrapped in square brackets with spaces replaced by hyphens: `[0.25rem-0.75rem]`.
+- If the value has no matching token, it is wrapped in square brackets with each run of whitespace (spaces, tabs, or newlines) replaced by one hyphen: `[0.25rem-0.75rem]`. Leading and trailing whitespace is dropped, so a value written across several lines in a template string gets a valid class name.
 
 **Variants**
 

@@ -141,7 +141,7 @@ export function createEngine(theme: EngineTheme, shorthands: ShorthandTable) {
   }
 
   function toClassName(prop: string, value: string, pseudoName?: string): string {
-    const tokenName = tokenMap.get(value) ?? `[${value.replace(/ /g, "-")}]`;
+    const tokenName = tokenMap.get(value) ?? `[${value.trim().replace(/\s+/g, "-")}]`;
     const base = `${prop}_${tokenName}`;
     return pseudoName ? `${pseudoName}__${base}` : base;
   }
