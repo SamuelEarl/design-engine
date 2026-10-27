@@ -4,7 +4,7 @@ Session Date: 14 Oct 2026
 
 Source: `docs/feature-requests/css-engine/FEATURE_REQUEST.md`
 Engine: `apps/admin/src/css-engine`
-PRD: [#17](https://github.com/SamuelEarl/headless-horseman-solidjs/issues/17)
+PRD: [#17](https://github.com/SamuelEarl/corpecium-solidjs/issues/17)
 
 This file covers four sessions:
 - **Session 1 (13 Oct 2026)** set the original scope: validation, standard property names, dark mode, and theme fonts. PRD #17 was written from it.
@@ -194,7 +194,7 @@ Session 2 adds:
 
 ## Verification (session 1 slice numbers)
 
-- **Slice 1:** `pnpm --filter @headless-horseman/admin typecheck` fails on `backgroundColr` and on an object value like `theme.colors.pageColors`, and passes on the migrated code.
+- **Slice 1:** `pnpm --filter @corpecium/admin typecheck` fails on `backgroundColr` and on an object value like `theme.colors.pageColors`, and passes on the migrated code.
 - **Slice 2:** `pnpm build` fails on `width: "10pxx"` in `global.ts` and on a malformed selector. Vitest unit tests cover the validator. ~~In `pnpm dev`, an invalid inline `css()` value shows Vite's error overlay.~~ **Replaced in session 2:** in `pnpm dev`, an invalid inline value fails the plugin on save, and the class-exists check covers anything the scanner missed.
 - **Slice 3 (now 5):** the built `dist` folder contains hashed `.woff2` files and `@font-face` rules. DevTools Network shows Inter loading. A `fontFamilies` name with no `fontFaces` entry fails the build.
 - **Slice 4 (now 6):** `generated.css` contains `:root` variables, and classes like `backgroundColor_canvas` use `var(--colors-canvas)`. The UI looks unchanged.
@@ -407,7 +407,7 @@ None blocking. Smaller points for the PRD or the implementation:
 
 ## References
 
-- PRD: https://github.com/SamuelEarl/headless-horseman-solidjs/issues/17
+- PRD: https://github.com/SamuelEarl/corpecium-solidjs/issues/17
 - Open enhancements:
   - #18: save the theme choice on the User record (API and DB passes)
   - #20: variant recipes (a `cva()` equivalent)
@@ -515,7 +515,7 @@ The user asked for the session's explanation to go in the README. It uses `Butto
 
 ## References
 
-- PRD: https://github.com/SamuelEarl/headless-horseman-solidjs/issues/17
+- PRD: https://github.com/SamuelEarl/corpecium-solidjs/issues/17
 - StyleX `styleResolution` setting: https://stylexjs.com/docs/api/configuration/babel-plugin/
 - StyleX `application-order.js`: https://github.com/facebook/stylex/blob/main/packages/%40stylexjs/babel-plugin/src/shared/preprocess-rules/application-order.js
 - StyleX `property-specificity.js`: https://github.com/facebook/stylex/blob/main/packages/%40stylexjs/babel-plugin/src/shared/preprocess-rules/property-specificity.js
