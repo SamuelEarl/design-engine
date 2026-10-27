@@ -134,15 +134,14 @@ The engine has no tests yet. Good candidates:
 
 `engine.ts` has no DOM dependencies, so tests can run in Node without jsdom. `css.ts` uses `document` and the `injected` set, so tests for the injection layer still need jsdom. Vitest with jsdom is already configured in `vitest.config.ts`.
 
-**10. Remove Panda**
+**10. Remove Panda** (done)
 
-Once all components are migrated, remove `@pandacss/dev` and the generated `~/styled-system/` directory, and delete `panda.config.ts`.
+Removed `panda.config.ts`, the generated `~/styled-system/` directory, the `@pandacss/*` packages, and the `panda codegen` step in `Dockerfile.dev`.
 
 ## Files to know
 
 - `apps/admin/src/css-engine/css.ts` — the runtime engine; the build-time plugin reuses its generation logic
 - `apps/admin/src/css-engine/theme.ts` — source of all design values; must be importable in the Vite plugin context
-- `apps/admin/src/css-engine/mixins.ts` — uses Panda token syntax; needs rewriting before Panda is removed
 - `apps/admin/src/components/buttons/Button.tsx` — most complex migration; uses variants and `_disabled` conditions
 - `vite.config.ts` (root or admin app) — where the new plugin gets registered
 
