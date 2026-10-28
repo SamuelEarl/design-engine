@@ -276,6 +276,29 @@ export const keyframes = {
   },
 } satisfies Keyframes;
 
+const images = {
+  heroImageSet: `image-set(
+    url("@/assets/images/hero.avif") type("image/avif"),
+    url("@/assets/images/hero.webp") type("image/webp"),
+    url("@/assets/images/hero.jpg") type("image/jpeg")
+  )`,
+  // heroImageSetXs: `image-set(
+  //   url("@/assets/images/hero-768x800.avif") type("image/avif"),
+  //   url("@/assets/images/hero-768x800.webp") type("image/webp"),
+  //   url("@/assets/images/hero-768x800.jpg") type("image/jpeg")
+  // )`,
+  // heroImageSetMd: `image-set(
+  //   url("@/assets/images/hero-1080x1080.avif") type("image/avif"),
+  //   url("@/assets/images/hero-1080x1080.webp") type("image/webp"),
+  //   url("@/assets/images/hero-1080x1080.jpg") type("image/jpeg")
+  // )`,
+  // heroImageSetXl: `image-set(
+  //   url("@/assets/images/hero-1920x1080.avif") type("image/avif"),
+  //   url("@/assets/images/hero-1920x1080.webp") type("image/webp"),
+  //   url("@/assets/images/hero-1920x1080.jpg") type("image/jpeg")
+  // )`,
+};
+
 export const theme = {
   colors,
   sizes,
@@ -287,4 +310,5 @@ export const theme = {
   mediaQueries,
   animations,
   keyframes,
+  images,
 };

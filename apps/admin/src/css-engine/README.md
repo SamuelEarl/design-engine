@@ -684,4 +684,84 @@ Examples from the project:
 | `":hover": { outlineWidth: "1px" }` | `hover__outlineWidth_borders-borderWidth` |
 | `":focus-visible": { backgroundColor: "transparent" }` | `focus-visible__backgroundColor_[transparent]` |
 
-*NOTE: The `tokenMap` uses first-write-wins, so `"1px"` enters the map via `borders.borderWidth` before `outlines.outlineWidth` is processed. Writing `outlineWidth: "1px"` and `outlineWidth: theme.outlines.outlineWidth` both produce `outlineWidth_borders-borderWidth` — same value, same class name.*
+*NOTE: The `tokenMap` uses first-write-wins, so `"1px"` enters the map via `borders.borderWidth` before `outlines.outlineWidth` is processed. Writing `outlineWidth: "1px"` and `outlineWidth: theme.outlines.outlineWidth` both produce `outlineWidth_borders-borderWidth` — same value, same class name.* 
+
+### Two ways that class names are generated
+
+There are two ways that class names are generated:
+
+1. `{propertyKey}_{propertyValueRawString}`
+2. `{propertyKey}_{propertyValueThemeToken}`
+
+To illustrate when each of these versions is generated, let's say that you want to use an `image-set()` to style a hero image. You can do that in two different ways:
+
+1. Define the `image-set()` directly in the `css()` function (or define it higher up in the component and reference it in the `css()` function):
+
+```jsx
+// Define `image-set()` directly in `css()`
+<div
+  class={css({
+    backgroundImage: `image-set(
+      url("@/assets/images/hero.avif") type("image/avif"),
+      url("@/assets/images/hero.webp") type("image/webp"),
+      url("@/assets/images/hero.jpg") type("image/jpeg")
+    )`,
+  })}
+>
+```
+
+```jsx
+// Define `image-set()` higher up in the component and reference it in `css()`
+const heroImage = `image-set(
+  url("@/assets/images/hero.avif") type("image/avif"),
+  url("@/assets/images/hero.webp") type("image/webp"),
+  url("@/assets/images/hero.jpg") type("image/jpeg")
+)`;
+
+<div
+  class={css({
+    backgroundImage: heroImage,
+  })}
+>
+```
+
+This will generate a class name in the `generated.css` file that is based on the raw property value string and that is difficult to read:
+
+```css
+.backgroundImage_\[image-set\(-url\(\"\@\/assets\/images\/hero\.avif\"\)-type\(\"image\/avif\"\)\,-url\(\"\@\/assets\/images\/hero\.webp\"\)-type\(\"image\/webp\"\)\,-url\(\"\@\/assets\/images\/hero\.jpg\"\)-type\(\"image\/jpeg\"\)-\)\] {
+  background-image: -webkit-image-set(url("/src/assets/images/hero.avif") 1x type("image/avif"), url("/src/assets/images/hero.webp") 1x type("image/webp"), url("/src/assets/images/hero.jpg") 1x type("image/jpeg"));
+  background-image: image-set("/src/assets/images/hero.avif" 1x type("image/avif"), "/src/assets/images/hero.webp" 1x type("image/webp"), "/src/assets/images/hero.jpg" 1x type("image/jpeg"));
+}
+```
+
+You can see this by opening DeveloperTools, clicking the "Sources" tab, then clicking the `(index)` file and searching for the class name.
+
+2. Define the `image-set()` in the `theme.ts` file and reference it in the `css()` function:
+
+```ts
+// theme.ts
+const images = {
+  heroImageSet: `image-set(
+    url("@/assets/images/hero.avif") type("image/avif"),
+    url("@/assets/images/hero.webp") type("image/webp"),
+    url("@/assets/images/hero.jpg") type("image/jpeg")
+  )`,
+};
+```
+
+```jsx
+<div
+  class={css({    
+    backgroundImage: theme.images.heroImageSet,
+  })}
+>
+```
+
+This will generate a class name in the `generated.css` file that is based on the theme token that is referenced in the `theme.ts` file and that is easy to read:
+
+```css
+.backgroundImage_images-heroImageSet {
+  background-image: -webkit-image-set(url("/src/assets/images/hero.avif") 1x type("image/avif"), url("/src/assets/images/hero.webp") 1x type("image/webp"), url("/src/assets/images/hero.jpg") 1x type("image/jpeg"));
+  background-image: image-set("/src/assets/images/hero.avif" 1x type("image/avif"), "/src/assets/images/hero.webp" 1x type("image/webp"), "/src/assets/images/hero.jpg" 1x type("image/jpeg"));
+}
+```
