@@ -86,7 +86,7 @@ const loadingStyles = {
 
 type ButtonProps = Omit<ComponentProps<"button">, "class"> & {
   variant: keyof typeof btnStyles;
-  size?: keyof typeof elementStyles.elementSizes;
+  size?: keyof typeof elementStyles.buttonSizes;
   hollow?: boolean;
   width?: Width;
   isLoading?: boolean;
@@ -107,7 +107,7 @@ export function Button(props: ButtonProps) {
         btnBaseStyles,
         btnStyles[props.variant],
         props.hollow && hollowBtnStyles[props.variant],
-        elementStyles.elementSizes[props.size ?? "md"],
+        elementStyles.buttonSizes[props.size ?? "md"],
         props.width && elementStyles.widthStyles[props.width],
         props.isLoading && loadingStyles,
         // Last, so a parent's override always wins.

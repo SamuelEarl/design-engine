@@ -42,7 +42,7 @@ A hand-rolled atomic CSS engine that replaces Panda CSS. It generates class name
 - `builder.ts` has `buildCSS({ theme, colorModes, global, styles })`, which returns the full generated CSS text and reads no files. `styles` is keyed by where each style came from, such as `src/css-engine/elements.styles.ts#elementSizes.md`. It validates every declaration and global selector after theme values resolve, and every font face descriptor, font stack, and color token name and value. It writes the `@font-face` rules first, outside the layers. On failure it throws one error that lists every problem. `pnpm build` then fails, and `pnpm dev` shows the error in the terminal and in Vite's error overlay. `buildRuntimeData({ theme, styles })` returns the class list and the shorthand entries for the `virtual:css-engine` module
 - `validator.ts` — checks declarations with the css-tree lexer and selectors with the css-tree parser. It skips custom properties and values that use `var()`, which css-tree can't match. It also catches what css-tree lets through: `!important` (not supported), `var()` not written in lowercase, a selector list ending in a comma, a combinator with no selector on one side (`a > > b`), and keyframe stops other than `from`, `to`, or 0% to 100%. It checks `@font-face` descriptors with the css-tree lexer, requires `font-family` and `src`, and checks that the first name in each font stack is a declared font face or a generic family. Each theme breakpoint value must be a length, such as `900px` or `40rem`, because a media query rejects `auto` and percentages. The breakpoints must also use one unit and go from narrowest to widest, because breakpoint rules come out in theme order (see "Layers"). It runs only in Node, so css-tree never reaches the browser bundle
 - `scanner.ts` reads every `css()` call and `cssOverrides` attribute in a source file with the TypeScript compiler, and returns the styles they can pass with their line and column, or errors. It runs only in Node (see [Inline styles](#inline-styles))
-- `elements.styles.ts` holds the shared element styles: `disabledStyles`, `fieldStyles`, `elementSizes`, and `widthStyles`. It is a style module (see [Style modules](#style-modules))
+- `elements.styles.ts` holds the shared element styles: `disabledStyles`, `fieldStyles`, `buttonSizes`, `fieldSizes`, and `widthStyles`. It is a style module (see [Style modules](#style-modules))
 - `global.ts` — global and base CSS styles
 - `css/main.css` — entry point imported by `App.tsx`; imports `preflight.css` into the `reset` layer, then `generated.css`
 - `css/generated.css` — build-time generated CSS output; do not edit by hand
@@ -167,7 +167,7 @@ class={css(
   btnBaseStyles,
   btnStyles[props.color],
   props.hollow && hollowBtnStyles[props.color],
-  elementStyles.elementSizes[props.size ?? "md"],
+  elementStyles.buttonSizes[props.size ?? "md"],
   props.width && elementStyles.widthStyles[props.width],
   props.isLoading && loadingStyles,
   props.cssOverrides,
@@ -765,3 +765,5 @@ This will generate a class name in the `generated.css` file that is based on the
   background-image: image-set("/src/assets/images/hero.avif" 1x type("image/avif"), "/src/assets/images/hero.webp" 1x type("image/webp"), "/src/assets/images/hero.jpg" 1x type("image/jpeg"));
 }
 ```
+
+Both class name options will work, but it might be easier to inspect classes if you define them as a token in the `theme.ts` file and then reference them in the `css()` function.

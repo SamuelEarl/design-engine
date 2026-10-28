@@ -164,13 +164,13 @@ describe("scanFile", () => {
     it("resolves style module exports, by name, by namespace, and through the CSS engine's re-export", () => {
       const elements = {
         fieldStyles: { color: "black" },
-        elementSizes: { sm: { padding: "4px" }, md: { padding: "8px" } },
+        fieldSizes: { sm: { padding: "4px" }, md: { padding: "8px" } },
       };
       const source = `
         import { css, elementStyles } from "@/css-engine";
         import { fieldStyles } from "@/css-engine/elements.styles";
         import * as cards from "@/cards.styles";
-        css(fieldStyles, cards.cardStyles, elementStyles.elementSizes[props.size ?? "md"]);
+        css(fieldStyles, cards.cardStyles, elementStyles.fieldSizes[props.size ?? "md"]);
       `;
 
       expect(stylesOf(source, {

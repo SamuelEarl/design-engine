@@ -45,7 +45,7 @@ export const fieldStyles = {
 } satisfies StyleObject;
 
 
-export const elementSizes = {
+export const buttonSizes = {
   xs: {
     fontSize: sizes[3],
     paddingBlock: sizes[0],
@@ -95,6 +95,39 @@ export const elementSizes = {
   xlIcon: {
     fontSize: sizes[6],
     padding: sizes[4],
+  },
+} satisfies Record<string, StyleObject>;
+
+export const fieldSizes = {
+  xs: {
+    fontSize: sizes[3],
+    paddingBlock: sizes[0],
+    paddingInline: sizes[1],
+    gap: sizes[3],
+  },
+  sm: {
+    fontSize: sizes[4],
+    paddingBlock: sizes[1],
+    paddingInline: sizes[2],
+    gap: sizes[4],
+  },
+  md: {
+    fontSize: sizes[4],
+    paddingBlock: sizes[2],
+    paddingInline: sizes[3],
+    gap: sizes[4],
+  },
+  lg: {
+    fontSize: sizes[5],
+    paddingBlock: sizes[3],
+    paddingInline: sizes[4],
+    gap: sizes[5],
+  },
+  xl: {
+    fontSize: sizes[6],
+    paddingBlock: sizes[4],
+    paddingInline: sizes[5],
+    gap: sizes[6],
   },
 } satisfies Record<string, StyleObject>;
 

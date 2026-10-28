@@ -94,7 +94,7 @@ export const dark: typeof light = {
 };
 
 // Each color token as its CSS variable, such as `colors.textColor` → "var(--colors-textColor)".
-export const colors = colorVariables(light);
+const colors = colorVariables(light);
 
 // The raw value of each color token by mode. It is not in `theme`, so components and style modules can't read a
 // raw color through it. vite-plugin.ts passes it to the builder.
@@ -147,7 +147,7 @@ const semanticSizes = {
   baseFontSize: "16px",
 };
 
-export const sizes = {
+const sizes = {
   ...gridSystemSizes,
   ...semanticSizes,
 };
@@ -197,7 +197,7 @@ const inter = {
 
 // Each entry becomes an @font-face rule. The unicodeRange values are copied from the package's index.css, so
 // the browser downloads a file only when the page uses its characters.
-export const fontFaces: AtRule.FontFace[] = [
+const fontFaces: AtRule.FontFace[] = [
   {
     ...inter,
     src: "url(@fontsource-variable/inter/files/inter-latin-wght-normal.woff2) format('woff2-variations')",
@@ -262,11 +262,11 @@ export const mediaQueries = {
   "@xxl": "1536px",
 };
 
-export const animations = {
+const animations = {
   "logo-spin": "logo-spin infinite 20s linear",
 };
 
-export const keyframes = {
+const keyframes = {
   "logo-spin": {
     from: { transform: "rotate(0deg)" },
     to: { transform: "rotate(360deg)" },
