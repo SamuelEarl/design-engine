@@ -46,8 +46,33 @@ describe("pseudo-state keys", () => {
     expect(css).toContain(".placeholder__color_\\[blue\\]::placeholder{color:blue}");
   });
 
-  it("emit no rule for a \":\" key that isn't in the pseudo-selector list", () => {
-    expect(generateAtomicCSS([{ ":visited": { color: "red" } }])).toBe("");
+  it("emit a rule for a \":\" key that isn't in the pseudo-selector list", () => {
+    const css = generateAtomicCSS([{ ":last-child": { color: "red" } }]);
+
+    expect(css).toBe(".last-child__color_\\[red\\]:last-child{color:red}");
+  });
+
+  it("put rules for unlisted keys before the listed ones, so :hover wins", () => {
+    const css = generateAtomicCSS([{ ":hover": { color: "blue" } }, { ":last-child": { color: "red" } }]);
+
+    expect(css.indexOf(":last-child{")).toBeLessThan(css.indexOf(":hover{"));
+  });
+
+  it("keep a pseudo-class argument in the selector and the class name", () => {
+    const css = generateAtomicCSS([{ ":not(.active)": { color: "red" } }]);
+
+    expect(css).toBe(".not\\(\\.active\\)__color_\\[red\\]:not(.active){color:red}");
+  });
+
+  it("replace whitespace in a pseudo-class argument with dashes in the class name", () => {
+    const css = generateAtomicCSS([{ ":nth-child(2n + 1)": { color: "red" } }]);
+
+    expect(css).toBe(".nth-child\\(2n-\\+-1\\)__color_\\[red\\]:nth-child(2n + 1){color:red}");
+  });
+
+  it("throw when two pseudo-states make the same class name", () => {
+    expect(() => generateAtomicCSS([{ ":has(.a .b)": { color: "red" } }, { ":has(.a-.b)": { color: "red" } }]))
+      .toThrow("css-engine: the pseudo-states \":has(.a .b)\" and \":has(.a-.b)\" both make the class \"has(.a-.b)__color_[red]\".");
   });
 });
 

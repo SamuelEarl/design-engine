@@ -38,7 +38,6 @@ export const palette = {
   },
   black: "oklch(0.3703 0.0119 285.81)",
   white: "oklch(0.9674 0.0013 286.37)",
-  transparent: "transparent",
 };
 
 // The color tokens and their light mode values. Each token's name says what the color is for, and the builder
@@ -251,6 +250,9 @@ const boxShadows = {
     { hOffset: 0, vOffset: 0, blur:  0, spread: 1, color: "rgba(0, 0, 0, 0.08)" },
     { hOffset: 0, vOffset: 4, blur:  8, spread: 0, color: "rgba(0, 0, 0, 0.08)" },
     { hOffset: 0, vOffset: 8, blur: 16, spread: 0, color: "rgba(0, 0, 0, 0.08)" },
+  ]),
+  mobileHeader: serializeBoxShadow([
+    { hOffset: 0, vOffset: 2, blur: 8, spread: 0, color: "rgba(0, 0, 0, 0.5)" },
   ]),
 };
 

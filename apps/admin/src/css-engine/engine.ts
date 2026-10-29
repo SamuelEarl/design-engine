@@ -72,7 +72,7 @@ function buildMediaQueryMap(theme: EngineTheme): Map<string, string> {
 
 // ":" keys in pseudo-selector list order, then "@" keys in theme order, which runs from narrowest to widest.
 // generateAtomicCSS sorts each group by this, so a later breakpoint or pseudo-state wins
-// no matter which style used its class first.
+// no matter which style used its class first. A ":" key that isn't in the list isn't in the map.
 function buildConditionOrder(theme: EngineTheme): Map<string, number> {
   const keys = [...pseudoSelectors, ...Object.keys(theme.mediaQueries)];
   return new Map(keys.map((key, index) => [key, index]));
@@ -133,10 +133,11 @@ export function createEngine(theme: EngineTheme, shorthands: ShorthandTable) {
   const byDepth = (a: CSSRule, b: CSSRule) => (depthMap.get(a.property) ?? 0) - (depthMap.get(b.property) ?? 0);
 
   // Sorts rules in place by condition, then from shorthand to longhand. Plain rules have no condition.
-  // Only known keys produce rules, so every condition is in the map. The sort is stable, so ties keep the
-  // order they were first seen in.
+  // A pseudo-state that isn't in the pseudo-selector list sorts before the listed ones, so hover, focus, and
+  // disabled still win over a key such as ":last-child". The sort is stable, so ties keep the order they
+  // were first seen in.
   function sortRules(rules: CSSRule[]): CSSRule[] {
-    const conditionIndex = (rule: CSSRule) => (rule.condition ? conditionOrder.get(rule.condition)! : -1);
+    const conditionIndex = (rule: CSSRule) => (rule.condition ? conditionOrder.get(rule.condition) ?? -1 : -1);
     return rules.sort((a, b) => conditionIndex(a) - conditionIndex(b) || byDepth(a, b));
   }
 
@@ -170,10 +171,9 @@ export function createEngine(theme: EngineTheme, shorthands: ShorthandTable) {
 
       for (const [key, val] of Object.entries(obj)) {
         if (key.startsWith(":")) {
-          // At runtime the key can be any ":" string, so skip one that isn't in the list.
-          if (!(pseudoSelectors as readonly string[]).includes(key)) continue;
-          // ":focus-visible" → "focus-visible", "::placeholder" → "placeholder".
-          const pseudoName = key.replace(/^:+/, "");
+          // ":focus-visible" → "focus-visible", "::placeholder" → "placeholder". A class name can't hold
+          // whitespace, so ":nth-child(2n + 1)" → "nth-child(2n-+-1)", the same as in a value.
+          const pseudoName = key.replace(/^:+/, "").trim().replace(/\s+/g, "-");
           for (const [prop, value] of flattenEntries(val as Record<string, unknown>)) {
             const cls = toClassName(prop, value, pseudoName);
             rules.push({
@@ -217,14 +217,25 @@ export function createEngine(theme: EngineTheme, shorthands: ShorthandTable) {
   // margin-inline-start), so a longhand that a later css() argument sets beats an earlier shorthand.
   // Other rules keep the order they were first seen in.
   function generateAtomicCSS(styleObjs: Record<string, unknown>[]): string {
-    const seen = new Set<string>();
+    // Class name → the condition of its rule.
+    const seen = new Map<string, string | undefined>();
     const plain: CSSRule[] = [];
     const pseudoStates: CSSRule[] = [];
     const breakpoints: CSSRule[] = [];
 
     for (const rule of generateAtomicRules(styleObjs)) {
-      if (seen.has(rule.cls)) continue;
-      seen.add(rule.cls);
+      if (seen.has(rule.cls)) {
+        // Two pseudo-states that differ only in whitespace and dashes, such as ":has(.a .b)" and ":has(.a-.b)",
+        // make the same class name. One class can only have one rule, so the build fails instead.
+        const condition = seen.get(rule.cls);
+        if (condition !== rule.condition) {
+          throw new Error(
+            `css-engine: the pseudo-states "${condition}" and "${rule.condition}" both make the class "${rule.cls}". Change the whitespace or dashes in one of them.`,
+          );
+        }
+        continue;
+      }
+      seen.set(rule.cls, rule.condition);
       if (rule.mediaQuery) breakpoints.push(rule);
       else if (rule.condition) pseudoStates.push(rule);
       else plain.push(rule);

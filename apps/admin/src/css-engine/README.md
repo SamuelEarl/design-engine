@@ -100,7 +100,7 @@ Inside `atomic-classes` the rules come in three fixed groups: plain rules, then 
 
 Rules inside one group also have the same specificity, so the engine sorts each group by condition. It doesn't use the order in which styles first used a class, because that depends on files unrelated to the element.
 
-- Pseudo-state rules follow the order of `pseudoSelectors` in `mappings.ts`: hover, focus, focus-visible, active, disabled, placeholder. A disabled button still matches `:hover`, so the disabled rule comes after the hover rule and wins.
+- Pseudo-state rules for the keys in `pseudoSelectors` in `mappings.ts` come last, in its order: hover, focus, focus-visible, active, disabled, placeholder. A disabled button still matches `:hover`, so the disabled rule comes after the hover rule and wins. Rules for any other pseudo-state, such as `:last-child`, come before them in the order they were first seen, so a hover style still wins over a `:last-child` style.
 - Breakpoint rules follow the order of `theme.mediaQueries`. Every breakpoint is a `min-width` query, so a wider breakpoint comes later and wins on wide screens. The build fails if the theme's breakpoints don't go from narrowest to widest, or if they mix units. A `rem` breakpoint moves with the browser's font size setting, so it can't be ordered against a `px` one.
 - Within one condition, a shorthand comes before the shorthands and longhands it covers: `margin`, then `marginInline`, then `marginInlineStart`, and `border` before `borderColor`. See [Shorthands and longhands](#shorthands-and-longhands).
 - Other rules with the same condition keep the order in which they were first seen.
@@ -471,7 +471,9 @@ css(fieldStyles, { width: "100%" })
 
 ## Pseudo-states
 
-A pseudo-state key is the CSS pseudo-class or pseudo-element itself, written as a quoted string. `pseudoSelectors` in `mappings.ts` lists the keys the engine accepts, in cascade order:
+A pseudo-state key is the CSS pseudo-class or pseudo-element itself, written as a quoted string, such as `":hover"`, `":last-child"`, or `"::before"`. The `StyleObject` type accepts any standard pseudo-class or pseudo-element from csstype's `SimplePseudos` and `AdvancedPseudos` types, and rejects a typo such as `":hovr"` or `":nth-chld(2)"`. A pseudo-class that takes an argument, such as `":nth-child(2n + 1)"`, `":not(:last-child)"`, or `":has(> img)"`, is checked by its name only. TypeScript accepts any text inside the parentheses, so the browser drops a rule with an invalid argument.
+
+`pseudoSelectors` in `mappings.ts` sets the cascade order of the pseudo-states that compete with each other on one element. See [Layers](#layers):
 
 ```ts
 ":hover"
@@ -482,13 +484,19 @@ A pseudo-state key is the CSS pseudo-class or pseudo-element itself, written as 
 "::placeholder"
 ```
 
-The engine skips a `:` key that isn't in the list, and the `StyleObject` type rejects it.
-
 The class name for a pseudo-state property gets the key without its colons as a prefix, separated by `__`:
 
 ```
 ":hover": { outlineWidth: "1px" }  →  hover__outlineWidth_1px
 ```
+
+A class name can't contain whitespace, so the engine replaces each run of whitespace in the key with a dash, as it does in a value:
+
+```
+":nth-child(2n + 1)": { color: "red" }  →  nth-child(2n-+-1)__color_[red]
+```
+
+Two keys that differ only in whitespace and dashes, such as `":has(.a .b)"` and `":has(.a-.b)"`, would make the same class name for the same property and value. The build fails in that case and names both keys.
 
 The injected CSS rule:
 
@@ -503,7 +511,7 @@ The injected CSS rule:
 | Type | Used by | Accepts |
 | ---- | ------- | ------- |
 | `CSSProperties` | every type below | standard CSS properties with string values |
-| `StyleObject` | `css()`, `cssOverrides`, style modules | `CSSProperties`, plus the `:` keys in `pseudoSelectors`, and the `@` keys in `theme.mediaQueries` |
+| `StyleObject` | `css()`, `cssOverrides`, style modules | `CSSProperties`, plus standard `:` pseudo-state keys that take no argument, and the `@` keys in `theme.mediaQueries` |
 | `GlobalStyles` | `global.ts` | CSS selectors mapped to `CSSProperties`, plus nested selector keys that contain `&` |
 | `Keyframes` | `theme.keyframes` | animation names mapped to stops (`from`, `to`, `50%`, `0%, 100%`), and each stop to `CSSProperties`. Other stop names fail the typecheck. |
 | `ClassNames` | the return value of `css()` | a branded string. A plain string isn't assignable to it. |
@@ -621,11 +629,11 @@ A browser loads a custom font through an `@font-face` rule:
 
 Fontsource packages split a font into one file per alphabet (latin, latin-ext, cyrillic, greek, ...). The `unicode-range` descriptor tells the browser to download a file only when the page uses those characters. Each file needs its own `@font-face` rule.
 
-## Adding a new pseudo-state
+## Ordering a pseudo-state
 
-Style keys are standard CSS property names, so a new CSS property needs no engine change. The only list in `mappings.ts` is for pseudo-states.
+Style keys are standard CSS property names and pseudo-states, so a new CSS property or pseudo-state needs no engine change. Write the key in a style object and the build emits its rules.
 
-Add the pseudo-class to `pseudoSelectors`. Its position sets its cascade order, and a later entry wins:
+Add a pseudo-state to `pseudoSelectors` in `mappings.ts` only when it competes with another pseudo-state on the same element and needs to win. Rules for a key in the list come after rules for every key that isn't, and a later entry in the list wins:
 
 ```ts
 // mappings.ts
@@ -638,7 +646,7 @@ export const pseudoSelectors = [
 ] as const;
 ```
 
-The `StyleObject` type reads its `:` keys from this list, so the new key typechecks with no other change. Then use the key in a style object:
+The style object is the same whether or not the key is in the list:
 
 ```ts
 export const fieldStyles = {
