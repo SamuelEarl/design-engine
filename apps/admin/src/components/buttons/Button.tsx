@@ -6,7 +6,7 @@ import type { Width } from "@/components/types";
 const { colors } = theme;
 
 // TODO: All of the button styles should probably be defined inside the button component and they can be exported from there and used in the Link component also (for the useBtnStyles prop).
-const btnBaseStyles = {
+export const btnBaseStyles = {
   position: "relative",
   display: "flex",
   alignItems: "center",
@@ -19,7 +19,7 @@ const btnBaseStyles = {
   outlineWidth: theme.outlines.outlineWidth,
   outlineStyle: theme.outlines.outlineStyle,
   outlineColor: "transparent",
-  outlineOffset: "3px", // theme.outlines.outlineOffset,
+  outlineOffset: theme.outlines.outlineOffset,
   cursor: "pointer",
   transition: "outline-color 150ms ease",
   // ":hover": { outlineWidth: canvas.outline.width },
@@ -27,54 +27,64 @@ const btnBaseStyles = {
   ":disabled": elementStyles.disabledStyles,
 } satisfies StyleObject;
 
-const btnStyles = {
+export const btnStyles = {
   primary: {
     backgroundColor: colors.primaryFillColor,
     color: colors.primaryTextColor,
     borderColor: colors.primaryFillColor,
-    ":hover": { outlineColor: colors.primaryFillColor },
-    ":focus-visible": { outlineColor: colors.primaryFillColor },
+    ":hover": {
+      backgroundColor: colors.primaryFillColorHovered,
+      boxShadow: theme.boxShadows.surface,
+    },
+    ":active": {
+      backgroundColor: colors.primaryFillColorHovered,
+      boxShadow: theme.boxShadows.surface,
+    },
+    ":focus-visible": {
+      outlineColor: colors.primaryFillColor,
+      boxShadow: theme.boxShadows.surface,
+    },
   },
   secondary: {
     backgroundColor: colors.secondaryFillColor,
     color: colors.secondaryTextColor,
     borderColor: colors.secondaryFillColor,
-    ":hover": { outlineColor: colors.secondaryFillColor },
-    ":focus-visible": { outlineColor: colors.secondaryFillColor },
+    ":hover": {
+      backgroundColor: colors.secondaryFillColorHovered,
+      boxShadow: theme.boxShadows.surface,
+    },
+    ":active": {
+      backgroundColor: colors.secondaryFillColorHovered,
+      boxShadow: theme.boxShadows.surface,
+    },
+    ":focus-visible": {
+      outlineColor: colors.secondaryTextColor,
+      boxShadow: theme.boxShadows.surface,
+    },
   },
   tertiary: {
     backgroundColor: colors.tertiaryFillColor,
     color: colors.tertiaryTextColor,
     borderColor: colors.tertiaryFillColor,
-    ":hover": { outlineColor: colors.tertiaryFillColor },
-    ":focus-visible": { outlineColor: colors.tertiaryFillColor },
-  },
-  white: {
-    backgroundColor: colors.secondaryFillColor,
-    color: colors.secondaryTextColor,
-    borderColor: "transparent",
     ":hover": {
-      // TODO: Replace the `colors.zinc` values with semantic color values.
-      // backgroundColor: colors.zinc[200],
-      // outlineColor: colors.zinc[300],
+      backgroundColor: colors.tertiaryFillColorHovered,
       boxShadow: theme.boxShadows.surface,
     },
     ":active": {
-      // backgroundColor: colors.zinc[200],
+      backgroundColor: colors.tertiaryFillColorHovered,
       boxShadow: theme.boxShadows.surface,
     },
     ":focus-visible": {
-      // outlineColor: colors.zinc[200],
+      outlineColor: colors.secondaryTextColor,
       boxShadow: theme.boxShadows.surface,
     },
   },
 } satisfies Record<string, StyleObject>;
 
-const hollowBtnStyles = {
+export const hollowBtnStyles = {
   primary: { backgroundColor: "transparent", color: colors.primaryFillColor },
   secondary: { backgroundColor: "transparent", color: colors.secondaryFillColor },
   tertiary: { backgroundColor: "transparent", color: colors.tertiaryFillColor },
-  white: { backgroundColor: "transparent", color: colors.secondaryFillColor },
 } satisfies Record<string, CSSProperties>;
 
 const loadingStyles = {

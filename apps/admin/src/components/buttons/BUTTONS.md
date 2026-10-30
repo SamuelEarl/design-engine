@@ -38,26 +38,10 @@ import { Button, EColors, EWidth } from "@/components";
 
 <Button hollow>Primary Hollow</Button>
 <Button variant="secondary" hollow>Secondary Hollow</Button>
-<Button variant="white" hollow>White Hollow</Button>
+<Button variant="tertiary" hollow>Tertiary Hollow</Button>
 
 <Button width={EWidth.Full}>Full width</Button>
 ```
-
-<br />
-
-## White button
-
-`EColors.WHITE` is a white button with no visible border — the border effect comes from the `shadow.button` token already applied in `buttonBase`. Background color shifts on hover and active give tactile feedback.
-
-```tsx
-<Button variant="white">Continue with Email</Button>
-```
-
-| State   | Background     |
-|---------|----------------|
-| Default | white          |
-| Hover   | `zinc.100`     |
-| Active  | `zinc.200`     |
 
 <br />
 
@@ -132,7 +116,6 @@ import { Button } from "@/components";
 <Button variant="danger">Danger</Button>
 <Button variant="info">Info</Button>
 <Button variant="warning">Warning</Button>
-<Button variant="white">White</Button>
 ```
 
 ```tsx

@@ -60,10 +60,13 @@ export const light = {
   scrollbarThumbHoverColor: `color-mix(in srgb, ${palette.zinc[400]}, white 20%)`,
   primaryFillColor: palette.black,
   primaryTextColor: palette.white,
+  primaryFillColorHovered: palette.zinc[800],
   secondaryFillColor: palette.white,
   secondaryTextColor: palette.black,
+  secondaryFillColorHovered: palette.zinc[200],
   tertiaryFillColor: palette.zinc[300],
-  tertiaryTextColor: palette.white,
+  tertiaryTextColor: palette.zinc[700],
+  tertiaryFillColorHovered: palette.zinc[400],
   // successFillColor: palette.green[700],
 };
 
@@ -86,10 +89,13 @@ export const dark: typeof light = {
   scrollbarThumbHoverColor: `color-mix(in srgb, ${palette.zinc[400]}, white 20%)`,
   primaryFillColor: palette.white,
   primaryTextColor: palette.zinc[900],
+  primaryFillColorHovered: palette.zinc[200],
   secondaryFillColor: palette.zinc[700],
   secondaryTextColor: palette.zinc[50],
+  secondaryFillColorHovered: palette.zinc[600],
   tertiaryFillColor: palette.zinc[200],
   tertiaryTextColor: palette.zinc[950],
+  tertiaryFillColorHovered: palette.zinc[300],
 };
 
 // Each color token as its CSS variable, such as `colors.textColor` → "var(--colors-textColor)".
@@ -171,7 +177,7 @@ const borders = {
 const outlineParts = {
   outlineWidth: "1px",
   outlineStyle: "solid",
-  outlineOffset: "2px",
+  outlineOffset: "3px",
 } satisfies CSSProperties;
 
 const outlineDefaults = `${outlineParts.outlineWidth} ${outlineParts.outlineStyle}`;
