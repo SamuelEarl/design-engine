@@ -62,7 +62,7 @@ export const light = {
   primaryTextColor: palette.white,
   secondaryFillColor: palette.white,
   secondaryTextColor: palette.black,
-  tertiaryFillColor: palette.zinc[500],
+  tertiaryFillColor: palette.zinc[300],
   tertiaryTextColor: palette.white,
   // successFillColor: palette.green[700],
 };
@@ -88,7 +88,7 @@ export const dark: typeof light = {
   primaryTextColor: palette.zinc[900],
   secondaryFillColor: palette.zinc[700],
   secondaryTextColor: palette.zinc[50],
-  tertiaryFillColor: palette.zinc[400],
+  tertiaryFillColor: palette.zinc[200],
   tertiaryTextColor: palette.zinc[950],
 };
 
@@ -244,15 +244,19 @@ const boxShadows = {
     { hOffset: 0, vOffset: 1, blur: 2,  spread: -1, color: "rgba(0, 0, 0, 0.08)" },
     { hOffset: 0, vOffset: 2, blur: 8,  spread:  0, color: "rgba(0, 0, 0, 0.1)" },
   ]),
+  surfaceInset: serializeBoxShadow([
+    { inset: true, hOffset: 0, vOffset: 0, blur: 0,  spread:  0, color: "rgba(0, 0, 0, 0)" },
+    { inset: true, hOffset: 0, vOffset: 0, blur: 0,  spread:  0, color: "rgba(0, 0, 0, 0)" },
+    { inset: true, hOffset: 0, vOffset: 0, blur: 0,  spread:  1, color: "rgba(0, 0, 0, 0.08)" },
+    { inset: true, hOffset: 0, vOffset: 1, blur: 2,  spread: -1, color: "rgba(0, 0, 0, 0.08)" },
+    { inset: true, hOffset: 0, vOffset: 2, blur: 8,  spread:  0, color: "rgba(0, 0, 0, 0.1)" },
+  ]),
   popup: serializeBoxShadow([
     { hOffset: 0, vOffset: 0, blur:  0, spread: 0, color: "rgba(0, 0, 0, 0)" },
     { hOffset: 0, vOffset: 0, blur:  0, spread: 0, color: "rgba(0, 0, 0, 0)" },
     { hOffset: 0, vOffset: 0, blur:  0, spread: 1, color: "rgba(0, 0, 0, 0.08)" },
     { hOffset: 0, vOffset: 4, blur:  8, spread: 0, color: "rgba(0, 0, 0, 0.08)" },
     { hOffset: 0, vOffset: 8, blur: 16, spread: 0, color: "rgba(0, 0, 0, 0.08)" },
-  ]),
-  mobileHeader: serializeBoxShadow([
-    { hOffset: 0, vOffset: 2, blur: 8, spread: 0, color: "rgba(0, 0, 0, 0.5)" },
   ]),
 };
 

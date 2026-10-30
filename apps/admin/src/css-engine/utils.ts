@@ -13,8 +13,11 @@ export function colorVariables<Tokens extends Record<string, string>>(tokens: To
   ) as ColorVariables<Tokens>;
 }
 
-type ShadowLayer = { hOffset: number; vOffset: number; blur: number; spread: number; color: string };
+// Set inset to true to draw that layer inside the element's border instead of outside it.
+type ShadowLayer = { inset?: boolean; hOffset: number; vOffset: number; blur: number; spread: number; color: string };
 
 export function serializeBoxShadow(layers: ShadowLayer[]): string {
-  return layers.map(l => `${l.hOffset}px ${l.vOffset}px ${l.blur}px ${l.spread}px ${l.color}`).join(", ");
+  return layers
+    .map(l => `${l.inset ? "inset " : ""}${l.hOffset}px ${l.vOffset}px ${l.blur}px ${l.spread}px ${l.color}`)
+    .join(", ");
 }
