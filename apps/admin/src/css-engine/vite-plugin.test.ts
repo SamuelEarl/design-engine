@@ -432,8 +432,8 @@ describe("cssEnginePlugin", () => {
     it("scans the real app and writes rules for its inline styles and cssOverrides", async () => {
       await startPlugin(fakeConfig("serve", "test"), undefined, defaultGlob);
 
-      // Only the nav bar in App.tsx sets this background color.
-      expect(generatedCSS()).toContain("{background-color:#282c34}");
+      // Only the mobile header in App.tsx sets this z-index.
+      expect(generatedCSS()).toContain("{z-index:100}");
       // Card.tsx reads its padding from the theme.
       expect(generatedCSS()).toContain(`{padding:${theme.sizes[12]}}`);
     });
