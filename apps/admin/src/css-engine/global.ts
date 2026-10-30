@@ -24,14 +24,17 @@ export const base = {
       // TODO: If you change the height of the header (mostly for desktop screens), then set the first value in this calc() function to match the height of your header.
       scrollMarginTop: `calc(${sizes[15]} + ${sizes.base})`,
     },
-    // -----------------
-    // Scrollbar styles
-    // -----------------
+  },
+  // -----------------
+  // Scrollbar styles
+  // -----------------
+  // These use `*` instead of `body` so they also style elements that scroll on their own, such as the sidebar nav list.
+  "*": {
     "&::-webkit-scrollbar": {
       width: sizes[2],
     },
     "&::-webkit-scrollbar-track": {
-      backgroundColor: colors.canvasBackgroundColor,
+      backgroundColor: "transparent",
     },
     "&::-webkit-scrollbar-thumb": {
       backgroundColor: colors.scrollbarThumbColor,
