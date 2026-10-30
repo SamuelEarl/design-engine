@@ -1,63 +1,63 @@
-import { Match, omit, Switch } from "solid-js";
+import { omit } from "solid-js";
 import type { ComponentProps } from "@solidjs/web";
-import { css, theme, elementStyles, type CSSProperties, type StyleObject } from "@/css-engine";
-import type { Width } from "@/components/types";
-import { btnBaseStyles, btnStyles, hollowBtnStyles } from "../buttons/Button";
+import { css, theme, type StyleObject } from "@/css-engine";
+
+const { colors } = theme;
+
+const anchorStyles = {
+  borderBottomWidth: "1px",
+  borderBottomStyle: "dotted",
+  outlineWidth: theme.sizes[0],
+  outlineStyle: "solid",
+  outlineOffset: theme.outlines.outlineOffset,
+  cursor: "pointer",
+  ":hover": {
+    borderBottomColor: "transparent",
+  },
+  ":active": {
+    borderBottomColor: "transparent",
+  },
+  ":focus-visible": {
+    borderRadius: theme.borders.borderRadius,
+    outlineWidth: theme.outlines.outlineWidth,
+  },
+} satisfies StyleObject;
+
+const linkStyles = {
+  primary: { 
+    color: colors.primaryFillColor,
+    borderBottomColor: colors.primaryFillColor,
+    outlineColor: colors.primaryFillColor,
+  },
+  secondary: { 
+    color: colors.secondaryFillColor,
+    borderBottomColor: colors.secondaryFillColor,
+    outlineColor: colors.secondaryFillColor,
+  },
+  tertiary: { 
+    color: colors.tertiaryFillColor, 
+    borderBottomColor: colors.tertiaryFillColor,
+    outlineColor: colors.tertiaryFillColor,
+  },
+} satisfies Record<string, StyleObject>;
 
 type LinkProps = Omit<ComponentProps<"a">, "class"> & {
-  useBtnStyles?: boolean;
-  variant: keyof typeof btnStyles;
-  size?: keyof typeof elementStyles.buttonSizes;
-  hollow?: boolean;
-  width?: Width;
+  variant?: keyof typeof linkStyles;
   cssOverrides?: StyleObject;
 };
 
-export function LinkWithAnchorStyles(props: ComponentProps<"a">) {
-  const rest = omit(props, "class", "style");
-
-  return (
-    <a
-      {...rest}
-      class={css({
-        borderBottomWidth: "1px",
-        borderBottomStyle: "dotted",
-        borderBottomColor: theme.colors.primaryFillColor,
-      })}
-    >
-      {props.children}
-    </a>
-  );
-}
-
-function LinkWithButtonStyles(props: LinkProps) {
-  const rest = omit(props, "useBtnStyles", "variant", "size", "hollow", "width", "class", "style");
+export function Link(props: LinkProps) {
+  const rest = omit(props, "variant", "cssOverrides");
 
   return (
     <a
       {...rest}
       class={css(
-        btnBaseStyles,
-        btnStyles[props.variant],
-        props.hollow && hollowBtnStyles[props.variant],
-        elementStyles.buttonSizes[props.size ?? "md"],
-        props.width && elementStyles.widthStyles[props.width],
+        anchorStyles,
+        linkStyles[props.variant ?? "primary"],
         // Last, so a parent's override always wins.
         props.cssOverrides,
       )}
-      tabindex={0}
-    >
-      {props.children}
-    </a>
-  );
-}
-
-export function Link(props: LinkProps) {
-  return (
-    <Switch fallback={<LinkWithAnchorStyles />}>
-      <Match when={props.useBtnStyles}>
-        <LinkWithButtonStyles />
-      </Match>
-    </Switch>
+    />
   );
 }

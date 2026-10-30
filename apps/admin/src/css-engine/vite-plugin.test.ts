@@ -29,8 +29,9 @@ vi.mock("vite", async (importOriginal) => {
 // The admin app root, so the plugin's glob and imports run against the real files.
 const root = resolve(import.meta.dirname, "../..");
 const outPath = resolve(root, "src/css-engine/css/generated.css");
-// Matches only fixtures/bad.fixture.ts, whose styles all have invalid values.
-const badModulesGlob = "src/css-engine/fixtures/bad.fixture.ts";
+// Matches fixtures/bad.fixture.ts, whose styles all have invalid values. It also matches the app's real style modules,
+// because the plugin scans the real app, and the app's components import styles from them.
+const badModulesGlob = "{src/css-engine/fixtures/bad.fixture.ts,src/**/*.styles.ts}";
 // No styleModulesGlob, so the plugin uses its default glob and finds the real style modules.
 const defaultGlob = {};
 // Scans one fixture source file. The default sourceExclude skips fixtures, so these options clear it.
