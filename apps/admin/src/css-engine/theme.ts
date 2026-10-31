@@ -281,6 +281,11 @@ const transitions = {
 
 const animations = {
   "logo-spin": "logo-spin infinite 20s linear",
+  "modal-in": "modal-in 200ms ease-out",
+  // `forwards` keeps the modal hidden after the animation ends, until `close()` hides the dialog.
+  "modal-out": "modal-out 150ms ease-in forwards",
+  "backdrop-in": "backdrop-in 200ms ease-out",
+  "backdrop-out": "backdrop-out 150ms ease-in forwards",
 };
 
 const keyframes = {
@@ -290,6 +295,18 @@ const keyframes = {
   },
   "loading-line": {
     to: { backgroundSize: "100% 3px" },
+  },
+  "modal-in": {
+    from: { opacity: "0", transform: "scale(0.96)" },
+  },
+  "modal-out": {
+    to: { opacity: "0", transform: "scale(0.96)" },
+  },
+  "backdrop-in": {
+    from: { opacity: "0" },
+  },
+  "backdrop-out": {
+    to: { opacity: "0" },
   },
 } satisfies Keyframes;
 
