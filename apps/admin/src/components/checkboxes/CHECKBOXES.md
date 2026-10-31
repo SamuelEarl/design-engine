@@ -1,5 +1,7 @@
 # Checkboxes
 
+NOTE: Some checkbox styles were taken from this article: https://moderncss.dev/pure-css-custom-checkbox-style/
+
 ---
 
 ## Example usage
