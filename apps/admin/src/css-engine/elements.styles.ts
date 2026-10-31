@@ -16,12 +16,12 @@ export const fieldStyles = {
   backgroundColor: colors.canvasBackgroundColor,
   color: colors.fieldTextColor,
   // fields should have the same border width as buttons so they align properly with each other.
-  // field borders will blend with the background, so no hover or focus styles.
   border: theme.borders.fieldBorder,
   borderRadius: theme.borders.borderRadius,
+  // The same focus outline as Checkbox and RadioButton. It has 0 width until the field has focus.
   outlineWidth: theme.sizes[0],
   outlineStyle: theme.outlines.outlineStyle,
-  outlineColor: colors.canvasBackgroundColor,
+  outlineColor: colors.primaryFillColor,
   outlineOffset: theme.outlines.outlineOffset,
   "::placeholder": { color: colors.placeholderColor },
   ":hover": {
@@ -38,7 +38,7 @@ export const fieldStyles = {
   // Change the backgroundColor to transparent and add an outline.
   ":focus-visible": {
     backgroundColor: "transparent",
-    // outlineWidth: "1px",
+    outlineWidth: theme.outlines.outlineWidth,
     boxShadow: theme.boxShadows.surface,
   },
   ":disabled": disabledStyles,

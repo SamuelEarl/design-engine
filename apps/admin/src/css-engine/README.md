@@ -408,7 +408,7 @@ const cellPadding = {
 <td class={css(cellPadding[props.density])} />
 ```
 
-To share the object between files, move it to a style module. `widthStyles` in `elements.styles.ts` is a lookup object that `Button` and `Input` share.
+To share the object between files, move it to a style module. `widthStyles` in `elements.styles.ts` is a lookup object that `Button` and `TextInput` share.
 
 ### Why there's no staticCss list
 

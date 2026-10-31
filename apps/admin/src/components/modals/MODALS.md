@@ -129,7 +129,7 @@ When the modal opens, the browser moves focus to the first focusable element ins
 
 ```tsx
 <ModalBody>
-  <Input name="productName" autofocus />
+  <TextInput aria-label="Product name" name="productName" autofocus />
 </ModalBody>
 ```
 
