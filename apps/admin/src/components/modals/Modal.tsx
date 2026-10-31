@@ -5,8 +5,9 @@ import { css, theme, type StyleObject } from "@/css-engine";
 
 const { colors, sizes } = theme;
 
-// The space between the modal and the edges of the viewport.
-const viewportGap = sizes[8];
+// The total space between the modal and the viewport edges, split evenly between the two sides.
+// This creates the margin on the dialog element.
+const viewportGap = sizes[2];
 
 // The <dialog> has no padding, so a click on the dialog element itself is a click on the backdrop.
 // The dialog's UA styles already center it with `position: fixed`, `inset: 0`, and `margin: auto`.
