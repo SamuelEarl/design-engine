@@ -1,0 +1,123 @@
+# Radio buttons
+
+---
+
+## Example usage
+
+Give every radio button in a group the same `name`. A signal holds the selected value, `checked` reads it, and `onChange` sets it.
+
+```tsx
+import { createSignal } from "solid-js";
+import { RadioButton } from "@/components";
+
+const [size, setSize] = createSignal("sm");
+
+<RadioButton name="size" value="sm" label="Small" checked={size() === "sm"} onChange={() => setSize("sm")} />
+<RadioButton name="size" value="md" label="Medium" checked={size() === "md"} onChange={() => setSize("md")} />
+<RadioButton name="size" value="lg" label="Large" checked={size() === "lg"} onChange={() => setSize("lg")} />
+```
+
+To render a group from a list, use `<For>`:
+
+```tsx
+import { createSignal, For } from "solid-js";
+
+const sizes = [
+  { value: "sm", label: "Small" },
+  { value: "md", label: "Medium" },
+  { value: "lg", label: "Large" },
+];
+
+const [size, setSize] = createSignal("sm");
+
+<For each={sizes}>
+  {(option) => (
+    <RadioButton
+      name="size"
+      value={option.value}
+      label={option.label}
+      checked={size() === option.value}
+      onChange={() => setSize(option.value)}
+    />
+  )}
+</For>
+```
+
+<br />
+
+## Label
+
+`label` is the content next to the circle. It accepts text or JSX. Without `label`, the component shows `value`.
+
+```tsx
+<RadioButton name="size" value="Small" />
+
+<RadioButton
+  name="plan"
+  value="pro"
+  label={<span>Pro <small>($20 a month)</small></span>}
+/>
+```
+
+The component wraps the `<input>` in the `<label>`, so a click on the label selects the radio button. You don't need an `id` and `for` pair.
+
+<br />
+
+## Disabled
+
+`disabled` disables the input, applies the disabled styles to the circle, and dims the label text. A checked radio button that is disabled shows a dimmed dot.
+
+```tsx
+<RadioButton name="size" value="xl" label="Extra large" disabled />
+```
+
+<br />
+
+## Hover and focus
+
+When the pointer is anywhere over the label, the circle shows the `surface` box shadow. Disabled radio buttons show no shadow.
+
+When the radio button has keyboard focus, the circle shows a 1px outline in the primary fill color with a 3px offset. The outline has 0 width at other times.
+
+<br />
+
+## Style overrides
+
+The component doesn't accept `class` or `style`. Pass a style object to `cssOverrides` instead. The styles apply to the `<label>` that wraps the circle and the text. `css()` adds them last, so their values win over the built-in label styles.
+
+```tsx
+<RadioButton
+  name="size"
+  value="sm"
+  label="Small"
+  cssOverrides={{ marginBottom: theme.sizes[2] }}
+/>
+```
+
+`cssOverrides` can't change the circle's styles. To change them, edit `radioStyles` in `RadioButton.tsx`.
+
+<br />
+
+## Native attributes
+
+The other `<input>` attributes (`name`, `value`, `checked`, `disabled`, `required`, `form`, `id`, `aria-*`, `data-*`, and so on) and event handlers such as `onChange` and `onInput` pass through to the `<input>`. The component always sets `type="radio"`.
+
+<br />
+
+## Implementation
+
+The `<input>` draws the circle itself. `appearance: none` removes the browser's radio button, and `radioStyles` draws a new one. The input stays in the page, so it keeps keyboard focus and screen reader support, and the `:checked`, `:disabled`, and `:focus-visible` styles apply to it directly.
+
+When the radio button is checked, the circle takes the primary fill color. The dot is a `radial-gradient` in `currentcolor`. The `:checked` style sets `color` to the primary text color. The `:disabled` style sets `color` to the disabled text color, so the dot dims when the radio button is disabled.
+
+The hover shadow uses the `":where(label:hover *)"` style key. That key matches the input when the pointer is over its `<label>`. `:where()` adds no specificity, so the `:disabled` rule wins over it.
+
+<br />
+
+## Props
+
+| Prop | Type | Default | Description |
+|------|------|---------|-------------|
+| `label` | `JSX.Element` | `value` | The content next to the circle |
+| `cssOverrides` | `StyleObject` | None | Styles for the `<label>` that override its built-in styles |
+| `...rest` | `Omit<ComponentProps<"input">, "type" \| "class" \| "style" \| "children">` | None | Other `<input>` attributes, including `name`, `value`, `checked`, `disabled`, and `onChange` |
