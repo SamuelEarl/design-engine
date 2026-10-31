@@ -58,7 +58,8 @@ export const light = {
   scrollbarThumbColor: palette.zinc[400],
   // The hover thumb mixes toward the CSS white keyword, not palette.white, so it keeps its color from before tokens.
   scrollbarThumbHoverColor: `color-mix(in srgb, ${palette.zinc[400]}, white 20%)`,
-  primaryFillColor: palette.black,
+  // primaryFillColor: palette.black,
+  primaryFillColor: palette.zinc[950],
   primaryTextColor: palette.white,
   primaryFillColorHovered: palette.zinc[800],
   secondaryFillColor: palette.white,

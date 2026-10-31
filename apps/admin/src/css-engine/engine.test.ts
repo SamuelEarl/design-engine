@@ -127,3 +127,27 @@ describe("whitespace in a value with no token", () => {
     expect(css).toContain(".border_\\[1px-solid-red\\]{");
   });
 });
+
+describe("keyframe values", () => {
+  it("don't name classes, because they aren't tokens", () => {
+    const { generateAtomicCSS } = createEngine(
+      { ...theme, keyframes: { fade: { from: { opacity: "0" } } } },
+      buildShorthandTable(),
+    );
+    const css = generateAtomicCSS([{ margin: "0" }]);
+
+    expect(css).toBe(".margin_\\[0\\]{margin:0}");
+  });
+});
+
+describe("keyframe values", () => {
+  it("don't name classes, because they aren't tokens", () => {
+    const { generateAtomicCSS } = createEngine(
+      { ...theme, keyframes: { fade: { from: { opacity: "0" } } } },
+      buildShorthandTable(),
+    );
+    const css = generateAtomicCSS([{ margin: "0" }]);
+
+    expect(css).toBe(".margin_\\[0\\]{margin:0}");
+  });
+});
