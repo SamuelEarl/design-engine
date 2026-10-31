@@ -274,6 +274,11 @@ export const mediaQueries = {
   "@xxl": "1536px",
 };
 
+const transitions = {
+  // Scales the checkbox mark and the radio button dot in and out.
+  transform: "transform 120ms ease-in-out",
+};
+
 const animations = {
   "logo-spin": "logo-spin infinite 20s linear",
 };
@@ -320,6 +325,7 @@ export const theme = {
   fontFamilies,
   boxShadows,
   mediaQueries,
+  transitions,
   animations,
   keyframes,
   images,

@@ -22,6 +22,9 @@ const disabledLabelStyles = {
 // keyboard focus and screen reader behavior, and `:checked`, `:disabled`, and `:focus-visible` style it directly.
 const radioStyles = {
   appearance: "none",
+  // Centers the dot in the circle.
+  display: "grid",
+  placeContent: "center",
   flexShrink: "0",
   width: theme.sizes[6],
   height: theme.sizes[6],
@@ -34,6 +37,19 @@ const radioStyles = {
   outlineColor: colors.primaryFillColor,
   outlineOffset: theme.outlines.outlineOffset,
   cursor: "pointer",
+  // The dot. The inset shadow fills it with the current text color, so the `:disabled` text color also dims it.
+  // Forced colors mode (Windows high contrast) removes shadows, so the background color shows instead,
+  // in the system text color.
+  "::before": {
+    content: '""',
+    width: theme.sizes[2.5],
+    height: theme.sizes[2.5],
+    borderRadius: "50%",
+    boxShadow: `inset ${theme.sizes[4]} ${theme.sizes[4]} currentcolor`,
+    backgroundColor: "CanvasText",
+    transform: "scale(0)",
+    transition: theme.transitions.transform,
+  },
   // Shows the shadow when the pointer is anywhere over the label, not only over the circle.
   // `:where()` adds no specificity, so the `:disabled` rule below still wins.
   ":where(label:hover *)": {
@@ -42,12 +58,13 @@ const radioStyles = {
   ":focus-visible": {
     outlineWidth: theme.outlines.outlineWidth,
   },
-  // The dot is a gradient in the current text color, so the `:disabled` text color also dims the dot.
   ":checked": {
     backgroundColor: colors.primaryFillColor,
     borderColor: colors.primaryFillColor,
     color: colors.primaryTextColor,
-    backgroundImage: "radial-gradient(circle, currentcolor 0 30%, transparent 35%)",
+  },
+  ":checked::before": {
+    transform: "scale(1)",
   },
   ":disabled": {
     ...elementStyles.disabledStyles,

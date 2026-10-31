@@ -473,6 +473,17 @@ css(fieldStyles, { width: "100%" })
 
 A pseudo-state key is the CSS pseudo-class or pseudo-element itself, written as a quoted string, such as `":hover"`, `":last-child"`, or `"::before"`. The `StyleObject` type accepts any standard pseudo-class or pseudo-element from csstype's `SimplePseudos` and `AdvancedPseudos` types, and rejects a typo such as `":hovr"` or `":nth-chld(2)"`. A pseudo-class that takes an argument, such as `":nth-child(2n + 1)"`, `":not(:last-child)"`, or `":has(> img)"`, is checked by its name only. TypeScript accepts any text inside the parentheses, so the browser drops a rule with an invalid argument.
 
+A key can also be a pseudo-class followed by a pseudo-element, such as `":checked::before"` or `":not(:disabled)::after"`. CSS only allows a pseudo-element at the end of a selector, so `"::before:checked"` fails the typecheck. A style object can't nest one pseudo-state inside another, so write the two together in one key:
+
+```ts
+css({
+  "::before": { content: '""', transform: "scale(0)" },
+  ":checked::before": { transform: "scale(1)" },
+})
+```
+
+A compound key isn't in `pseudoSelectors`, so its rules come out with the other unlisted keys, in the order the build first sees them. If two compound keys set the same property on one element, such as `":checked::before"` and `":disabled::before"`, add the one that must win to `pseudoSelectors`. See [Ordering a pseudo-state](#ordering-a-pseudo-state).
+
 `pseudoSelectors` in `mappings.ts` sets the cascade order of the pseudo-states that compete with each other on one element. See [Layers](#layers):
 
 ```ts
@@ -511,7 +522,7 @@ The injected CSS rule:
 | Type | Used by | Accepts |
 | ---- | ------- | ------- |
 | `CSSProperties` | every type below | standard CSS properties with string values |
-| `StyleObject` | `css()`, `cssOverrides`, style modules | `CSSProperties`, plus standard `:` pseudo-state keys that take no argument, and the `@` keys in `theme.mediaQueries` |
+| `StyleObject` | `css()`, `cssOverrides`, style modules | `CSSProperties`, plus standard `:` pseudo-state keys, a pseudo-class followed by a pseudo-element, and the `@` keys in `theme.mediaQueries` |
 | `GlobalStyles` | `global.ts` | CSS selectors mapped to `CSSProperties`, plus nested selector keys that contain `&` |
 | `Keyframes` | `theme.keyframes` | animation names mapped to stops (`from`, `to`, `50%`, `0%, 100%`), and each stop to `CSSProperties`. Other stop names fail the typecheck. |
 | `ClassNames` | the return value of `css()` | a branded string. A plain string isn't assignable to it. |

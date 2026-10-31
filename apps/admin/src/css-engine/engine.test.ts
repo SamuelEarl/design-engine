@@ -70,6 +70,12 @@ describe("pseudo-state keys", () => {
     expect(css).toBe(".nth-child\\(2n-\\+-1\\)__color_\\[red\\]:nth-child(2n + 1){color:red}");
   });
 
+  it("keep a pseudo-class followed by a pseudo-element in the selector and the class name", () => {
+    const css = generateAtomicCSS([{ ":checked::before": { transform: "scale(1)" } }]);
+
+    expect(css).toBe(".checked\\:\\:before__transform_\\[scale\\(1\\)\\]:checked::before{transform:scale(1)}");
+  });
+
   it("throw when two pseudo-states make the same class name", () => {
     expect(() => generateAtomicCSS([{ ":has(.a .b)": { color: "red" } }, { ":has(.a-.b)": { color: "red" } }]))
       .toThrow("css-engine: the pseudo-states \":has(.a .b)\" and \":has(.a-.b)\" both make the class \"has(.a-.b)__color_[red]\".");

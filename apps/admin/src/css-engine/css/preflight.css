@@ -370,3 +370,21 @@ video {
 [hidden] {
 	display: none;
 }
+
+/*
+Turn off animations and transitions for people who ask for reduced motion in their OS settings.
+This file is in the `reset` layer, and an `!important` declaration in a lower layer beats a normal declaration in a
+higher layer, so this rule wins over the atomic classes. A 0.01ms duration, rather than none, still fires
+`animationend` and `transitionend` events.
+*/
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	::before,
+	::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
+}

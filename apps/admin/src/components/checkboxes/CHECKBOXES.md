@@ -134,7 +134,7 @@ The component doesn't accept `class` or `style`. Pass a style object to `cssOver
 />
 ```
 
-`cssOverrides` can't change the box or the icons. To change them, edit `checkboxStyles` and `iconStyles` in `Checkbox.tsx`.
+`cssOverrides` can't change the box or the mark. To change them, edit `checkboxStyles` in `Checkbox.tsx`.
 
 <br />
 
@@ -148,21 +148,21 @@ The other `<input>` attributes (`name`, `value`, `checked`, `disabled`, `require
 
 The `<input>` draws the box itself. `appearance: none` removes the browser's checkbox, and `checkboxStyles` draws a new one. The input stays in the page, so it keeps keyboard focus and screen reader support, and the `:checked`, `:indeterminate`, `:disabled`, and `:focus-visible` styles apply to it directly.
 
-The CSS Engine can't nest a pseudo-element inside a pseudo-class, such as `::before` inside `:checked`. So the checkmark and the dash are two SVGs that come after the input. A `<span>` with `display: grid` puts the input and both SVGs in one grid cell, so the icons sit on top of the box. Both SVGs have `visibility: hidden` until a sibling selector shows one:
+The input's `::before` draws the mark. It's a square that `clip-path` cuts into a checkmark. `display: grid` and `placeContent: center` on the input center it in the box. The technique comes from [Pure CSS custom checkbox style](https://moderncss.dev/pure-css-custom-checkbox-style/).
 
-| Style key | Shows |
-|-----------|-------|
-| `":where(:checked:not(:indeterminate) + *)"` | The checkmark, when the input is checked and not indeterminate |
-| `":where(:indeterminate ~ *)"` | The dash, when the input is indeterminate |
-| `":where(:disabled ~ *)"` | Sets the icon color to the disabled text color |
+| Style key | Effect |
+|-----------|--------|
+| `"::before"` | Draws the checkmark at `scale(0)`, so it's hidden |
+| `":checked::before"` | Scales the checkmark to full size with the `theme.transitions.transform` transition |
+| `":indeterminate::before"` | Changes the clip path to a horizontal bar and scales it to full size |
 
-The SVGs have `aria-hidden="true"`, so screen readers read only the input. They have `pointer-events: none`, so a click on an icon reaches the input under it.
+`":indeterminate::before"` has one more pseudo-class than `"::before"`, so its clip path wins whatever the order of the two rules in the stylesheet. A checkbox that is both checked and indeterminate shows the dash.
 
-The icons draw in `currentColor`. `iconStyles` sets `color` to the primary text color, so the checkmark follows light and dark mode. In Windows high contrast mode the icons take the system text color.
+The mark is filled by an inset `box-shadow` in `currentcolor`. The input sets `color` to the primary text color, so the mark follows light and dark mode. The `:disabled` styles set `color` to the disabled text color, so the mark dims too. Windows high contrast mode removes box shadows, so the mark's `backgroundColor` of `CanvasText` shows instead, in the system text color.
 
 The hover shadow uses the `":where(label:hover *)"` style key. That key matches the input when the pointer is over its `<label>`. `:where()` adds no specificity, so the `:disabled` rule wins over it.
 
-The checkmark has no animation. The CSS Engine has no `prefers-reduced-motion` query, so an animation would play for users who turned motion off.
+`preflight.css` turns off transitions for people who set reduced motion in their OS, so the checkmark appears without the scale animation for them. The radio button uses the same transition token, so the two controls animate the same way.
 
 <br />
 

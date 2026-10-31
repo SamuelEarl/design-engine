@@ -14,11 +14,17 @@ type Breakpoint = keyof typeof mediaQueries;
 type PseudoName<P> = P extends `${infer Name}()` ? Name : P;
 type FunctionalPseudo = `${PseudoName<AdvancedPseudos>}(${string})`;
 
+type PseudoElement = Extract<SimplePseudos, `::${string}`>;
+type PseudoClass = Exclude<SimplePseudos, `::${string}`>;
+// A pseudo-class followed by a pseudo-element, such as ":checked::before" or ":not(:disabled)::after".
+// CSS only allows a pseudo-element at the end of a selector, so the pseudo-class comes first.
+type CompoundPseudo = `${PseudoClass | FunctionalPseudo}${PseudoElement}`;
+
 // The style object that css(), cssOverrides, and the element styles accept.
 // Default-state styles are top-level keys. `:` keys are standard pseudo-classes and pseudo-elements, such as
-// ":last-child", "::before", and ":nth-child(2n + 1)". `@` keys come from the theme's media queries.
+// ":last-child", "::before", ":nth-child(2n + 1)", and ":checked::before". `@` keys come from the theme's media queries.
 export type StyleObject = CSSProperties & {
-  [K in SimplePseudos | FunctionalPseudo | Breakpoint]?: CSSProperties;
+  [K in SimplePseudos | FunctionalPseudo | CompoundPseudo | Breakpoint]?: CSSProperties;
 };
 
 // A global style rule. Keys that contain "&" are nested selectors resolved against the parent selector.

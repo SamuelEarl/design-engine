@@ -44,14 +44,6 @@ describe("<Checkbox />", () => {
     expect(getByLabelText("Select all")).toHaveProperty("indeterminate", false);
   });
 
-  test("the icons are hidden from screen readers", () => {
-    const { container } = render(() => <Checkbox label="Accept terms" />);
-
-    for (const svg of container.querySelectorAll("svg")) {
-      expect(svg.getAttribute("aria-hidden")).toBe("true");
-    }
-  });
-
   test("a disabled checkbox dims its label", () => {
     const { getByLabelText, getByText } = render(() => <Checkbox label="Accept terms" disabled />);
 

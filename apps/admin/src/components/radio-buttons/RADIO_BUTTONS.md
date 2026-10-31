@@ -108,7 +108,16 @@ The other `<input>` attributes (`name`, `value`, `checked`, `disabled`, `require
 
 The `<input>` draws the circle itself. `appearance: none` removes the browser's radio button, and `radioStyles` draws a new one. The input stays in the page, so it keeps keyboard focus and screen reader support, and the `:checked`, `:disabled`, and `:focus-visible` styles apply to it directly.
 
-When the radio button is checked, the circle takes the primary fill color. The dot is a `radial-gradient` in `currentcolor`. The `:checked` style sets `color` to the primary text color. The `:disabled` style sets `color` to the disabled text color, so the dot dims when the radio button is disabled.
+When the radio button is checked, the circle takes the primary fill color. The input's `::before` draws the dot. `display: grid` and `placeContent: center` on the input center it in the circle. The technique comes from [Pure CSS custom styled radio buttons](https://moderncss.dev/pure-css-custom-styled-radio-buttons/).
+
+| Style key | Effect |
+|-----------|--------|
+| `"::before"` | Draws the dot at `scale(0)`, so it's hidden |
+| `":checked::before"` | Scales the dot to full size with the `theme.transitions.transform` transition |
+
+The dot is filled by an inset `box-shadow` in `currentcolor`. The `:checked` style sets `color` to the primary text color. The `:disabled` style sets `color` to the disabled text color, so the dot dims when the radio button is disabled. Windows high contrast mode removes box shadows, so the dot's `backgroundColor` of `CanvasText` shows instead, in the system text color.
+
+`preflight.css` turns off transitions for people who set reduced motion in their OS, so the dot appears without the scale animation for them. The checkbox uses the same transition token, so the two controls animate the same way.
 
 The hover shadow uses the `":where(label:hover *)"` style key. That key matches the input when the pointer is over its `<label>`. `:where()` adds no specificity, so the `:disabled` rule wins over it.
 
