@@ -6,22 +6,22 @@ const { colors, sizes } = theme;
 
 export const disabledStyles = {
   backgroundColor: colors.disabledBackgroundColor,
+  borderColor: colors.disabledBorderColor,
   color: colors.disabledTextColor,
-  borderColor: colors.disabledBackgroundColor,
   pointerEvents: "none",
 } satisfies CSSProperties;
 
 
 export const fieldStyles = {
-  backgroundColor: colors.canvasBackgroundColor,
+  backgroundColor: colors.fieldBackgroundColor,
   color: colors.fieldTextColor,
   // fields should have the same border width as buttons so they align properly with each other.
   border: theme.borders.fieldBorder,
   borderRadius: theme.borders.borderRadius,
-  // The same focus outline as Checkbox and RadioButton. It has 0 width until the field has focus.
+  // checkableStyles reads this focus outline too. It has 0 width until the field has focus.
   outlineWidth: theme.sizes[0],
   outlineStyle: theme.outlines.outlineStyle,
-  outlineColor: colors.primaryFillColor,
+  outlineColor: colors.fieldOutlineColor,
   outlineOffset: theme.outlines.outlineOffset,
   "::placeholder": { color: colors.placeholderColor },
   ":hover": {
@@ -44,6 +44,23 @@ export const fieldStyles = {
   ":disabled": disabledStyles,
 } satisfies StyleObject;
 
+// The styles that Checkbox and RadioButton share. Each value reads fieldStyles, so the two components
+// follow the field border, outline, and disabled styles. RadioButton overrides borderRadius.
+export const checkableStyles = {
+  backgroundColor: fieldStyles.backgroundColor,
+  border: fieldStyles.border,
+  borderRadius: fieldStyles.borderRadius,
+  outlineWidth: fieldStyles.outlineWidth,
+  outlineStyle: fieldStyles.outlineStyle,
+  outlineColor: fieldStyles.outlineColor,
+  outlineOffset: fieldStyles.outlineOffset,
+  // Shows the shadow when the pointer is anywhere over the label, not only over the input.
+  // `:where()` adds no specificity, so the `:disabled` rule still wins.
+  ":where(label:hover *)": { boxShadow: fieldStyles[":hover"].boxShadow },
+  // Only the outline width. The field's transparent background would hide a checked box's fill.
+  ":focus-visible": { outlineWidth: fieldStyles[":focus-visible"].outlineWidth },
+  ":disabled": { ...fieldStyles[":disabled"], boxShadow: "none" },
+} satisfies StyleObject;
 
 export const buttonSizes = {
   xs: {

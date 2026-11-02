@@ -18,12 +18,10 @@ const disabledLabelStyles = {
   cursor: "default",
 } satisfies StyleObject;
 
-// TODO: I need to import and use the elementStyles where they apply. Ask AI for assistance so I get this right.
-// See the TextInput component for an example.
-
 // The input itself draws the box. `appearance: none` removes the browser's checkbox, so the input keeps its
 // keyboard focus and screen reader behavior, and `:checked`, `:indeterminate`, `:disabled`, and `:focus-visible`
 // style it directly. The checkmark and the dash are its `::before`.
+// elementStyles.checkableStyles sets the background, border, outline, hover, focus, and disabled styles.
 const checkboxStyles = {
   appearance: "none",
   display: "grid",
@@ -32,15 +30,8 @@ const checkboxStyles = {
   width: theme.sizes[6],
   height: theme.sizes[6],
   margin: "0",
-  border: theme.borders.surfaceInternalBorder,
-  borderRadius: theme.borders.borderRadius,
-  backgroundColor: colors.canvasBackgroundColor,
   // The mark draws in `currentcolor`, so the `:disabled` text color also dims the mark.
   color: colors.primaryTextColor,
-  outlineWidth: theme.sizes[0],
-  outlineStyle: theme.outlines.outlineStyle,
-  outlineColor: colors.primaryFillColor,
-  outlineOffset: theme.outlines.outlineOffset,
   cursor: "pointer",
   // The inset shadow fills the clipped shape with the mark's color. Forced colors mode (Windows high contrast)
   // removes shadows, so the background color shows instead, in the system text color.
@@ -53,14 +44,6 @@ const checkboxStyles = {
     clipPath: "polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%)",
     transform: "scale(0)",
     transition: theme.transitions.transform,
-  },
-  // Shows the shadow when the pointer is anywhere over the label, not only over the box.
-  // `:where()` adds no specificity, so the `:disabled` rule below still wins.
-  ":where(label:hover *)": {
-    boxShadow: theme.boxShadows.surface,
-  },
-  ":focus-visible": {
-    outlineWidth: theme.outlines.outlineWidth,
   },
   ":checked": {
     backgroundColor: colors.primaryFillColor,
@@ -78,10 +61,6 @@ const checkboxStyles = {
   ":indeterminate::before": {
     clipPath: "inset(40% 0)",
     transform: "scale(1)",
-  },
-  ":disabled": {
-    ...elementStyles.disabledStyles,
-    boxShadow: "none",
   },
 } satisfies StyleObject;
 
@@ -112,7 +91,7 @@ export function Checkbox(props: CheckboxProps) {
       )}
     >
       {/* `indeterminate` is a DOM property with no HTML attribute. Browsers report it to screen readers as "mixed". */}
-      <input {...rest} type="checkbox" prop:indeterminate={!!props.indeterminate} class={css(checkboxStyles)} />
+      <input {...rest} type="checkbox" prop:indeterminate={!!props.indeterminate} class={css(elementStyles.checkableStyles, checkboxStyles)} />
       {props.label}
     </label>
   );

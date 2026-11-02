@@ -45,20 +45,6 @@ export const palette = {
 // A fill color and the text color that goes on it share a prefix, such as primaryFillColor and primaryTextColor.
 // The dark mode below has the same keys.
 export const light = {
-  canvasBackgroundColor: palette.zinc[200],
-  surfaceBackgroundColor: palette.white,
-  surfaceWrapperBorderColor: palette.zinc[200],
-  surfaceInternalBorderColor: palette.zinc[300],
-  textColor: palette.zinc[800],
-  headingColor: palette.zinc[950],
-  mutedTextColor: palette.zinc[500],
-  fieldTextColor: palette.zinc[900],
-  placeholderColor: palette.zinc[500],
-  disabledBackgroundColor: palette.zinc[100],
-  disabledTextColor: palette.zinc[400],
-  scrollbarThumbColor: palette.zinc[400],
-  // The hover thumb mixes toward the CSS white keyword, not palette.white, so it keeps its color from before tokens.
-  scrollbarThumbHoverColor: `color-mix(in srgb, ${palette.zinc[400]}, white 20%)`,
   // primaryFillColor: palette.black,
   primaryFillColor: palette.zinc[950],
   primaryTextColor: palette.white,
@@ -70,6 +56,25 @@ export const light = {
   tertiaryTextColor: palette.zinc[700],
   tertiaryFillColorHovered: palette.zinc[400],
   // successFillColor: palette.green[700],
+  canvasBackgroundColor: palette.zinc[200],
+  surfaceBackgroundColor: palette.white,
+  surfaceWrapperBorderColor: palette.zinc[200],
+  surfaceInternalBorderColor: palette.zinc[300],
+  textColor: palette.zinc[800],
+  headingColor: palette.zinc[950],
+  mutedTextColor: palette.zinc[500],
+  fieldBackgroundColor: palette.zinc[200],
+  fieldBorderColor: palette.zinc[300],
+  fieldOutlineColor: palette.zinc[700],
+  fieldTextColor: palette.zinc[900],
+  placeholderColor: palette.zinc[500],
+  disabledBackgroundColor: palette.zinc[300],
+  disabledBorderColor: palette.zinc[300],
+  disabledTextColor: palette.zinc[400],
+  scrollbarThumbColor: palette.zinc[400],
+  // The hover thumb mixes toward the CSS white keyword, not palette.white, so it keeps its color from before tokens.
+  scrollbarThumbHoverColor: `color-mix(in srgb, ${palette.zinc[400]}, white 20%)`,
+  
 };
 
 // The dark mode value of each color token. It is typed `typeof light`, so a token without a dark value fails the
@@ -77,19 +82,6 @@ export const light = {
 // lighter than the canvas so raised parts stand out, the fills use lighter shades, and the text is off-white.
 // Body text meets 4.5:1 contrast and the scrollbar thumb meets 3:1 against the background it sits on.
 export const dark: typeof light = {
-  canvasBackgroundColor: palette.zinc[900],
-  surfaceBackgroundColor: palette.zinc[800],
-  surfaceWrapperBorderColor: palette.zinc[700],
-  surfaceInternalBorderColor: palette.zinc[600],
-  textColor: palette.zinc[200],
-  headingColor: palette.zinc[50],
-  mutedTextColor: palette.zinc[400],
-  fieldTextColor: palette.zinc[100],
-  placeholderColor: palette.zinc[400],
-  disabledBackgroundColor: palette.zinc[800],
-  disabledTextColor: palette.zinc[500],
-  scrollbarThumbColor: palette.zinc[400],
-  scrollbarThumbHoverColor: `color-mix(in srgb, ${palette.zinc[400]}, white 20%)`,
   primaryFillColor: palette.white,
   primaryTextColor: palette.zinc[900],
   primaryFillColorHovered: palette.zinc[200],
@@ -99,6 +91,23 @@ export const dark: typeof light = {
   tertiaryFillColor: palette.zinc[200],
   tertiaryTextColor: palette.zinc[950],
   tertiaryFillColorHovered: palette.zinc[300],
+  canvasBackgroundColor: palette.zinc[900],
+  surfaceBackgroundColor: palette.zinc[800],
+  surfaceWrapperBorderColor: palette.zinc[700],
+  surfaceInternalBorderColor: palette.zinc[600],
+  textColor: palette.zinc[200],
+  headingColor: palette.zinc[50],
+  mutedTextColor: palette.zinc[400],
+  fieldBackgroundColor: palette.zinc[900],
+  fieldBorderColor: palette.zinc[700],
+  fieldOutlineColor: palette.zinc[600],
+  fieldTextColor: palette.zinc[100],
+  placeholderColor: palette.zinc[400],
+  disabledBackgroundColor: palette.zinc[700],
+  disabledBorderColor: palette.zinc[700],
+  disabledTextColor: palette.zinc[500],
+  scrollbarThumbColor: palette.zinc[600],
+  scrollbarThumbHoverColor: `color-mix(in srgb, ${palette.zinc[600]}, white 20%)`,
 };
 
 // Each color token as its CSS variable, such as `colors.textColor` → "var(--colors-textColor)".
@@ -171,7 +180,7 @@ const borderDefaults = `${borderParts.borderWidth} ${borderParts.borderStyle}`;
 const borders = {
   surfaceWrapperBorder: `${borderDefaults} ${colors.surfaceWrapperBorderColor}`,
   surfaceInternalBorder: `${borderDefaults} ${colors.surfaceInternalBorderColor}`,
-  fieldBorder: `${borderDefaults} ${colors.surfaceInternalBorderColor}`,
+  fieldBorder: `${borderDefaults} ${colors.fieldBorderColor}`,
   primaryBorder: `${borderDefaults} ${colors.primaryFillColor}`,
   secondaryBorder: `${borderDefaults} ${colors.secondaryFillColor}`,
   tertiaryBorder: `${borderDefaults} ${colors.tertiaryFillColor}`,

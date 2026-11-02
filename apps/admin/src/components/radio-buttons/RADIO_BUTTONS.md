@@ -94,7 +94,7 @@ The component doesn't accept `class` or `style`. Pass a style object to `cssOver
 />
 ```
 
-`cssOverrides` can't change the circle's styles. To change them, edit `radioStyles` in `RadioButton.tsx`.
+`cssOverrides` can't change the circle's styles. To change the parts that RadioButton shares with Checkbox and the text fields, edit `checkableStyles` or `fieldStyles` in `src/css-engine/styles/elements.styles.ts`. To change the size, the dot, or the checked styles, edit `radioStyles` in `RadioButton.tsx`.
 
 <br />
 
@@ -106,7 +106,9 @@ The other `<input>` attributes (`name`, `value`, `checked`, `disabled`, `require
 
 ## Implementation
 
-The `<input>` draws the circle itself. `appearance: none` removes the browser's radio button, and `radioStyles` draws a new one. The input stays in the page, so it keeps keyboard focus and screen reader support, and the `:checked`, `:disabled`, and `:focus-visible` styles apply to it directly.
+The `<input>` draws the circle itself. `appearance: none` removes the browser's radio button, and two style objects draw a new one. The input stays in the page, so it keeps keyboard focus and screen reader support, and the `:checked`, `:disabled`, and `:focus-visible` styles apply to it directly.
+
+The input calls `css(elementStyles.checkableStyles, radioStyles)`. `checkableStyles` sets the background, border, focus outline, hover shadow, and disabled styles. It reads each value from `fieldStyles`, so the circle follows the text fields. It leaves out the field's transparent `:focus-visible` background, so a checked circle keeps its fill while it has keyboard focus. `radioStyles` sets the size, the dot, and the checked styles. Its `borderRadius: "50%"` comes later in `css()`, so it replaces the field border radius.
 
 When the radio button is checked, the circle takes the primary fill color. The input's `::before` draws the dot. `display: grid` and `placeContent: center` on the input center it in the circle. The technique comes from [Pure CSS custom styled radio buttons](https://moderncss.dev/pure-css-custom-styled-radio-buttons/).
 

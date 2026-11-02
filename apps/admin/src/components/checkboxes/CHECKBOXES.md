@@ -136,7 +136,7 @@ The component doesn't accept `class` or `style`. Pass a style object to `cssOver
 />
 ```
 
-`cssOverrides` can't change the box or the mark. To change them, edit `checkboxStyles` in `Checkbox.tsx`.
+`cssOverrides` can't change the box or the mark. To change the parts that Checkbox shares with RadioButton and the text fields, edit `checkableStyles` or `fieldStyles` in `src/css-engine/styles/elements.styles.ts`. To change the size, the mark, or the checked and indeterminate styles, edit `checkboxStyles` in `Checkbox.tsx`.
 
 <br />
 
@@ -148,7 +148,9 @@ The other `<input>` attributes (`name`, `value`, `checked`, `disabled`, `require
 
 ## Implementation
 
-The `<input>` draws the box itself. `appearance: none` removes the browser's checkbox, and `checkboxStyles` draws a new one. The input stays in the page, so it keeps keyboard focus and screen reader support, and the `:checked`, `:indeterminate`, `:disabled`, and `:focus-visible` styles apply to it directly.
+The `<input>` draws the box itself. `appearance: none` removes the browser's checkbox, and two style objects draw a new one. The input stays in the page, so it keeps keyboard focus and screen reader support, and the `:checked`, `:indeterminate`, `:disabled`, and `:focus-visible` styles apply to it directly.
+
+The input calls `css(elementStyles.checkableStyles, checkboxStyles)`. `checkableStyles` sets the background, border, border radius, focus outline, hover shadow, and disabled styles. It reads each value from `fieldStyles`, so the box follows the text fields. It leaves out the field's transparent `:focus-visible` background, so a checked box keeps its fill while it has keyboard focus. `checkboxStyles` sets the size, the mark, and the checked and indeterminate styles.
 
 The input's `::before` draws the mark. It's a square that `clip-path` cuts into a checkmark. `display: grid` and `placeContent: center` on the input center it in the box. The technique comes from [Pure CSS custom checkbox style](https://moderncss.dev/pure-css-custom-checkbox-style/).
 

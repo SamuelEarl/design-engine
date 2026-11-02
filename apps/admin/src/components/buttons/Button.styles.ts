@@ -26,8 +26,8 @@ export const btnBaseStyles = {
 export const btnStyles = {
   primary: {
     backgroundColor: colors.primaryFillColor,
-    color: colors.primaryTextColor,
     borderColor: colors.primaryFillColor,
+    color: colors.primaryTextColor,
     ":hover": {
       backgroundColor: colors.primaryFillColorHovered,
       boxShadow: theme.boxShadows.surface,
@@ -43,8 +43,8 @@ export const btnStyles = {
   },
   secondary: {
     backgroundColor: colors.secondaryFillColor,
-    color: colors.secondaryTextColor,
     borderColor: colors.secondaryFillColor,
+    color: colors.secondaryTextColor,
     ":hover": {
       backgroundColor: colors.secondaryFillColorHovered,
       boxShadow: theme.boxShadows.surface,
@@ -60,8 +60,8 @@ export const btnStyles = {
   },
   tertiary: {
     backgroundColor: colors.tertiaryFillColor,
-    color: colors.tertiaryTextColor,
     borderColor: colors.tertiaryFillColor,
+    color: colors.tertiaryTextColor,
     ":hover": {
       backgroundColor: colors.tertiaryFillColorHovered,
       boxShadow: theme.boxShadows.surface,

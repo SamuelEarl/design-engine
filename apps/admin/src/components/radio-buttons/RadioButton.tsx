@@ -18,10 +18,9 @@ const disabledLabelStyles = {
   cursor: "default",
 } satisfies StyleObject;
 
-// TODO: See the TODO in the Checkbox component for using elementStyles.
-
 // The input itself draws the circle. `appearance: none` removes the browser's radio, so the input keeps its
 // keyboard focus and screen reader behavior, and `:checked`, `:disabled`, and `:focus-visible` style it directly.
+// elementStyles.checkableStyles sets the background, border, outline, hover, focus, and disabled styles.
 const radioStyles = {
   appearance: "none",
   // Centers the dot in the circle.
@@ -31,13 +30,8 @@ const radioStyles = {
   width: theme.sizes[6],
   height: theme.sizes[6],
   margin: "0",
-  border: theme.borders.surfaceInternalBorder,
+  // Overrides the field border radius in checkableStyles.
   borderRadius: "50%",
-  backgroundColor: colors.canvasBackgroundColor,
-  outlineWidth: theme.sizes[0],
-  outlineStyle: theme.outlines.outlineStyle,
-  outlineColor: colors.primaryFillColor,
-  outlineOffset: theme.outlines.outlineOffset,
   cursor: "pointer",
   // The dot. The inset shadow fills it with the current text color, so the `:disabled` text color also dims it.
   // Forced colors mode (Windows high contrast) removes shadows, so the background color shows instead,
@@ -52,14 +46,6 @@ const radioStyles = {
     transform: "scale(0)",
     transition: theme.transitions.transform,
   },
-  // Shows the shadow when the pointer is anywhere over the label, not only over the circle.
-  // `:where()` adds no specificity, so the `:disabled` rule below still wins.
-  ":where(label:hover *)": {
-    boxShadow: theme.boxShadows.surface,
-  },
-  ":focus-visible": {
-    outlineWidth: theme.outlines.outlineWidth,
-  },
   ":checked": {
     backgroundColor: colors.primaryFillColor,
     borderColor: colors.primaryFillColor,
@@ -67,10 +53,6 @@ const radioStyles = {
   },
   ":checked::before": {
     transform: "scale(1)",
-  },
-  ":disabled": {
-    ...elementStyles.disabledStyles,
-    boxShadow: "none",
   },
 } satisfies StyleObject;
 
@@ -97,7 +79,7 @@ export function RadioButton(props: RadioButtonProps) {
         props.cssOverrides,
       )}
     >
-      <input {...rest} type="radio" class={css(radioStyles)} />
+      <input {...rest} type="radio" class={css(elementStyles.checkableStyles, radioStyles)} />
       {props.label ?? props.value}
     </label>
   );
