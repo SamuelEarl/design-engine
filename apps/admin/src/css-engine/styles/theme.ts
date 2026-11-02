@@ -1,6 +1,6 @@
 import type { AtRule } from "csstype";
-import { colorVariables, serializeBoxShadow } from "./utils";
-import type { CSSProperties, Keyframes } from "./types";
+import { colorVariables, serializeBoxShadow } from "../utils";
+import type { CSSProperties, Keyframes } from "../types";
 
 
 // The raw colors. Only the color modes below use them. Components and style modules use theme.colors instead.

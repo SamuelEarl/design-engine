@@ -2,7 +2,7 @@ import { omit } from "solid-js";
 import type { ComponentProps, JSX } from "@solidjs/web";
 import { css, elementStyles, type StyleObject } from "@/css-engine";
 import type { Width } from "@/components/types";
-import { FieldLayout } from "@/components/field-layouts/FieldLayout";
+import { FieldWrapper } from "@/components/field-wrappers/FieldWrapper";
 
 // "width" is omitted because the HTML <input> element has a legacy "width" attribute
 // (for <input type="image">) typed as number, which conflicts with our width prop (a CSS string value).
@@ -25,7 +25,7 @@ type TextInputProps = Omit<ComponentProps<"input">, "width" | "size" | "class" |
 };
 
 export function TextInput(props: TextInputProps) {
-  // "id" and "aria-describedby" go to FieldLayout, which merges them into the attributes it passes to the <input>.
+  // "id" and "aria-describedby" go to FieldWrapper, which merges them into the attributes it passes to the <input>.
   const rest = omit(
     props,
     "label",
@@ -39,7 +39,7 @@ export function TextInput(props: TextInputProps) {
   );
 
   return (
-    <FieldLayout
+    <FieldWrapper
       id={props.id}
       label={props.label}
       description={props.description}
@@ -60,6 +60,6 @@ export function TextInput(props: TextInputProps) {
           )}
         />
       )}
-    </FieldLayout>
+    </FieldWrapper>
   );
 }

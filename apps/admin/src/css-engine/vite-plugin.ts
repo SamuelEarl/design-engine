@@ -2,8 +2,8 @@ import { dirname, matchesGlob, relative, resolve, sep } from "node:path";
 import { globSync, readFileSync, statSync, writeFileSync, existsSync } from "node:fs";
 import { runnerImport } from "vite";
 import type { ErrorPayload, Plugin, ResolvedConfig, ViteDevServer } from "vite";
-import { colorModes, theme } from "./theme";
-import { global } from "./global";
+import { colorModes, theme } from "./styles/theme";
+import { base } from "./styles/base";
 import { buildCSS, buildRuntimeData } from "./builder";
 import type { RuntimeData } from "./builder";
 import { isConditionKey } from "./engine";
@@ -24,7 +24,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 // Collects every style in a style module's exports, keyed by its file and export path, such as
-// "src/css-engine/elements.styles.ts#elementSizes.md". The file is in the key because two modules can export
+// "src/css-engine/styles/elements.styles.ts#elementSizes.md". The file is in the key because two modules can export
 // the same name.
 export function collectStyles(exports: Record<string, unknown>, file: string): Record<string, StyleObject> {
   const styles: Record<string, StyleObject> = {};
@@ -49,7 +49,7 @@ export function collectStyles(exports: Record<string, unknown>, file: string): R
 const engineFiles = ["src/css-engine/index.ts", themeFile];
 
 // Imports every style module that matches the glob, and the CSS engine files. runnerImport transforms
-// the TypeScript and resolves extensionless imports such as "./theme". It starts a new module runner on each
+// the TypeScript and resolves extensionless imports such as "./styles/theme". It starts a new module runner on each
 // call, so a dev rebuild always sees the saved file. Returns each module's exports keyed by its path relative to
 // the root, the styles collected from the style modules, and the absolute paths of the files the modules import,
 // so the dev watcher knows which saves change the CSS.
@@ -221,7 +221,7 @@ export function cssEnginePlugin({
 
   // In `pnpm build` and `pnpm test` an error throws and fails the run. In `pnpm dev` it goes to the
   // terminal and Vite's error overlay instead, so the server stays up. Vitest runs with command "serve",
-  // so the mode check keeps tests failing. Saving theme.ts or global.ts restarts the server, because
+  // so the mode check keeps tests failing. Saving theme.ts or base.ts restarts the server, because
   // vite.config.ts imports them, so this runs in buildStart. Saving a style module only triggers the
   // hotUpdate hook below.
   async function writeCSS(): Promise<void> {
@@ -238,7 +238,7 @@ export function cssEnginePlugin({
         .sort();
       const allStyles = { ...styles, ...scanSources(config, sources, modules) };
       // Skips an unchanged write, so saving a file with no style changes doesn't send a CSS update.
-      writeIfChanged(outPath, buildCSS({ theme, colorModes, global, styles: allStyles }));
+      writeIfChanged(outPath, buildCSS({ theme, colorModes, base, styles: allStyles }));
       runtimeModule = serializeRuntimeModule(buildRuntimeData({ theme, styles: allStyles }));
       lastError = undefined;
     }

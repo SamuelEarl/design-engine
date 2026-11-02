@@ -4,7 +4,7 @@ import { runnerImport, type ResolvedConfig, type ViteDevServer } from "vite";
 import { resolve } from "node:path";
 import { readFileSync, writeFileSync } from "node:fs";
 import { buildShorthandTable } from "./shorthands";
-import { dark, light, theme } from "./theme";
+import { dark, light, theme } from "./styles/theme";
 import { collectStyles, cssEnginePlugin } from "./vite-plugin";
 
 // The plugin writes generated.css. The tests check what it does with errors and which files it writes, not the
@@ -192,7 +192,7 @@ describe("cssEnginePlugin", () => {
       vi.clearAllMocks();
 
       // elements.styles.ts imports theme.ts.
-      await hotUpdate(plugin, `${root}/src/css-engine/theme.ts`);
+      await hotUpdate(plugin, `${root}/src/css-engine/styles/theme.ts`);
 
       expect(writeFileSync).toHaveBeenCalledWith(outPath, expect.any(String), "utf-8");
     });
@@ -411,7 +411,7 @@ describe("cssEnginePlugin", () => {
           "css-engine: use a color token from `theme.colors`",
           "  src/css-engine/fixtures/palette-import.fixture.tsx:6:54",
           "  palette",
-          "  palette reads `palette` from \"../theme\", and styles can only read `theme` from theme.ts.",
+          "  palette reads `palette` from \"../styles/theme\", and styles can only read `theme` from theme.ts.",
         ].join("\n"));
     });
 
@@ -426,7 +426,7 @@ describe("cssEnginePlugin", () => {
           "css-engine: use a color token from `theme.colors`",
           `  ${fixture}:4:10`,
           "  palette",
-          "  palette reads `palette` from \"../theme\", and styles can only read `theme` from theme.ts.",
+          "  palette reads `palette` from \"../styles/theme\", and styles can only read `theme` from theme.ts.",
         ].join("\n"));
     });
 

@@ -1,6 +1,6 @@
 # CurrencyInput
 
-`CurrencyInput` is a text field for money amounts. It stores the amount as an integer and shows it formatted as currency. It renders an `<input type="text">` and uses `FieldLayout` for the label, description, and error.
+`CurrencyInput` is a text field for money amounts. It stores the amount as an integer and shows it formatted as currency. It renders an `<input type="text">` and uses `FieldWrapper` for the label, description, and error.
 
 It uses the same field styles, sizes, and widths as `TextInput`. See `TEXT_INPUT.md`.
 
@@ -78,7 +78,7 @@ When there is no visible label, such as a price cell in a table, pass `aria-labe
 <CurrencyInput aria-label="Price" value={price()} onValueChange={setPrice} />
 ```
 
-`FieldLayout` renders the label, the description, and the error. See `src/components/field-layouts/FIELD_LAYOUT.md`.
+`FieldWrapper` renders the label, the description, and the error. See `src/components/field-wrappers/FIELD_WRAPPER.md`.
 
 <br />
 
@@ -152,10 +152,10 @@ The currency helpers live in `src/components/utils.ts`, and other code can impor
 
 The `<input>` builds its class with one `css()` call. It passes these style objects in this order:
 
-1. `elementStyles.fieldStyles` from `src/css-engine/elements.styles.ts`. These are the colors, border, outline, placeholder, hover, focus, and disabled styles that every field shares. On focus, the field shows a 1px outline in the primary fill color with a 3px offset, the same as `Checkbox` and `RadioButton`.
-2. `elementStyles.fieldSizes[size]` from `src/css-engine/elements.styles.ts`. This sets the font size and padding.
+1. `elementStyles.fieldStyles` from `src/css-engine/styles/elements.styles.ts`. These are the colors, border, outline, placeholder, hover, focus, and disabled styles that every field shares. On focus, the field shows a 1px outline in the primary fill color with a 3px offset, the same as `Checkbox` and `RadioButton`.
+2. `elementStyles.fieldSizes[size]` from `src/css-engine/styles/elements.styles.ts`. This sets the font size and padding.
 3. `textAlignStyles[textAlign]` from `CurrencyInput.tsx`.
-4. `elementStyles.widthStyles[width]` from `src/css-engine/elements.styles.ts`, only when `width` is set.
+4. `elementStyles.widthStyles[width]` from `src/css-engine/styles/elements.styles.ts`, only when `width` is set.
 5. `cssOverrides`.
 
 `textAlignStyles` is a lookup object because the css-engine reads `css()` arguments at build time. A prop value such as `{ textAlign: props.textAlign }` fails the build.
@@ -186,4 +186,4 @@ The `size` and `width` props replace the HTML `<input>` attributes of the same n
 
 `value`, `onFocus`, and `onBlur` are left out of `...rest` because the props above replace them. `type`, `inputmode`, `onInput`, `onChange`, and `onKeyDown` are left out because the component sets them.
 
-`id` and `aria-describedby` go to `FieldLayout` instead of straight to the `<input>`. `FieldLayout` puts `id` on the `<input>` and on the `<label for>`. It adds the ids from `aria-describedby` to the ids of the description and the error. The component also adds the id of the hidden currency name to `aria-describedby`.
+`id` and `aria-describedby` go to `FieldWrapper` instead of straight to the `<input>`. `FieldWrapper` puts `id` on the `<input>` and on the `<label for>`. It adds the ids from `aria-describedby` to the ids of the description and the error. The component also adds the id of the hidden currency name to `aria-describedby`.

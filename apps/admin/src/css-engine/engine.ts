@@ -302,11 +302,11 @@ export function serializeFontFaces(fontFaces: [string, string][][]): string {
   return fontFaces.map(descriptors => `@font-face{${serializeDeclarations(descriptors)}}`).join("\n");
 }
 
-// Turns selector-keyed global styles (global.ts) into one block per selector.
+// Turns selector-keyed base styles (base.ts) into one block per selector.
 // Top-level keys are CSS selectors. Nested keys containing "&" are resolved
 // against the parent selector; everything else is a CSS property.
 // A selector with only nested selectors still gets a block, with no declarations, so the validator can check it.
-export function collectGlobalRules(globalObj: Record<string, unknown>): DeclarationBlock[] {
+export function collectBaseRules(baseObj: Record<string, unknown>): DeclarationBlock[] {
   const blocks: DeclarationBlock[] = [];
 
   function processSelector(selector: string, styles: Record<string, unknown>): void {
@@ -332,15 +332,15 @@ export function collectGlobalRules(globalObj: Record<string, unknown>): Declarat
     }
   }
 
-  for (const [selector, styles] of Object.entries(globalObj)) {
+  for (const [selector, styles] of Object.entries(baseObj)) {
     processSelector(selector, styles as Record<string, unknown>);
   }
 
   return blocks;
 }
 
-// Generates CSS text for the collected global rules. Skips blocks with no declarations.
-export function serializeGlobalRules(blocks: DeclarationBlock[]): string {
+// Generates CSS text for the collected base rules. Skips blocks with no declarations.
+export function serializeBaseRules(blocks: DeclarationBlock[]): string {
   return blocks
     .filter(block => block.declarations.length > 0)
     .map(block => `${block.selector}{${serializeDeclarations(block.declarations)}}`)

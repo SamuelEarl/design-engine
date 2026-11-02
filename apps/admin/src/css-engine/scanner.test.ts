@@ -150,7 +150,7 @@ describe("scanFile", () => {
     });
 
     it("keeps theme values that a helper such as serializeBoxShadow() built", async () => {
-      const { theme: appTheme } = await import("./theme");
+      const { theme: appTheme } = await import("./styles/theme");
       const source = `
         import { css, theme } from "@/css-engine";
         css({ boxShadow: theme.boxShadows.surface });
@@ -168,7 +168,7 @@ describe("scanFile", () => {
       };
       const source = `
         import { css, elementStyles } from "@/css-engine";
-        import { fieldStyles } from "@/css-engine/elements.styles";
+        import { fieldStyles } from "@/css-engine/styles/elements.styles";
         import * as cards from "@/cards.styles";
         css(fieldStyles, cards.cardStyles, elementStyles.fieldSizes[props.size ?? "md"]);
       `;
@@ -176,7 +176,7 @@ describe("scanFile", () => {
       expect(stylesOf(source, {
         modules: {
           "src/css-engine/index.ts": { theme, elementStyles: elements },
-          "src/css-engine/elements.styles.ts": elements,
+          "src/css-engine/styles/elements.styles.ts": elements,
           "src/cards.styles.ts": { cardStyles: { borderRadius: "4px" } },
         },
       })).toEqual([{ color: "black" }, { borderRadius: "4px" }, { padding: "4px" }, { padding: "8px" }]);
@@ -212,7 +212,7 @@ describe("scanFile", () => {
       it("resolves theme imported from theme.ts", () => {
         const source = `
           import { css } from "@/css-engine";
-          import { theme } from "@/css-engine/theme";
+          import { theme } from "@/css-engine/styles/theme";
           css({ color: theme.colors.ink });
         `;
 
@@ -223,7 +223,7 @@ describe("scanFile", () => {
       it("fails on palette read from theme.ts, and says to use a color token", () => {
         const source = [
           "import { css } from \"@/css-engine\";",
-          "import { palette } from \"@/css-engine/theme\";",
+          "import { palette } from \"@/css-engine/styles/theme\";",
           "css({ color: palette.zinc[500] });",
         ].join("\n");
 
@@ -233,7 +233,7 @@ describe("scanFile", () => {
             "css-engine: use a color token from `theme.colors`",
             "  src/Test.tsx:3:14",
             "  palette",
-            "  palette reads `palette` from \"@/css-engine/theme\", and styles can only read `theme` from theme.ts.",
+            "  palette reads `palette` from \"@/css-engine/styles/theme\", and styles can only read `theme` from theme.ts.",
             "  Fix: use a token such as `theme.colors.textColor`, which changes with the color mode.",
           ].join("\n")],
         });
@@ -242,16 +242,16 @@ describe("scanFile", () => {
       it("fails on every other export of theme.ts, under any name", () => {
         const source = `
           import { css } from "@/css-engine";
-          import { light, dark as night, colorModes, sizes } from "@/css-engine/theme";
+          import { light, dark as night, colorModes, sizes } from "@/css-engine/styles/theme";
           css({ color: light.textColor, backgroundColor: night.textColor, borderColor: colorModes.dark.textColor, padding: sizes[2] });
         `;
         const { errors } = scan(source, { modules: themeModules });
 
         expect(errors.map(error => error.split("\n")[3])).toEqual([
-          "  light reads `light` from \"@/css-engine/theme\", and styles can only read `theme` from theme.ts.",
-          "  night reads `dark` from \"@/css-engine/theme\", and styles can only read `theme` from theme.ts.",
-          "  colorModes reads `colorModes` from \"@/css-engine/theme\", and styles can only read `theme` from theme.ts.",
-          "  sizes reads `sizes` from \"@/css-engine/theme\", and styles can only read `theme` from theme.ts.",
+          "  light reads `light` from \"@/css-engine/styles/theme\", and styles can only read `theme` from theme.ts.",
+          "  night reads `dark` from \"@/css-engine/styles/theme\", and styles can only read `theme` from theme.ts.",
+          "  colorModes reads `colorModes` from \"@/css-engine/styles/theme\", and styles can only read `theme` from theme.ts.",
+          "  sizes reads `sizes` from \"@/css-engine/styles/theme\", and styles can only read `theme` from theme.ts.",
         ]);
       });
 
@@ -259,14 +259,14 @@ describe("scanFile", () => {
       it("fails on a namespace import of theme.ts", () => {
         const source = `
           import { css } from "@/css-engine";
-          import * as engine from "@/css-engine/theme";
+          import * as engine from "@/css-engine/styles/theme";
           css({ color: engine.palette.zinc[500] });
         `;
         const { errors } = scan(source, { modules: themeModules });
 
         expect(errors).toHaveLength(1);
         expect(errors[0]).toContain(
-          "engine reads every export from \"@/css-engine/theme\", and styles can only read `theme` from theme.ts.",
+          "engine reads every export from \"@/css-engine/styles/theme\", and styles can only read `theme` from theme.ts.",
         );
       });
 
@@ -278,7 +278,7 @@ describe("scanFile", () => {
         // The plugin reads the export directly, so no css() call reads the raw color.
         it("fails on palette imported from theme.ts without a css() call", () => {
           const source = [
-            "import { palette } from \"@/css-engine/theme\";",
+            "import { palette } from \"@/css-engine/styles/theme\";",
             "export const swatch = { color: palette.zinc[500] };",
           ].join("\n");
 
@@ -286,28 +286,28 @@ describe("scanFile", () => {
             "css-engine: use a color token from `theme.colors`",
             "  src/swatch.styles.ts:1:10",
             "  palette",
-            "  palette reads `palette` from \"@/css-engine/theme\", and styles can only read `theme` from theme.ts.",
+            "  palette reads `palette` from \"@/css-engine/styles/theme\", and styles can only read `theme` from theme.ts.",
             "  Fix: use a token such as `theme.colors.textColor`, which changes with the color mode.",
           ].join("\n")]);
         });
 
         it("fails on a namespace or default import of theme.ts", () => {
           const source = `
-            import engine from "@/css-engine/theme";
-            import * as all from "@/css-engine/theme";
+            import engine from "@/css-engine/styles/theme";
+            import * as all from "@/css-engine/styles/theme";
           `;
           const { errors } = scan(source, { file, modules: styleModules });
 
           expect(errors.map(error => error.split("\n")[3])).toEqual([
-            "  engine reads `default` from \"@/css-engine/theme\", and styles can only read `theme` from theme.ts.",
-            "  all reads every export from \"@/css-engine/theme\", and styles can only read `theme` from theme.ts.",
+            "  engine reads `default` from \"@/css-engine/styles/theme\", and styles can only read `theme` from theme.ts.",
+            "  all reads every export from \"@/css-engine/styles/theme\", and styles can only read `theme` from theme.ts.",
           ]);
         });
 
         it("reports the import once when a css() call reads it too", () => {
           const source = `
             import { css } from "@/css-engine";
-            import { palette } from "@/css-engine/theme";
+            import { palette } from "@/css-engine/styles/theme";
             export const swatch = css({ color: palette.zinc[500] });
           `;
 
@@ -316,8 +316,8 @@ describe("scanFile", () => {
 
         it("allows theme and type imports from theme.ts", () => {
           const source = `
-            import { theme, type light } from "@/css-engine/theme";
-            import type { palette } from "@/css-engine/theme";
+            import { theme, type light } from "@/css-engine/styles/theme";
+            import type { palette } from "@/css-engine/styles/theme";
             export const swatch = { color: theme.colors.ink };
           `;
 

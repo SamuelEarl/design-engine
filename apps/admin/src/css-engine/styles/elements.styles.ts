@@ -1,5 +1,5 @@
 import { theme } from "./theme";
-import type { CSSProperties, StyleObject, Width } from "./types";
+import type { CSSProperties, StyleObject, Width } from "../types";
 
 const { colors, sizes } = theme;
 

@@ -1,6 +1,6 @@
-# FieldLayout
+# FieldWrapper
 
-`FieldLayout` renders a field's label, the field itself, a description, and an error message, and links them for screen readers. Field components such as `TextInput` and `CurrencyInput` use it to support their `label`, `description`, and `error` props.
+`FieldWrapper` renders a field's label, the field itself, a description, and an error message, and links them for screen readers. Field components such as `TextInput` and `CurrencyInput` use it to support their `label`, `description`, and `error` props.
 
 `src/components/index.tsx` exports it, so a component outside `src/components` can import it from `@/components`. Components inside `src/components` import it from its own file, as in the example below. `index.tsx` imports those components, so an import back through `index.tsx` is a circular import.
 
@@ -8,16 +8,16 @@
 
 ## Example usage
 
-A field component passes its props to `FieldLayout` and renders its control in the function child. The function gets the attributes that link the control to the label, description, and error. Spread them on the control.
+A field component passes its props to `FieldWrapper` and renders its control in the function child. The function gets the attributes that link the control to the label, description, and error. Spread them on the control.
 
 ```tsx
-import { FieldLayout } from "@/components/field-layouts/FieldLayout";
+import { FieldWrapper } from "@/components/field-wrappers/FieldWrapper";
 
 export function TextArea(props: TextAreaProps) {
   const rest = omit(props, "label", "description", "error", "id", "aria-describedby");
 
   return (
-    <FieldLayout
+    <FieldWrapper
       id={props.id}
       label={props.label}
       description={props.description}
@@ -25,12 +25,12 @@ export function TextArea(props: TextAreaProps) {
       describedBy={props["aria-describedby"]}
     >
       {(control) => <textarea {...control} {...rest} />}
-    </FieldLayout>
+    </FieldWrapper>
   );
 }
 ```
 
-`FieldLayout` renders this. The real ids come from `createUniqueId()`.
+`FieldWrapper` renders this. The real ids come from `createUniqueId()`.
 
 ```html
 <div>
@@ -49,19 +49,19 @@ The function child gets an object of type `FieldControlProps`:
 
 | Attribute | Value |
 |-----------|-------|
-| `id` | The `id` prop, or an id that `FieldLayout` makes with `createUniqueId()` |
+| `id` | The `id` prop, or an id that `FieldWrapper` makes with `createUniqueId()` |
 | `aria-describedby` | The ids from `describedBy`, then the description's id and the error's id when they render. `undefined` when there are none. |
 | `aria-invalid` | `"true"` while `error` is set, and `undefined` otherwise |
 
 The object uses getters, so the spread stays reactive. When `error` changes, `aria-invalid` and `aria-describedby` change with it.
 
-Remove `id` and `aria-describedby` from `rest` and pass them to `FieldLayout` as `id` and `describedBy`. Otherwise the spread of `rest` replaces the values in `control`, and the label, description, and error lose their links to the control.
+Remove `id` and `aria-describedby` from `rest` and pass them to `FieldWrapper` as `id` and `describedBy`. Otherwise the spread of `rest` replaces the values in `control`, and the label, description, and error lose their links to the control.
 
 <br />
 
 ## Label
 
-`label` renders a `<label for>` above the control. Without it, `FieldLayout` renders no `<label>`, and the parent should pass `aria-label` to the field component instead.
+`label` renders a `<label for>` above the control. Without it, `FieldWrapper` renders no `<label>`, and the parent should pass `aria-label` to the field component instead.
 
 ```tsx
 <CurrencyInput label="Price" value={price()} onValueChange={setPrice} />
@@ -78,7 +78,7 @@ Remove `id` and `aria-describedby` from `rest` and pass them to `FieldLayout` as
 <TextInput label="SKU" description="Letters and numbers only, such as AB1234" />
 ```
 
-`FieldLayout` does two things with it:
+`FieldWrapper` does two things with it:
 
 1. It renders a `<p>` under the control in the muted text color and a smaller font.
 2. It puts the `<p>`'s id in the control's `aria-describedby`. When the user tabs into the field, a screen reader reads the label and then the description, such as "SKU, edit text, Letters and numbers only, such as AB1234". Without the link, a screen reader user would hear the text only by moving past the field and finding it.
@@ -89,7 +89,7 @@ Don't use a placeholder for this. A placeholder disappears once the user types, 
 
 ## Error
 
-`error` shows a message under the control and marks the control as invalid. `FieldLayout` doesn't validate anything. Your form code or form validator decides whether the field is valid and passes the message for that field to `error`. While `error` has a value, `FieldLayout`:
+`error` shows a message under the control and marks the control as invalid. `FieldWrapper` doesn't validate anything. Your form code or form validator decides whether the field is valid and passes the message for that field to `error`. While `error` has a value, `FieldWrapper`:
 
 1. Renders a `<p>` with the message under the description, in the normal text color. Fields don't get separate error colors (see the note in `src/components/index.tsx`).
 2. Puts the `<p>`'s id in the control's `aria-describedby`, so a screen reader reads the message with the field.
@@ -139,11 +139,11 @@ The wrapper `<div>` is a flex column with a `sizes[1]` gap. `alignItems: "flex-s
 
 ## Implementation
 
-`FieldLayout.tsx` makes three ids with `createUniqueId()`. One is the fallback control id, one is the description's id, and one is the error's id. It uses `<Show>` to render the label, description, and error only when they have a value.
+`FieldWrapper.tsx` makes three ids with `createUniqueId()`. One is the fallback control id, one is the description's id, and one is the error's id. It uses `<Show>` to render the label, description, and error only when they have a value.
 
-The styles are in `FieldLayout.tsx` and use theme tokens:
+The styles are in `FieldWrapper.tsx` and use theme tokens:
 
-1. `fieldLayoutStyles` for the flex column.
+1. `fieldWrapperStyles` for the flex column.
 2. `labelStyles` sets `colors.textColor` and a font weight of 500.
 3. `descriptionStyles` sets `colors.mutedTextColor` and `sizes[3.5]`.
 4. `errorStyles` sets `colors.textColor` and `sizes[3.5]`.

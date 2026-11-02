@@ -1,7 +1,7 @@
 import type { AtRule } from "csstype";
-import { collectFontFaces, collectGlobalRules, collectKeyframes, createEngine, serializeFontFaces, serializeGlobalRules, serializeKeyframes } from "./engine";
+import { collectFontFaces, collectBaseRules, collectKeyframes, createEngine, serializeFontFaces, serializeBaseRules, serializeKeyframes } from "./engine";
 import type { DeclarationBlock, EngineTheme, KeyframesBlock, ShorthandTable } from "./engine";
-import type { GlobalStyles, Keyframes, StyleObject } from "./types";
+import type { BaseStyles, Keyframes, StyleObject } from "./types";
 import { buildShorthandTable, pickShorthands } from "./shorthands";
 import { colorVariableName } from "./utils";
 import { validate } from "./validator";
@@ -19,7 +19,7 @@ export type BuildInput = {
   // becomes the variables for data-theme="dark" and the OS dark setting. It is separate from theme, so styles
   // can't read a raw color through theme.
   colorModes?: { light: Record<string, string>; dark: Record<string, string> };
-  global: GlobalStyles;
+  base: BaseStyles;
   // Keyed by where each style came from, such as "elementSizes.md". Error messages use the key.
   styles: Record<string, StyleObject>;
 };
@@ -39,13 +39,13 @@ function engineFor(theme: EngineTheme): ReturnType<typeof createEngine> {
   return engine;
 }
 
-function globalSource(selector: string): string {
-  return `global selector "${selector}"`;
+function baseSource(selector: string): string {
+  return `base selector "${selector}"`;
 }
 
-function globalDeclarations(blocks: DeclarationBlock[]): Declaration[] {
+function baseDeclarations(blocks: DeclarationBlock[]): Declaration[] {
   return blocks.flatMap(({ selector, declarations }) =>
-    declarations.map(([property, value]) => ({ property, value, source: globalSource(selector) })),
+    declarations.map(([property, value]) => ({ property, value, source: baseSource(selector) })),
   );
 }
 
@@ -179,15 +179,15 @@ function formatErrors(errors: ValidationError[]): string {
   return [`css-engine: ${errors.length} CSS validation ${noun}`, ...entries].join("\n");
 }
 
-// Turns the theme, color modes, global styles, and style objects into the full stylesheet text.
+// Turns the theme, color modes, base styles, and style objects into the full stylesheet text.
 // It reads no files and imports no config, so tests can pass in a small theme.
-// It validates every declaration, global selector, keyframe stop, breakpoint value, font face descriptor, font
+// It validates every declaration, base selector, keyframe stop, breakpoint value, font face descriptor, font
 // stack, and color token name and value after theme values resolve, and throws one error that lists every failure.
 // The @font-face rules come first, outside the layers. It writes each src url() as declared, and Vite resolves
 // package paths and the @ and ~ aliases when it processes the stylesheet.
-export function buildCSS({ theme, colorModes, global, styles }: BuildInput): string {
+export function buildCSS({ theme, colorModes, base, styles }: BuildInput): string {
   const engine = engineFor(theme);
-  const globalRules = collectGlobalRules(global);
+  const baseRules = collectBaseRules(base);
   const keyframes = collectKeyframes(theme.keyframes);
   const fontFaces = collectFontFaces(theme.fontFaces ?? []);
   const colorTokens = colorModeEntries(colorModes);
@@ -195,11 +195,11 @@ export function buildCSS({ theme, colorModes, global, styles }: BuildInput): str
   const errors = [...colorTokens.flatMap(([mode, tokens]) => colorTokenNameErrors(tokens, mode)), ...validate({
     declarations: [
       ...colorTokens.flatMap(([mode, tokens]) => colorTokenDeclarations(tokens, mode)),
-      ...globalDeclarations(globalRules),
+      ...baseDeclarations(baseRules),
       ...keyframeDeclarations(keyframes),
       ...styleDeclarations(styles, engine),
     ],
-    selectors: globalRules.map(({ selector }) => ({ selector, source: globalSource(selector) })),
+    selectors: baseRules.map(({ selector }) => ({ selector, source: baseSource(selector) })),
     keyframeStops: keyframeStops(keyframes),
     mediaQueries: mediaQueryDeclarations(theme.mediaQueries),
     fontFaces: fontFaceInputs(fontFaces),
@@ -207,13 +207,13 @@ export function buildCSS({ theme, colorModes, global, styles }: BuildInput): str
   })];
   if (errors.length > 0) throw new Error(formatErrors(errors));
 
-  const globalCSS = serializeGlobalRules(globalRules);
+  const baseCSS = serializeBaseRules(baseRules);
   const keyframesCSS = serializeKeyframes(keyframes);
   const atomicCSS = engine.generateAtomicCSS(Object.values(styles));
   return joinNonEmpty([
     serializeFontFaces(fontFaces),
     layerOrder,
-    wrapInLayer("base", joinNonEmpty([globalCSS, keyframesCSS])),
+    wrapInLayer("base", joinNonEmpty([baseCSS, keyframesCSS])),
     wrapInLayer("tokens", serializeColorModes(colorModes)),
     wrapInLayer("atomic-classes", atomicCSS),
   ]);

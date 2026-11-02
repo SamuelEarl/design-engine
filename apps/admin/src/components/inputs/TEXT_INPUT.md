@@ -1,6 +1,6 @@
 # TextInput
 
-`TextInput` is a plain text field. It renders an `<input type="text">` and uses `FieldLayout` for the label, description, and error.
+`TextInput` is a plain text field. It renders an `<input type="text">` and uses `FieldWrapper` for the label, description, and error.
 
 For money amounts, use `CurrencyInput` instead. See `CURRENCY_INPUT.md`.
 
@@ -54,7 +54,7 @@ When there is no visible label, such as a search box in a toolbar, pass `aria-la
 <TextInput aria-label="Search" placeholder="Search orders" />
 ```
 
-`FieldLayout` renders the label, the description, and the error. See `src/components/field-layouts/FIELD_LAYOUT.md`.
+`FieldWrapper` renders the label, the description, and the error. See `src/components/field-wrappers/FIELD_WRAPPER.md`.
 
 <br />
 
@@ -105,13 +105,13 @@ The component doesn't accept `class` or `style`. Pass a style object to `cssOver
 
 ## Implementation
 
-`TextInput.tsx` renders the `<input>` inside `FieldLayout`. It passes `id` and `aria-describedby` to `FieldLayout` instead of to the `<input>`, so `FieldLayout` can merge them with the ids of the description and error.
+`TextInput.tsx` renders the `<input>` inside `FieldWrapper`. It passes `id` and `aria-describedby` to `FieldWrapper` instead of to the `<input>`, so `FieldWrapper` can merge them with the ids of the description and error.
 
 The `<input>` builds its class with one `css()` call. It passes these style objects in this order:
 
-1. `elementStyles.fieldStyles` from `src/css-engine/elements.styles.ts`. These are the colors, border, outline, placeholder, hover, focus, and disabled styles that every field shares. On focus, the field shows a 1px outline in the primary fill color with a 3px offset, the same as `Checkbox` and `RadioButton`.
-2. `elementStyles.fieldSizes[size]` from `src/css-engine/elements.styles.ts`. This sets the font size and padding.
-3. `elementStyles.widthStyles[width]` from `src/css-engine/elements.styles.ts`, only when `width` is set.
+1. `elementStyles.fieldStyles` from `src/css-engine/styles/elements.styles.ts`. These are the colors, border, outline, placeholder, hover, focus, and disabled styles that every field shares. On focus, the field shows a 1px outline in the primary fill color with a 3px offset, the same as `Checkbox` and `RadioButton`.
+2. `elementStyles.fieldSizes[size]` from `src/css-engine/styles/elements.styles.ts`. This sets the font size and padding.
+3. `elementStyles.widthStyles[width]` from `src/css-engine/styles/elements.styles.ts`, only when `width` is set.
 4. `cssOverrides`.
 
 <br />
@@ -131,4 +131,4 @@ The `<input>` builds its class with one `css()` call. It passes these style obje
 
 The `size` and `width` props replace the HTML `<input>` attributes of the same name. The HTML attributes are numbers, a width in characters and a width in pixels, so the props type leaves them out of `...rest` and adds the props above. `class` and `style` are left out because the component sets its own class. Use `cssOverrides` instead.
 
-`id` and `aria-describedby` go to `FieldLayout` instead of straight to the `<input>`. `FieldLayout` puts `id` on the `<input>` and on the `<label for>`. It adds the ids from `aria-describedby` to the ids of the description and the error.
+`id` and `aria-describedby` go to `FieldWrapper` instead of straight to the `<input>`. `FieldWrapper` puts `id` on the `<input>` and on the `<label for>`. It adds the ids from `aria-describedby` to the ids of the description and the error.

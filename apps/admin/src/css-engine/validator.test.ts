@@ -8,7 +8,7 @@ describe("validate", () => {
         { property: "width", value: "10px", source: "style \"a\"" },
         { property: "background-color", value: "color-mix(in srgb, #fff, white 20%)", source: "style \"a\"" },
       ],
-      selectors: [{ selector: "tbody tr:last-child", source: "global styles" }],
+      selectors: [{ selector: "tbody tr:last-child", source: "base styles" }],
     });
 
     expect(errors).toEqual([]);
@@ -36,15 +36,15 @@ describe("validate", () => {
   it("reports a malformed selector", () => {
     const [error] = validate({
       declarations: [],
-      selectors: [{ selector: "a[href", source: "global styles" }],
+      selectors: [{ selector: "a[href", source: "base styles" }],
     });
 
-    expect(error).toMatchObject({ source: "global styles", selector: "a[href" });
+    expect(error).toMatchObject({ source: "base styles", selector: "a[href" });
     expect(error.reason).toContain("Attribute selector");
   });
 
   it("reports an empty selector", () => {
-    const [error] = validate({ declarations: [], selectors: [{ selector: " ", source: "global styles" }] });
+    const [error] = validate({ declarations: [], selectors: [{ selector: " ", source: "base styles" }] });
 
     expect(error.reason).toContain("Selector is expected");
   });
@@ -84,13 +84,13 @@ describe("validate", () => {
   });
 
   it("reports a selector list that ends with a comma", () => {
-    const [error] = validate({ declarations: [], selectors: [{ selector: "h1, h2,", source: "global styles" }] });
+    const [error] = validate({ declarations: [], selectors: [{ selector: "h1, h2,", source: "base styles" }] });
 
     expect(error).toMatchObject({ selector: "h1, h2,", reason: "Selector list ends with a comma" });
   });
 
   it.each(["a > > b", "a + ~ b", "a >", "> a", "h1, h2 >"])("reports a combinator with no selector on one side in %j", (selector) => {
-    const [error] = validate({ declarations: [], selectors: [{ selector, source: "global styles" }] });
+    const [error] = validate({ declarations: [], selectors: [{ selector, source: "base styles" }] });
 
     expect(error.reason).toMatch(/^Combinator ".+" needs a selector on each side$/);
   });
@@ -99,8 +99,8 @@ describe("validate", () => {
     const errors = validate({
       declarations: [],
       selectors: [
-        { selector: "ul > li + li", source: "global styles" },
-        { selector: "label:has(> input:checked)", source: "global styles" },
+        { selector: "ul > li + li", source: "base styles" },
+        { selector: "label:has(> input:checked)", source: "base styles" },
       ],
     });
 
@@ -315,7 +315,7 @@ describe("validate", () => {
         { property: "width", value: "10pxx", source: "style \"a\"" },
         { property: "opacity", value: "abc", source: "keyframe \"fade\" at \"to\"" },
       ],
-      selectors: [{ selector: "p {", source: "global styles" }],
+      selectors: [{ selector: "p {", source: "base styles" }],
     });
 
     expect(errors.map(e => e.value ?? e.selector)).toEqual(["10pxx", "abc", "p {"]);

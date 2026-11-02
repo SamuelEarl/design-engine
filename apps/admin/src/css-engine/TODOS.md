@@ -12,11 +12,11 @@ The runtime engine is working (`css.ts` + `engine.ts`). It accepts style objects
 
 The Vite plugin (`vite-plugin.ts`) generates `generated.css` at build time and regenerates it whenever any `.ts` or `.tsx` file changes during dev. `App.tsx` imports `generated.css`, so Vite serves it as a `<link>` tag and sends a CSS-only HMR update whenever the file changes on disk — no page reload required.
 
-**What the static CSS file contains today:** global selector rules from `global.ts` (body font, background, typography, scrollbar styles, table styles, etc.) and atomic rules for every style in the style modules, such as `elements.styles.ts`. Those rules set field colors, border, outline, padding, and pseudo-states. These cover SSR styles and the shared component tokens.
+**What the static CSS file contains today:** base selector rules from `base.ts` (body font, background, typography, scrollbar styles, table styles, etc.) and atomic rules for every style in the style modules, such as `elements.styles.ts`. Those rules set field colors, border, outline, padding, and pseudo-states. These cover SSR styles and the shared component tokens.
 
 **Known HMR limitation — inline `css()` calls in root-level components:** `App.tsx` uses `css({...})` inline with literal values (hardcoded hex colors for the nav bar, link styles, etc.). These calls run at runtime in the browser, not at build time, so they are not present in `generated.css`. When you edit one of those inline style objects, the following happens:
 
-1. Vite detects the `.tsx` file change and the plugin regenerates `generated.css`. Because the inline `css()` values are not part of `global.ts` or `elements.*`, the generated file content does not change. Vite compares the old and new file content — they are identical — and sends no HMR update.
+1. Vite detects the `.tsx` file change and the plugin regenerates `generated.css`. Because the inline `css()` values are not part of `base.ts` or `elements.*`, the generated file content does not change. Vite compares the old and new file content — they are identical — and sends no HMR update.
 2. Even if Vite did send a module update for `App.tsx`, SolidJS's Vite plugin cannot safely re-execute the root component in place. Re-mounting the root would tear down the entire app and lose all reactive state. So the module is replaced but the running component tree is never re-run. The `css()` call never fires again, and the class attribute on the existing DOM element does not change.
 3. The style change is invisible in the browser until you do a full manual reload.
 
@@ -129,7 +129,7 @@ The engine has no tests yet. Good candidates:
 - `toClassName()` — token map lookups, raw value fallback, pseudo separator format
 - `flattenEntries()` — string values pass through, object values throw
 - `generateAtomicRules()` — base styles, pseudo-state styles, media query styles, full rule output
-- `collectGlobalRules()` — selector rules, `&` parent substitution, nested selectors
+- `collectBaseRules()` — selector rules, `&` parent substitution, nested selectors
 - `buildTokenMap()` — first-write-wins semantics, colors win over longer canvas/elements paths
 
 `engine.ts` has no DOM dependencies, so tests can run in Node without jsdom. `css.ts` uses `document` and the `injected` set, so tests for the injection layer still need jsdom. Vitest with jsdom is already configured in `vitest.config.ts`.
@@ -141,7 +141,7 @@ Removed `panda.config.ts`, the generated `~/styled-system/` directory, the `@pan
 ## Files to know
 
 - `apps/admin/src/css-engine/css.ts` — the runtime engine; the build-time plugin reuses its generation logic
-- `apps/admin/src/css-engine/theme.ts` — source of all design values; must be importable in the Vite plugin context
+- `apps/admin/src/css-engine/styles/theme.ts` — source of all design values; must be importable in the Vite plugin context
 - `apps/admin/src/components/buttons/Button.tsx` — most complex migration; uses variants and `_disabled` conditions
 - `vite.config.ts` (root or admin app) — where the new plugin gets registered
 

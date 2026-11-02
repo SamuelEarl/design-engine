@@ -1,5 +1,5 @@
 import type { AdvancedPseudos, Properties, SimplePseudos } from "csstype";
-import type { mediaQueries } from "./theme";
+import type { mediaQueries } from "./styles/theme";
 
 // Standard CSS properties with camelCase keys. Values are strings only, so numbers such as
 // `fontWeight: 600` and objects such as `theme.borders` fail the typecheck.
@@ -27,13 +27,13 @@ export type StyleObject = CSSProperties & {
   [K in SimplePseudos | FunctionalPseudo | CompoundPseudo | Breakpoint]?: CSSProperties;
 };
 
-// A global style rule. Keys that contain "&" are nested selectors resolved against the parent selector.
-export type GlobalStyle = CSSProperties & {
-  [selector: `${string}&${string}`]: GlobalStyle;
+// A base style rule. Keys that contain "&" are nested selectors resolved against the parent selector.
+export type BaseStyle = CSSProperties & {
+  [selector: `${string}&${string}`]: BaseStyle;
 };
 
-// Global styles keyed by CSS selector.
-export type GlobalStyles = Record<string, GlobalStyle>;
+// Base styles keyed by CSS selector.
+export type BaseStyles = Record<string, BaseStyle>;
 
 // A keyframe stop: "from", "to", a percentage such as "50%", or a list such as "0%, 100%".
 type KeyframeStop = "from" | "to" | `${number}%`;

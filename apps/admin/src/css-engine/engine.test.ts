@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { collectGlobalRules, collectKeyframes, createEngine, serializeGlobalRules, serializeKeyframes } from "./engine";
+import { collectBaseRules, collectKeyframes, createEngine, serializeBaseRules, serializeKeyframes } from "./engine";
 import { buildShorthandTable } from "./shorthands";
-import { theme } from "./theme";
+import { theme } from "./styles/theme";
 
 const { sizes } = theme;
 const { generateAtomicCSS } = createEngine(theme, buildShorthandTable());
@@ -18,8 +18,8 @@ describe("block and inline properties", () => {
     expect(css).toContain(".marginInline_size-0{margin-inline:0rem}");
   });
 
-  it("pass through unchanged in global rules", () => {
-    const css = serializeGlobalRules(collectGlobalRules({ td: { paddingBlock: sizes[2], paddingInline: sizes[6] } }));
+  it("pass through unchanged in base rules", () => {
+    const css = serializeBaseRules(collectBaseRules({ td: { paddingBlock: sizes[2], paddingInline: sizes[6] } }));
 
     expect(css).toBe("td{padding-block:0.5rem;padding-inline:1.5rem}");
   });
@@ -101,8 +101,8 @@ describe("nested value objects", () => {
     expect(() => generateAtomicCSS([{ padding: { v: sizes[2], h: sizes[6] } }])).toThrow(/padding/);
   });
 
-  it("throw in global rules and name the property", () => {
-    expect(() => collectGlobalRules({ hr: { margin: { v: sizes[8], h: sizes[0] } } })).toThrow(/margin/);
+  it("throw in base rules and name the property", () => {
+    expect(() => collectBaseRules({ hr: { margin: { v: sizes[8], h: sizes[0] } } })).toThrow(/margin/);
   });
 
   it("throw for array values too", () => {

@@ -3,7 +3,7 @@ import type { ComponentProps, JSX } from "@solidjs/web";
 import { css, elementStyles, type StyleObject } from "@/css-engine";
 import type { Width } from "@/components/types";
 import { formatIntegerToCurrency, getCurrencyFractionDigits, parseCurrencyToInteger } from "@/components/utils";
-import { FieldLayout } from "@/components/field-layouts/FieldLayout";
+import { FieldWrapper } from "@/components/field-wrappers/FieldWrapper";
 
 const textAlignStyles = {
   start: { textAlign: "start" },
@@ -153,7 +153,7 @@ export function CurrencyInput(props: CurrencyInputProps) {
   };
 
   return (
-    <FieldLayout
+    <FieldWrapper
       id={props.id}
       label={props.label}
       description={props.description}
@@ -188,6 +188,6 @@ export function CurrencyInput(props: CurrencyInputProps) {
           </span>
         </>
       )}
-    </FieldLayout>
+    </FieldWrapper>
   );
 }

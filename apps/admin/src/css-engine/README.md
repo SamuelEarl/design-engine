@@ -39,19 +39,19 @@ A hand-rolled atomic CSS engine that replaces Panda CSS. It generates class name
 - `css.ts` holds the `css()` function, which is the public API. It returns class names and writes no CSS. `createCSS({ shorthands, classNames })` builds a `css()` from a shorthand table and, for the dev check, a class list. The exported `css()` reads both from the `virtual:css-engine` module
 - `engine.ts` — core class name and CSS generation logic; `createEngine(theme, shorthands)` binds class names and media queries to a theme, and uses the shorthand table to order rules
 - `shorthands.ts` builds the shorthand table from the `computed` lists in `mdn-data`, plus hand-written entries for the logical longhands (`margin` covers `marginInline`) and reset-only longhands (`border` covers `borderImage`, and `font` covers `fontKerning`). It also fixes mdn-data's wrong entries for the logical border sides, and adds the longhands of `fontVariant`, `fontSynthesis`, and `whiteSpace`, which mdn-data doesn't list. `pickShorthands` keeps the entries for the shorthands the generated rules use. It runs only in Node, so mdn-data never reaches the browser bundle
-- `builder.ts` has `buildCSS({ theme, colorModes, global, styles })`, which returns the full generated CSS text and reads no files. `styles` is keyed by where each style came from, such as `src/css-engine/elements.styles.ts#elementSizes.md`. It validates every declaration and global selector after theme values resolve, and every font face descriptor, font stack, and color token name and value. It writes the `@font-face` rules first, outside the layers. On failure it throws one error that lists every problem. `pnpm build` then fails, and `pnpm dev` shows the error in the terminal and in Vite's error overlay. `buildRuntimeData({ theme, styles })` returns the class list and the shorthand entries for the `virtual:css-engine` module
+- `builder.ts` has `buildCSS({ theme, colorModes, base, styles })`, which returns the full generated CSS text and reads no files. `styles` is keyed by where each style came from, such as `src/css-engine/styles/elements.styles.ts#elementSizes.md`. It validates every declaration and base selector after theme values resolve, and every font face descriptor, font stack, and color token name and value. It writes the `@font-face` rules first, outside the layers. On failure it throws one error that lists every problem. `pnpm build` then fails, and `pnpm dev` shows the error in the terminal and in Vite's error overlay. `buildRuntimeData({ theme, styles })` returns the class list and the shorthand entries for the `virtual:css-engine` module
 - `validator.ts` — checks declarations with the css-tree lexer and selectors with the css-tree parser. It skips custom properties and values that use `var()`, which css-tree can't match. It also catches what css-tree lets through: `!important` (not supported), `var()` not written in lowercase, a selector list ending in a comma, a combinator with no selector on one side (`a > > b`), and keyframe stops other than `from`, `to`, or 0% to 100%. It checks `@font-face` descriptors with the css-tree lexer, requires `font-family` and `src`, and checks that the first name in each font stack is a declared font face or a generic family. Each theme breakpoint value must be a length, such as `900px` or `40rem`, because a media query rejects `auto` and percentages. The breakpoints must also use one unit and go from narrowest to widest, because breakpoint rules come out in theme order (see "Layers"). It runs only in Node, so css-tree never reaches the browser bundle
 - `scanner.ts` reads every `css()` call and `cssOverrides` attribute in a source file with the TypeScript compiler, and returns the styles they can pass with their line and column, or errors. It runs only in Node (see [Inline styles](#inline-styles))
-- `elements.styles.ts` holds the shared element styles: `disabledStyles`, `fieldStyles`, `buttonSizes`, `fieldSizes`, and `widthStyles`. It is a style module (see [Style modules](#style-modules))
-- `global.ts` — global and base CSS styles
+- `styles/elements.styles.ts` holds the shared element styles: `disabledStyles`, `fieldStyles`, `buttonSizes`, `fieldSizes`, and `widthStyles`. It is a style module (see [Style modules](#style-modules))
+- `styles/base.ts` exports `base`, the selector styles for elements such as `body`, headings, lists, and tables
 - `css/main.css` — entry point imported by `App.tsx`; imports `preflight.css` into the `reset` layer, then `generated.css`
 - `css/generated.css` — build-time generated CSS output; do not edit by hand
 - `css/preflight.css` — CSS reset/preflight styles
-- `theme.ts` — design tokens: colors, sizes, borders, shadows, etc.
+- `styles/theme.ts` — design tokens: colors, sizes, borders, shadows, etc.
 - `mappings.ts` holds the pseudo-selector list
 - `types.ts` holds the style types and the `ClassNames` type
 - `utils.ts` — utility functions (e.g. `serializeBoxShadow`)
-- `vite-plugin.ts` is the Vite plugin. It loads the theme and its color modes, global styles, and every style module, scans the source files, calls `buildCSS`, and writes `css/generated.css`. It also serves the `virtual:css-engine` module, which exports `classNames` (every class in `generated.css`) and `shorthands` (the shorthand table entries for the shorthands in the generated rules). Saving `theme.ts` or `global.ts` restarts the dev server, because `vite.config.ts` imports them. Saving a style module or a scanned source file rebuilds `generated.css` in Vite's `hotUpdate` hook, without a restart. Vite sends a CSS-only update for the new stylesheet. When the class list changed, the new virtual module goes in the same update as the saved file. If the build fails in dev, the server stays up, keeps the last good `generated.css`, and sends the error to every browser that connects. While the last build failed, it answers a missing-class report from `css()` with the build error, because the class list may be empty. In `pnpm build` and `pnpm test` the error stops the run instead
+- `vite-plugin.ts` is the Vite plugin. It loads the theme and its color modes, base styles, and every style module, scans the source files, calls `buildCSS`, and writes `css/generated.css`. It also serves the `virtual:css-engine` module, which exports `classNames` (every class in `generated.css`) and `shorthands` (the shorthand table entries for the shorthands in the generated rules). Saving `theme.ts` or `base.ts` restarts the dev server, because `vite.config.ts` imports them. Saving a style module or a scanned source file rebuilds `generated.css` in Vite's `hotUpdate` hook, without a restart. Vite sends a CSS-only update for the new stylesheet. When the class list changed, the new virtual module goes in the same update as the saved file. If the build fails in dev, the server stays up, keeps the last good `generated.css`, and sends the error to every browser that connects. While the last build failed, it answers a missing-class report from `css()` with the build error, because the class list may be empty. In `pnpm build` and `pnpm test` the error stops the run instead
 - `dev-events.ts` holds the name and data type of the event `css()` sends to the dev server on a missing class. `css.ts` and `vite-plugin.ts` both import it
 - `virtual-module.d.ts` holds the types for `virtual:css-engine`
 - `index.ts` — re-exports everything
@@ -90,11 +90,11 @@ css({ backgroundColor: colors.canvasBackgroundColor, paddingInline: sizes[3] })
 ```
 
 - `reset` holds `preflight.css`. `main.css` imports it with `layer(reset)`.
-- `base` holds the global styles from `global.ts` and the theme's keyframes.
+- `base` holds the base styles from `base.ts` and the theme's keyframes.
 - `tokens` holds the color token variables for light and dark mode. See [Color tokens](#color-tokens).
 - `atomic-classes` holds the atomic classes.
 
-A rule in a later layer beats a rule in an earlier layer, whatever their specificity. So a global selector such as `tbody tr:last-child` can't beat an atomic class. Unlayered CSS beats all layered CSS, so every stylesheet the app loads must go in a layer.
+A rule in a later layer beats a rule in an earlier layer, whatever their specificity. So a base selector such as `tbody tr:last-child` can't beat an atomic class. Unlayered CSS beats all layered CSS, so every stylesheet the app loads must go in a layer.
 
 Inside `atomic-classes` the rules come in three fixed groups: plain rules, then pseudo-state rules, then breakpoint rules. The groups are not sub-layers. Inside one layer the browser compares specificity before source order. `.hover__color_blue:hover` has higher specificity than `.md__color_green`, so a hover style still wins at every screen size. A breakpoint rule and a plain rule have the same specificity, so the breakpoint rule wins when its media query matches because it comes later.
 
@@ -148,11 +148,11 @@ The `tokens` layer has three blocks:
 
 The theme choice sets `data-theme` on `<html>`. System leaves it unset, so the OS setting decides. Light sets `data-theme="light"`, which the media query block skips. Dark sets `data-theme="dark"`. Until the theme toggle exists, you can see dark mode by setting `data-theme="dark"` on `<html>` in DevTools or by switching the OS to dark.
 
-Each block also sets `color-scheme`, so the browser draws native controls, such as checkboxes and date pickers, and the standard scrollbars in the same mode. The `::-webkit-scrollbar` styles in `global.ts` use color tokens, so they follow the mode too.
+Each block also sets `color-scheme`, so the browser draws native controls, such as checkboxes and date pickers, and the standard scrollbars in the same mode. The `::-webkit-scrollbar` styles in `base.ts` use color tokens, so they follow the mode too.
 
 The dark values are not an inversion of the light ones. The canvas is dark gray rather than black, surfaces are lighter than the canvas so raised parts stand out, the fills use lighter shades, and the text is off-white. Body text needs 4.5:1 contrast against its background and UI parts need 3:1. The build doesn't check contrast yet, so check a new or changed dark value by hand.
 
-`theme.ts` also exports `colorModes`, which holds `light` and `dark`. It is not in `theme`, so a style can't read a raw color as `theme.colorModes.light.textColor`. `vite-plugin.ts` passes it to `buildCSS({ theme, colorModes, global, styles })`.
+`theme.ts` also exports `colorModes`, which holds `light` and `dark`. It is not in `theme`, so a style can't read a raw color as `theme.colorModes.light.textColor`. `vite-plugin.ts` passes it to `buildCSS({ theme, colorModes, base, styles })`.
 
 A style can only read `theme` from `theme.ts`. Importing `palette`, `light`, `dark`, `colorModes`, or any other export of `theme.ts` into a style fails the build, and so does `import * as` of `theme.ts`. A class built from a raw color would keep that color in dark mode. The error says to use a color token from `theme.colors`. In a style module the import itself fails, even with no `css()` call, because the plugin reads the module's exports directly.
 
@@ -243,7 +243,7 @@ The loading button is the real case. `btnBaseStyles` sets `":disabled"` to the d
 
 ### Breakpoints beat plain overrides
 
-Atomic classes are in the `atomic-classes` layer, above the global styles, so a global selector such as `tbody tr:last-child` can't beat a class. Breakpoint rules always come after plain rules (see [Layers](#layers)). So a parent's plain `width` in `cssOverrides` doesn't beat a component's `@md` width on screens where `@md` matches. To override it, the parent sets `@md` too:
+Atomic classes are in the `atomic-classes` layer, above the base styles, so a base selector such as `tbody tr:last-child` can't beat a class. Breakpoint rules always come after plain rules (see [Layers](#layers)). So a parent's plain `width` in `cssOverrides` doesn't beat a component's `@md` width on screens where `@md` matches. To override it, the parent sets `@md` too:
 
 ```tsx
 <Button variant="primary" cssOverrides={{ width: "auto", "@md": { width: "auto" } }}>Save</Button>
@@ -308,9 +308,9 @@ export const fieldStyles = { color: colors.fieldTextColor, ":focus": { ... } }; 
 export const elementSizes = { sm: { ... }, md: { ... }, lg: { ... } };                        // group
 ```
 
-The builder validates style module values like every other style. An error names the file and the export path, such as `style "src/css-engine/elements.styles.ts#elementSizes.md"`.
+The builder validates style module values like every other style. An error names the file and the export path, such as `style "src/css-engine/styles/elements.styles.ts#elementSizes.md"`.
 
-`theme.ts` and `global.ts` keep their names, because the plugin imports them by name.
+`theme.ts` and `base.ts` keep their names and their place in `styles/`, because the plugin imports them by path.
 
 ## Inline styles
 
@@ -454,7 +454,7 @@ A nested object as a value, such as `padding: { v: "1rem", h: "2rem" }`, is not 
 Default-state styles are top-level keys of the object. The engine reads any `:`-prefixed key as a pseudo-state and any `@`-prefixed key as a breakpoint. Every other key is a CSS property.
 
 ```ts
-import { fieldStyles } from "@/css-engine/elements.styles";
+import { fieldStyles } from "@/css-engine/styles/elements.styles";
 
 css(fieldStyles)
 // top-level properties apply in the default state
@@ -523,7 +523,7 @@ The injected CSS rule:
 | ---- | ------- | ------- |
 | `CSSProperties` | every type below | standard CSS properties with string values |
 | `StyleObject` | `css()`, `cssOverrides`, style modules | `CSSProperties`, plus standard `:` pseudo-state keys, a pseudo-class followed by a pseudo-element, and the `@` keys in `theme.mediaQueries` |
-| `GlobalStyles` | `global.ts` | CSS selectors mapped to `CSSProperties`, plus nested selector keys that contain `&` |
+| `BaseStyles` | `base.ts` | CSS selectors mapped to `CSSProperties`, plus nested selector keys that contain `&` |
 | `Keyframes` | `theme.keyframes` | animation names mapped to stops (`from`, `to`, `50%`, `0%, 100%`), and each stop to `CSSProperties`. Other stop names fail the typecheck. |
 | `ClassNames` | the return value of `css()` | a branded string. A plain string isn't assignable to it. |
 
@@ -610,7 +610,7 @@ const fontFamilies = {
 };
 ```
 
-`global.ts` sets `fontFamily` on `pre` and `code` only when `fontFamilies.monospace` exists.
+`base.ts` sets `fontFamily` on `pre` and `code` only when `fontFamilies.monospace` exists.
 
 ### What the engine does
 

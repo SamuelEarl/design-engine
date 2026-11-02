@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { buildCSS, buildRuntimeData } from "./builder";
 import { buildShorthandTable } from "./shorthands";
-import { colorModes as appColorModes, dark as appDark, light as appLight, theme as appTheme } from "./theme";
+import { colorModes as appColorModes, dark as appDark, light as appLight, theme as appTheme } from "./styles/theme";
 import { colorVariables } from "./utils";
-import { global as appGlobal } from "./global";
+import { base as appBase } from "./styles/base";
 
 // A small theme whose values differ from the app theme, so the output shows which theme was used.
 const theme = {
@@ -25,10 +25,10 @@ function buildError(input: Parameters<typeof buildCSS>[0]): string {
 }
 
 describe("buildCSS", () => {
-  it("returns the global styles as selector rules", () => {
+  it("returns the base styles as selector rules", () => {
     const css = buildCSS({
       theme,
-      global: { body: { color: theme.colors.ink, "& p": { marginBlock: theme.sizes[2] } } },
+      base: { body: { color: theme.colors.ink, "& p": { marginBlock: theme.sizes[2] } } },
       styles: {},
     });
 
@@ -39,7 +39,7 @@ describe("buildCSS", () => {
   it("names style classes after the given theme's tokens", () => {
     const css = buildCSS({
       theme,
-      global: {},
+      base: {},
       styles: { card: { color: theme.colors.ink, paddingInline: theme.sizes[1], ":hover": { color: theme.colors.paper } } },
     });
 
@@ -51,7 +51,7 @@ describe("buildCSS", () => {
   it("resolves breakpoint keys against the given theme's media queries", () => {
     const css = buildCSS({
       theme,
-      global: {},
+      base: {},
       styles: { card: { "@md": { paddingInline: theme.sizes[2] } } },
     });
 
@@ -60,15 +60,15 @@ describe("buildCSS", () => {
 
   describe("layers", () => {
     it("declares the layer order first", () => {
-      const css = buildCSS({ theme, global: {}, styles: {} });
+      const css = buildCSS({ theme, base: {}, styles: {} });
 
       expect(css).toBe("@layer reset, base, tokens, atomic-classes;");
     });
 
-    it("puts global styles and keyframes in base, and style classes in atomic-classes", () => {
+    it("puts base styles and keyframes in base, and style classes in atomic-classes", () => {
       const css = buildCSS({
         theme: { ...theme, keyframes: { fade: { from: { opacity: "0" }, to: { opacity: "1" } } } },
-        global: { body: { color: theme.colors.ink } },
+        base: { body: { color: theme.colors.ink } },
         styles: { card: { color: theme.colors.paper } },
       });
 
@@ -88,7 +88,7 @@ describe("buildCSS", () => {
       // Each style lists its keys in the reverse of the expected order.
       const css = buildCSS({
         theme,
-        global: {},
+        base: {},
         styles: {
           card: { "@md": { paddingInline: theme.sizes[2] }, ":hover": { color: theme.colors.ink }, color: theme.colors.paper },
           panel: { "@md": { paddingInline: theme.sizes[1] }, ":focus": { color: theme.colors.paper }, paddingInline: theme.sizes[1] },
@@ -113,7 +113,7 @@ describe("buildCSS", () => {
     it("orders breakpoint rules from narrowest to widest, whichever style uses them first", () => {
       const css = buildCSS({
         theme,
-        global: {},
+        base: {},
         styles: {
           wide: { "@lg": { color: theme.colors.paper } },
           card: { "@sm": { color: theme.colors.ink }, "@md": { paddingInline: theme.sizes[1] }, "@lg": { color: theme.colors.paper } },
@@ -134,7 +134,7 @@ describe("buildCSS", () => {
     it("orders pseudo-state rules by the pseudo-selector map, whichever style uses them first", () => {
       const css = buildCSS({
         theme,
-        global: {},
+        base: {},
         styles: {
           button: { ":disabled": { color: theme.colors.ink }, ":focus": { color: theme.colors.ink }, ":hover": { color: theme.colors.paper } },
         },
@@ -156,7 +156,7 @@ describe("buildCSS", () => {
       it("orders plain rules from shorthand to longhand, whichever style uses them first", () => {
         const css = buildCSS({
           theme,
-          global: {},
+          base: {},
           styles: {
             card: { marginInlineStart: theme.sizes[2], marginTop: theme.sizes[2], borderColor: theme.colors.ink },
             panel: { marginInline: theme.sizes[1], border: "1px solid", margin: theme.sizes[1] },
@@ -179,7 +179,7 @@ describe("buildCSS", () => {
       it("orders pseudo-state and breakpoint rules by condition first, then from shorthand to longhand", () => {
         const css = buildCSS({
           theme,
-          global: {},
+          base: {},
           styles: {
             card: {
               ":disabled": { marginTop: theme.sizes[2] },
@@ -205,7 +205,7 @@ describe("buildCSS", () => {
       it("puts a narrower breakpoint's longhand before a wider breakpoint's shorthand", () => {
         const css = buildCSS({
           theme,
-          global: {},
+          base: {},
           styles: {
             card: { "@md": { margin: "0" } },
             panel: { "@sm": { marginInlineStart: theme.sizes[2] } },
@@ -227,7 +227,7 @@ describe("buildCSS", () => {
     it("puts pseudo-state and breakpoint rules for the same property directly in atomic-classes", () => {
       const css = buildCSS({
         theme,
-        global: {},
+        base: {},
         styles: { card: { ":hover": { color: theme.colors.ink }, "@md": { color: theme.colors.paper } } },
       });
 
@@ -242,10 +242,10 @@ describe("buildCSS", () => {
     });
 
     // tbody tr:last-child has higher specificity than a class, so only the layer order lets the class win.
-    it("puts a high-specificity global selector in a layer below the atomic classes", () => {
+    it("puts a high-specificity base selector in a layer below the atomic classes", () => {
       const css = buildCSS({
         theme,
-        global: { "tbody tr:last-child": { paddingInline: theme.sizes[2] } },
+        base: { "tbody tr:last-child": { paddingInline: theme.sizes[2] } },
         styles: { row: { paddingInline: theme.sizes[1] } },
       });
 
@@ -260,7 +260,7 @@ describe("buildCSS", () => {
 
   describe("validation", () => {
     it("fails on an invalid value in a style and names the style, property, value, and reason", () => {
-      const message = buildError({ theme, global: {}, styles: { "elementSizes.md": { width: "10pxx" } } });
+      const message = buildError({ theme, base: {}, styles: { "elementSizes.md": { width: "10pxx" } } });
 
       expect(message).toContain("style \"elementSizes.md\": width: 10pxx");
       expect(message).toContain("Mismatch");
@@ -269,7 +269,7 @@ describe("buildCSS", () => {
     it("checks values under pseudo-state and breakpoint keys", () => {
       const message = buildError({
         theme,
-        global: {},
+        base: {},
         styles: { card: { ":hover": { width: "1pxx" }, "@md": { width: "2pxx" } } },
       });
 
@@ -277,33 +277,33 @@ describe("buildCSS", () => {
       expect(message).toContain("style \"card\" (@md): width: 2pxx");
     });
 
-    it("fails on a malformed selector in the global styles", () => {
-      const message = buildError({ theme, global: { "a[href": { color: theme.colors.ink } }, styles: {} });
+    it("fails on a malformed selector in the base styles", () => {
+      const message = buildError({ theme, base: { "a[href": { color: theme.colors.ink } }, styles: {} });
 
-      expect(message).toContain("global selector \"a[href\"");
+      expect(message).toContain("base selector \"a[href\"");
       expect(message).toContain("Attribute selector");
     });
 
-    it("fails on a malformed nested selector in the global styles", () => {
+    it("fails on a malformed nested selector in the base styles", () => {
       const message = buildError({
         theme,
-        global: { body: { "& p:hover(": { color: theme.colors.ink } } },
+        base: { body: { "& p:hover(": { color: theme.colors.ink } } },
         styles: {},
       });
 
-      expect(message).toContain("global selector \"body p:hover(\"");
+      expect(message).toContain("base selector \"body p:hover(\"");
     });
 
-    it("fails on an invalid value in the global styles and names the selector", () => {
-      const message = buildError({ theme, global: { "body p": { width: "10pxx" } }, styles: {} });
+    it("fails on an invalid value in the base styles and names the selector", () => {
+      const message = buildError({ theme, base: { "body p": { width: "10pxx" } }, styles: {} });
 
-      expect(message).toContain("global selector \"body p\": width: 10pxx");
+      expect(message).toContain("base selector \"body p\": width: 10pxx");
     });
 
     it("fails on an invalid keyframe value and names the keyframe and stop", () => {
       const message = buildError({
         theme: { ...theme, keyframes: { fade: { to: { opacity: "abc" } } } },
-        global: {},
+        base: {},
         styles: {},
       });
 
@@ -315,7 +315,7 @@ describe("buildCSS", () => {
     it("fails on an invalid keyframe stop and names the keyframe", () => {
       const message = buildError({
         theme: { ...theme, keyframes: { fade: { "150%": { opacity: "0" } } } },
-        global: {},
+        base: {},
         styles: {},
       });
 
@@ -326,7 +326,7 @@ describe("buildCSS", () => {
     it("fails on a malformed breakpoint value and names the breakpoint", () => {
       const message = buildError({
         theme: { ...theme, mediaQueries: { "@md": "900pxx", "@lg": "1200pxx" } },
-        global: {},
+        base: {},
         styles: {},
       });
 
@@ -338,7 +338,7 @@ describe("buildCSS", () => {
     it("fails on a breakpoint that isn't a length", () => {
       const message = buildError({
         theme: { ...theme, mediaQueries: { "@md": "auto", "@lg": "50%" } },
-        global: {},
+        base: {},
         styles: {},
       });
 
@@ -350,7 +350,7 @@ describe("buildCSS", () => {
     it("fails on breakpoints that don't go from narrowest to widest and names the breakpoint", () => {
       const message = buildError({
         theme: { ...theme, mediaQueries: { "@sm": "600px", "@md": "1200px", "@lg": "900px" } },
-        global: {},
+        base: {},
         styles: {},
       });
 
@@ -362,7 +362,7 @@ describe("buildCSS", () => {
       const badTheme = { ...theme, sizes: { ...theme.sizes, 3: "1remm" } };
       const message = buildError({
         theme: badTheme,
-        global: {},
+        base: {},
         styles: { card: { paddingInline: badTheme.sizes[3] } },
       });
 
@@ -372,7 +372,7 @@ describe("buildCSS", () => {
     it("reports every error in one throw", () => {
       const message = buildError({
         theme: { ...theme, keyframes: { fade: { to: { opacity: "abc" } } } },
-        global: { "a[href": { color: theme.colors.ink }, body: { width: "3pxx" } },
+        base: { "a[href": { color: theme.colors.ink }, body: { width: "3pxx" } },
         styles: { card: { width: "10pxx" } },
       });
 
@@ -380,7 +380,7 @@ describe("buildCSS", () => {
       expect(message).toContain("width: 10pxx");
       expect(message).toContain("width: 3pxx");
       expect(message).toContain("opacity: abc");
-      expect(message).toContain("global selector \"a[href\"");
+      expect(message).toContain("base selector \"a[href\"");
     });
   });
 
@@ -399,7 +399,7 @@ describe("buildCSS", () => {
     };
 
     it("writes @font-face rules first, outside the layers, with the declared descriptors", () => {
-      const css = buildCSS({ theme: fontTheme, global: { body: { color: theme.colors.ink } }, styles: {} });
+      const css = buildCSS({ theme: fontTheme, base: { body: { color: theme.colors.ink } }, styles: {} });
 
       expect(css.split("\n").slice(0, 2)).toEqual([
         "@font-face{font-family:Inter Variable;font-style:normal;font-weight:100 900;src:url(@fontsource-variable/inter/files/inter-latin-wght-normal.woff2) format('woff2-variations');unicode-range:U+0000-00FF, U+0131}",
@@ -410,7 +410,7 @@ describe("buildCSS", () => {
     it("writes a project alias path in src as declared", () => {
       const css = buildCSS({
         theme: { ...fontTheme, fontFaces: [{ ...inter, src: "url(@/fonts/test.woff2) format('woff2')" }] },
-        global: {},
+        base: {},
         styles: {},
       });
 
@@ -418,13 +418,13 @@ describe("buildCSS", () => {
     });
 
     it("fails on a bad font-weight range and names the font face", () => {
-      const message = buildError({ theme: { ...fontTheme, fontFaces: [{ ...inter, fontWeight: "100-900" }] }, global: {}, styles: {} });
+      const message = buildError({ theme: { ...fontTheme, fontFaces: [{ ...inter, fontWeight: "100-900" }] }, base: {}, styles: {} });
 
       expect(message).toContain("font face \"Inter Variable\" (fontFaces[0]): font-weight: 100-900");
     });
 
     it("fails on a bad src", () => {
-      const message = buildError({ theme: { ...fontTheme, fontFaces: [{ ...inter, src: "url(a.woff2) formt('woff2')" }] }, global: {}, styles: {} });
+      const message = buildError({ theme: { ...fontTheme, fontFaces: [{ ...inter, src: "url(a.woff2) formt('woff2')" }] }, base: {}, styles: {} });
 
       expect(message).toContain("font face \"Inter Variable\" (fontFaces[0]): src: url(a.woff2) formt('woff2')");
     });
@@ -432,7 +432,7 @@ describe("buildCSS", () => {
     it("fails on a font face with no src", () => {
       // flattenEntries drops undefined values, so the font face has no src descriptor.
       const noSrc = { ...inter, src: undefined };
-      const message = buildError({ theme: { ...fontTheme, fontFaces: [noSrc] }, global: {}, styles: {} });
+      const message = buildError({ theme: { ...fontTheme, fontFaces: [noSrc] }, base: {}, styles: {} });
 
       expect(message).toContain("font face \"Inter Variable\" (fontFaces[0]): src\n    An @font-face rule needs a src descriptor");
     });
@@ -440,7 +440,7 @@ describe("buildCSS", () => {
     it("fails on a font stack whose first name has no font face, and names the stack", () => {
       const message = buildError({
         theme: { ...fontTheme, fontFamilies: { ...fontTheme.fontFamilies, monospace: "Courier Prime, monospace" } },
-        global: {},
+        base: {},
         styles: {},
       });
 
@@ -451,7 +451,7 @@ describe("buildCSS", () => {
     it("accepts a font stack that starts with a generic family", () => {
       const build = () => buildCSS({
         theme: { ...fontTheme, fontFamilies: { ...fontTheme.fontFamilies, heading: "system-ui, sans-serif" } },
-        global: {},
+        base: {},
         styles: {},
       });
 
@@ -462,7 +462,7 @@ describe("buildCSS", () => {
     it("skips a stack that is undefined", () => {
       const build = () => buildCSS({
         theme: { ...fontTheme, fontFamilies: { ...fontTheme.fontFamilies, monospace: undefined } },
-        global: {},
+        base: {},
         styles: {},
       });
 
@@ -470,7 +470,7 @@ describe("buildCSS", () => {
     });
 
     describe("the app theme", () => {
-      const css = buildCSS({ theme: appTheme, global: appGlobal, styles: {} });
+      const css = buildCSS({ theme: appTheme, base: appBase, styles: {} });
 
       it("declares Inter latin and latin-ext from the Fontsource package", () => {
         const fontFaceRules = css.split("\n").filter(line => line.startsWith("@font-face"));
@@ -497,7 +497,7 @@ describe("buildCSS", () => {
     const colorModes = { light, dark };
 
     it("writes the light variables on :root, and the dark variables under data-theme and the OS dark setting", () => {
-      const css = buildCSS({ theme: tokenTheme, colorModes, global: {}, styles: {} });
+      const css = buildCSS({ theme: tokenTheme, colorModes, base: {}, styles: {} });
       const darkVariables = "color-scheme:dark;--colors-canvasColor:oklch(0.25 0 0);--colors-inkColor:oklch(0.95 0 0)";
 
       expect(css).toBe([
@@ -513,7 +513,7 @@ describe("buildCSS", () => {
     // The System choice leaves data-theme unset, so the OS setting applies. Light sets data-theme="light", which
     // the media query block skips, so the :root light variables stay.
     it("skips the OS dark setting when data-theme is light", () => {
-      const css = buildCSS({ theme: tokenTheme, colorModes, global: {}, styles: {} });
+      const css = buildCSS({ theme: tokenTheme, colorModes, base: {}, styles: {} });
       const mediaBlock = css.split("\n").find(line => line.startsWith("@media (prefers-color-scheme: dark)"));
 
       expect(mediaBlock).toMatch(/^@media \(prefers-color-scheme: dark\)\{:root:not\(\[data-theme="light"\]\)\{/);
@@ -521,7 +521,7 @@ describe("buildCSS", () => {
 
     // Without color-scheme, native controls and the standard scrollbars stay light in dark mode.
     it("sets color-scheme in every mode block, so native controls and scrollbars match the mode", () => {
-      const css = buildCSS({ theme: tokenTheme, colorModes, global: {}, styles: {} });
+      const css = buildCSS({ theme: tokenTheme, colorModes, base: {}, styles: {} });
 
       expect(css.match(/color-scheme:light/g)).toHaveLength(1);
       expect(css.match(/color-scheme:dark/g)).toHaveLength(2);
@@ -531,7 +531,7 @@ describe("buildCSS", () => {
       const css = buildCSS({
         theme: tokenTheme,
         colorModes,
-        global: {},
+        base: {},
         styles: { card: { backgroundColor: tokenTheme.colors.canvasColor, ":hover": { color: tokenTheme.colors.inkColor } } },
       });
 
@@ -540,7 +540,7 @@ describe("buildCSS", () => {
     });
 
     it("writes no tokens block when no color modes are passed", () => {
-      const css = buildCSS({ theme: tokenTheme, global: {}, styles: {} });
+      const css = buildCSS({ theme: tokenTheme, base: {}, styles: {} });
 
       expect(css).toBe("@layer reset, base, tokens, atomic-classes;");
     });
@@ -548,14 +548,14 @@ describe("buildCSS", () => {
     // The validator skips values that use var(), so the raw value is checked where the token is declared.
     it("fails on a bad token value and names the token", () => {
       const badLight = { ...light, canvasColor: "oklch(0.9 0" };
-      const message = buildError({ theme: tokenTheme, colorModes: { light: badLight, dark }, global: {}, styles: {} });
+      const message = buildError({ theme: tokenTheme, colorModes: { light: badLight, dark }, base: {}, styles: {} });
 
       expect(message).toContain("color token \"canvasColor\": color: oklch(0.9 0");
     });
 
     it("fails on a bad dark token value and names the token and the mode", () => {
       const badDark = { ...dark, inkColor: "not-a-color" };
-      const message = buildError({ theme: tokenTheme, colorModes: { light, dark: badDark }, global: {}, styles: {} });
+      const message = buildError({ theme: tokenTheme, colorModes: { light, dark: badDark }, base: {}, styles: {} });
 
       expect(message).toContain("color token \"inkColor\" (dark): color: not-a-color");
       expect(message).toContain("1 CSS validation error");
@@ -564,20 +564,20 @@ describe("buildCSS", () => {
     // The validator skips custom properties, so a name that isn't a plain identifier would write broken CSS.
     it("fails on a token name that would need escaping, and names the token", () => {
       const badLight = { ...light, "fill color": "oklch(0.5 0 0)" };
-      const message = buildError({ theme: tokenTheme, colorModes: { light: badLight, dark }, global: {}, styles: {} });
+      const message = buildError({ theme: tokenTheme, colorModes: { light: badLight, dark }, base: {}, styles: {} });
 
       expect(message).toContain("color token \"fill color\"\n    A color token name can only use letters, digits");
     });
 
     it("fails on a dark token name that would need escaping, and names the mode", () => {
       const badDark = { ...dark, "fill color": "oklch(0.5 0 0)" };
-      const message = buildError({ theme: tokenTheme, colorModes: { light, dark: badDark }, global: {}, styles: {} });
+      const message = buildError({ theme: tokenTheme, colorModes: { light, dark: badDark }, base: {}, styles: {} });
 
       expect(message).toContain("color token \"fill color\" (dark)\n    A color token name can only use letters, digits");
     });
 
     describe("the app theme", () => {
-      const css = buildCSS({ theme: appTheme, colorModes: appColorModes, global: {}, styles: {} });
+      const css = buildCSS({ theme: appTheme, colorModes: appColorModes, base: {}, styles: {} });
 
       it("writes a :root variable for every light token, and theme.colors points at each one", () => {
         for (const [name, value] of Object.entries(appLight)) {
@@ -612,7 +612,7 @@ describe("buildRuntimeData", () => {
 
   it("lists every atomic class in the stylesheet once", () => {
     const { classNames } = buildRuntimeData({ theme, styles });
-    const css = buildCSS({ theme, global: {}, styles });
+    const css = buildCSS({ theme, base: {}, styles });
     // A rule starts a line, or follows its media query's "){". The selector ends at the first unescaped "{" or ":".
     const stylesheetClasses = [...css.matchAll(/(?:^|\)\{)\.((?:\\.|[^{:])+)/gm)]
       .map(([, escaped]) => escaped.replace(/\\(.)/g, "$1"));

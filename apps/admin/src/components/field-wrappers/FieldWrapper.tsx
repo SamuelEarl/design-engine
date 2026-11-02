@@ -6,7 +6,7 @@ const { colors, sizes } = theme;
 
 // A column, so the label sits above the control. `alignItems` keeps the control at its own width instead of
 // stretching it, so a control's `width` prop still decides its width.
-const fieldLayoutStyles = {
+const fieldWrapperStyles = {
   display: "flex",
   flexDirection: "column",
   alignItems: "flex-start",
@@ -38,8 +38,8 @@ export type FieldControlProps = {
   "aria-invalid": "true" | undefined;
 };
 
-type FieldLayoutProps = {
-  // The control's id. Without it, FieldLayout makes one.
+type FieldWrapperProps = {
+  // The control's id. Without it, FieldWrapper makes one.
   id?: string | false;
   label?: JSX.Element;
   description?: JSX.Element;
@@ -52,7 +52,7 @@ type FieldLayoutProps = {
 
 // The shared layout for text fields: the label, the control, the description, and the error message.
 // Field components use it to support their `label`, `description`, and `error` props.
-export function FieldLayout(props: FieldLayoutProps) {
+export function FieldWrapper(props: FieldWrapperProps) {
   const fallbackId = createUniqueId();
   const descriptionId = createUniqueId();
   const errorId = createUniqueId();
@@ -72,7 +72,7 @@ export function FieldLayout(props: FieldLayoutProps) {
   };
 
   return (
-    <div class={css(fieldLayoutStyles)}>
+    <div class={css(fieldWrapperStyles)}>
       <Show when={props.label}>
         <label for={control.id} class={css(labelStyles)}>
           {props.label}

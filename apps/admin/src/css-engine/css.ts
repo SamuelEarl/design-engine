@@ -3,7 +3,7 @@ import { missingClassEvent } from "./dev-events";
 import type { MissingClassData } from "./dev-events";
 import { createEngine, isConditionKey } from "./engine";
 import type { ShorthandTable } from "./engine";
-import { theme } from "./theme";
+import { theme } from "./styles/theme";
 import type { ClassNames, StyleObject } from "./types";
 
 // css() skips a falsy argument, so `condition && styles` works.

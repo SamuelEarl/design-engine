@@ -3,7 +3,7 @@ import type { StyleObject } from "./types";
 
 // The theme file's path relative to the Vite root, as resolveImport returns it. The plugin loads it so files inside
 // the CSS engine can import `theme` from it.
-export const themeFile = "src/css-engine/theme.ts";
+export const themeFile = "src/css-engine/styles/theme.ts";
 
 export type ScanInput = {
   source: string;

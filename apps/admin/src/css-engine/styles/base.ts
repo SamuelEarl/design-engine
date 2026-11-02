@@ -1,5 +1,5 @@
 import { theme } from "./theme";
-import type { GlobalStyles } from "./types";
+import type { BaseStyles } from "../types";
 
 const { colors, sizes } = theme;
 
@@ -95,12 +95,11 @@ export const base = {
     paddingBlock: sizes[0],
     paddingInline: sizes["0.5"],
   },
-  
-} satisfies GlobalStyles;
-
-// I might extract these table styles out into a separate component, 
-// so I am keeping the styles separate here for now.
-const tables = {
+  // -------------------------------------------------
+  // TABLE STYLES
+  // I might extract these table styles out into a separate component, 
+  // so I am keeping the styles separate here for now.
+  // -------------------------------------------------
   // Usage: <div class="responsive-table">
   ".responsive-table": {
     width: "100%",
@@ -128,9 +127,4 @@ const tables = {
     textAlign: "left",
     verticalAlign: "top",
   },
-} satisfies GlobalStyles;
-
-export const global = {
-  ...base,
-  ...tables,
-};
+} satisfies BaseStyles;
