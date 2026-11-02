@@ -18,6 +18,9 @@ const disabledLabelStyles = {
   cursor: "default",
 } satisfies StyleObject;
 
+// TODO: I need to import and use the elementStyles where they apply. Ask AI for assistance so I get this right.
+// See the TextInput component for an example.
+
 // The input itself draws the box. `appearance: none` removes the browser's checkbox, so the input keeps its
 // keyboard focus and screen reader behavior, and `:checked`, `:indeterminate`, `:disabled`, and `:focus-visible`
 // style it directly. The checkmark and the dash are its `::before`.
@@ -29,7 +32,7 @@ const checkboxStyles = {
   width: theme.sizes[6],
   height: theme.sizes[6],
   margin: "0",
-  border: theme.borders.tertiaryBorder,
+  border: theme.borders.surfaceInternalBorder,
   borderRadius: theme.borders.borderRadius,
   backgroundColor: colors.canvasBackgroundColor,
   // The mark draws in `currentcolor`, so the `:disabled` text color also dims the mark.

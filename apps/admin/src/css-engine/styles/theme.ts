@@ -47,7 +47,8 @@ export const palette = {
 export const light = {
   canvasBackgroundColor: palette.zinc[200],
   surfaceBackgroundColor: palette.white,
-  surfaceBorderColor: palette.zinc[200],
+  surfaceWrapperBorderColor: palette.zinc[200],
+  surfaceInternalBorderColor: palette.zinc[300],
   textColor: palette.zinc[800],
   headingColor: palette.zinc[950],
   mutedTextColor: palette.zinc[500],
@@ -78,7 +79,8 @@ export const light = {
 export const dark: typeof light = {
   canvasBackgroundColor: palette.zinc[900],
   surfaceBackgroundColor: palette.zinc[800],
-  surfaceBorderColor: palette.zinc[700],
+  surfaceWrapperBorderColor: palette.zinc[700],
+  surfaceInternalBorderColor: palette.zinc[600],
   textColor: palette.zinc[200],
   headingColor: palette.zinc[50],
   mutedTextColor: palette.zinc[400],
@@ -167,8 +169,9 @@ const borderParts = {
 const borderDefaults = `${borderParts.borderWidth} ${borderParts.borderStyle}`;
 
 const borders = {
-  surfaceBorder: `${borderDefaults} ${colors.surfaceBorderColor}`,
-  fieldBorder: `${borderDefaults} ${colors.canvasBackgroundColor}`,
+  surfaceWrapperBorder: `${borderDefaults} ${colors.surfaceWrapperBorderColor}`,
+  surfaceInternalBorder: `${borderDefaults} ${colors.surfaceInternalBorderColor}`,
+  fieldBorder: `${borderDefaults} ${colors.surfaceInternalBorderColor}`,
   primaryBorder: `${borderDefaults} ${colors.primaryFillColor}`,
   secondaryBorder: `${borderDefaults} ${colors.secondaryFillColor}`,
   tertiaryBorder: `${borderDefaults} ${colors.tertiaryFillColor}`,

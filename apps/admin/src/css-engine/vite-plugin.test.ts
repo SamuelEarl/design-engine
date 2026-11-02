@@ -402,7 +402,7 @@ describe("cssEnginePlugin", () => {
     it("resolves theme imported from the CSS engine's theme file, as a file inside the engine imports it", async () => {
       await startPlugin(fakeConfig("serve", "test"), undefined, scanFixture("theme-import.fixture.tsx"));
 
-      expect(generatedCSS()).toContain(`{column-rule-color:${theme.colors.surfaceBorderColor}}`);
+      expect(generatedCSS()).toContain(`{column-rule-color:${theme.colors.surfaceInternalBorderColor}}`);
     });
 
     it("fails pnpm build on a raw palette color imported from theme.ts", async () => {

@@ -18,6 +18,8 @@ const disabledLabelStyles = {
   cursor: "default",
 } satisfies StyleObject;
 
+// TODO: See the TODO in the Checkbox component for using elementStyles.
+
 // The input itself draws the circle. `appearance: none` removes the browser's radio, so the input keeps its
 // keyboard focus and screen reader behavior, and `:checked`, `:disabled`, and `:focus-visible` style it directly.
 const radioStyles = {
@@ -29,7 +31,7 @@ const radioStyles = {
   width: theme.sizes[6],
   height: theme.sizes[6],
   margin: "0",
-  border: theme.borders.tertiaryBorder,
+  border: theme.borders.surfaceInternalBorder,
   borderRadius: "50%",
   backgroundColor: colors.canvasBackgroundColor,
   outlineWidth: theme.sizes[0],
@@ -41,7 +43,7 @@ const radioStyles = {
   // Forced colors mode (Windows high contrast) removes shadows, so the background color shows instead,
   // in the system text color.
   "::before": {
-    content: '""',
+    content: "\"\"",
     width: theme.sizes[2.5],
     height: theme.sizes[2.5],
     borderRadius: "50%",

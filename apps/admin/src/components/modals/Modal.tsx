@@ -93,8 +93,8 @@ const closeButtonStyles = {
 const bodyStyles = {
   paddingBlock: sizes[4],
   paddingInline: sizes[2],
-  borderTop: theme.borders.surfaceBorder,
-  borderBottom: theme.borders.surfaceBorder,
+  borderTop: theme.borders.surfaceInternalBorder,
+  borderBottom: theme.borders.surfaceInternalBorder,
   overflowY: "auto",
 } satisfies StyleObject;
 
