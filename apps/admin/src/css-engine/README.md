@@ -34,6 +34,34 @@ A hand-rolled atomic CSS engine that replaces Panda CSS. It generates class name
 - Generated atomic class names use this syntax: `propertyKey_propertyValue`.
 - When customizing the tokens in the `theme.ts` file, it is recommended to name all parent objects with a plural form and the actual token value with a singular form. This will help you to identify whether you have set a string value in your style objects (required for CSS class generation) or an object value (throws a TypeScript error). For example: `theme.fontFamilies.body`, `theme.colors.canvasBackgroundColor`
 
+## Grid System
+
+This theme uses an 8px baseline grid system in most places, but also uses a 4px variant along with a few 2px sizes.
+
+**8px Grid System**
+
+A design layout method that uses the number 8 and its multiples (8, 16, 24, 32, 48, etc.) to size and space elements on a digital screen.
+
+**The 4px Variant**
+
+For smaller details like tight icon padding or borders, designers often use a 4px half-step while staying compatible with the overall grid.
+
+**Baseline Grid** 
+
+Consists of horizontal lines or rows at even intervals. They create consistency and rhythm and make sure your vertical spacing is consistent.
+
+**8px Baseline Grid** 
+
+You position elements relative to the baseline. The vertical spacing between elements is always a multiple of 8 (e.g. 8px, 16px, 24px, 32px, 40px). Where an 8px grid system dictates the sizing and spacing dimensions using multiples of 8 (e.g., 8, 16, 24), an 8px baseline grid system adds a strict horizontal row structure (often aligned to 4 or 8 points) to govern the vertical rhythm (i.e. alignment) of text lines.
+
+**Why is 8 the base spacer (i.e. the base size)?**
+
+Most breakpoints are multiples of 8. So the space within a breakpoint divides evenly by 8.
+
+**Font sizes and line heights**
+
+The type (font) sizes are rounded to the nearest whole number that is a multiple of 8 (e.g. 8px, 16px, 24px, 32px, 40px). The same is true for line heights, but the line height (i.e. line-height) should be the next multiple above the font size. For example, if the font size is 16px, then the line height should be 24px.
+
 ## Files
 
 - `css.ts` holds the `css()` function, which is the public API. It returns class names and writes no CSS. `createCSS({ shorthands, classNames })` builds a `css()` from a shorthand table and, for the dev check, a class list. The exported `css()` reads both from the `virtual:css-engine` module
