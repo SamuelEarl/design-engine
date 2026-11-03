@@ -445,7 +445,10 @@ describe("cssEnginePlugin", () => {
       await startPlugin(fakeConfig("serve", "test"), undefined, defaultGlob);
 
       expect(generatedCSS()).toContain(`--colors-canvasBackgroundColor:${light.canvasBackgroundColor}`);
-      expect(generatedCSS()).toContain(`[data-theme="dark"]{color-scheme:dark;--colors-canvasBackgroundColor:${dark.canvasBackgroundColor}`);
+      // Checks the variable anywhere in the dark rule, so reordering the tokens in theme.ts doesn't break the test.
+      const darkRule = generatedCSS().match(/\[data-theme="dark"\]\{[^}]*\}/)?.[0];
+      expect(darkRule).toContain("color-scheme:dark");
+      expect(darkRule).toContain(`--colors-canvasBackgroundColor:${dark.canvasBackgroundColor}`);
     });
   });
 });
