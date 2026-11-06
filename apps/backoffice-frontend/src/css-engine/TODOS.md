@@ -140,10 +140,10 @@ Removed `panda.config.ts`, the generated `~/styled-system/` directory, the `@pan
 
 ## Files to know
 
-- `apps/admin/src/css-engine/css.ts` — the runtime engine; the build-time plugin reuses its generation logic
-- `apps/admin/src/css-engine/styles/theme.ts` — source of all design values; must be importable in the Vite plugin context
-- `apps/admin/src/components/buttons/Button.tsx` — most complex migration; uses variants and `_disabled` conditions
-- `vite.config.ts` (root or admin app) — where the new plugin gets registered
+- `apps/backoffice-frontend/src/css-engine/css.ts` — the runtime engine; the build-time plugin reuses its generation logic
+- `apps/backoffice-frontend/src/css-engine/styles/theme.ts` — source of all design values; must be importable in the Vite plugin context
+- `apps/backoffice-frontend/src/components/buttons/Button.tsx` — most complex migration; uses variants and `_disabled` conditions
+- `vite.config.ts` (root or backoffice-frontend app) — where the new plugin gets registered
 
 
 ## Additional TODO Items

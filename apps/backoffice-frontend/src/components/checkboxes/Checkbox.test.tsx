@@ -1,4 +1,4 @@
-import { createSignal, flush } from "solid-js";
+import { createSignal, flush, untrack } from "solid-js";
 import { cleanup, fireEvent, render } from "@solidjs/testing-library";
 import { afterEach, describe, expect, test } from "vitest";
 
@@ -28,7 +28,7 @@ describe("<Checkbox />", () => {
     // Solid 2.0 holds signal writes until a flush.
     flush();
 
-    expect(accepted()).toBe(true);
+    expect(untrack(accepted)).toBe(true);
     expect(getByLabelText("Accept terms")).toHaveProperty("checked", true);
   });
 

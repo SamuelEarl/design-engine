@@ -37,16 +37,19 @@ describe("<Button />", () => {
     expect(classes).toContain(css({ ":focus-visible": { outlineColor: theme.colors.primaryFillColor } }));
   });
 
-  // The disabled styles set ":disabled" backgroundColor, and the loading styles set the ":disabled" background
-  // shorthand later, so the shorthand replaces it.
-  test("a loading button's disabled background replaces the disabled background color", () => {
+  // The loading styles set ":disabled" background longhands, so the disabled background color stays and
+  // the animated loading line draws on top of it.
+  test("a loading button keeps the disabled styles and adds the loading line", () => {
     const { getByRole } = render(() => <Button variant="primary" isLoading>Save</Button>);
-    const classes = classesOf(getByRole("button"));
+    const button = getByRole("button") as HTMLButtonElement;
+    const classes = classesOf(button);
 
-    expect(classes).toContain(css({ ":disabled": { background: "linear-gradient(currentColor 0 0) 0 100%/0% 3px no-repeat" } }));
-    expect(classes.filter(cls => cls.startsWith("disabled__backgroundColor_"))).toEqual([]);
-    // The rest of the disabled styles still apply.
+    expect(button.disabled).toBe(true);
+    expect(classes).toContain(css({ ":disabled": { backgroundColor: elementStyles.disabledStyles.backgroundColor } }));
     expect(classes).toContain(css({ ":disabled": { color: elementStyles.disabledStyles.color } }));
+    expect(classes).toContain(css({ ":disabled": { backgroundImage: "linear-gradient(currentColor 0 0)" } }));
+    expect(classes).toContain(css({ ":disabled": { backgroundSize: "0% 3px" } }));
+    expect(classes).toContain(css({ ":disabled": { animation: "loading-line 2s linear infinite" } }));
   });
 
   test("a width prop and a cssOverrides width keep the override", () => {

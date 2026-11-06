@@ -1,4 +1,4 @@
-import { createSignal, flush } from "solid-js";
+import { createSignal, flush, untrack } from "solid-js";
 import { cleanup, fireEvent, render } from "@solidjs/testing-library";
 import { afterEach, describe, expect, test } from "vitest";
 
@@ -27,7 +27,7 @@ describe("<RadioButton />", () => {
     // Solid 2.0 holds signal writes until a flush.
     flush();
 
-    expect(size()).toBe("lg");
+    expect(untrack(size)).toBe("lg");
     expect(getByLabelText("Large")).toHaveProperty("checked", true);
     expect(getByLabelText("Small")).toHaveProperty("checked", false);
   });
