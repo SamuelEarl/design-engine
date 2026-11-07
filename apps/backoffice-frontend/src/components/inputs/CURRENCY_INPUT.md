@@ -152,13 +152,13 @@ The currency helpers live in `src/components/utils.ts`, and other code can impor
 
 The `<input>` builds its class with one `css()` call. It passes these style objects in this order:
 
-1. `elementStyles.fieldStyles` from `src/css-engine/styles/elements.styles.ts`. These are the colors, border, outline, placeholder, hover, focus, and disabled styles that every field shares. On focus, the field shows a 1px outline in the primary fill color with a 3px offset, the same as `Checkbox` and `RadioButton`.
-2. `elementStyles.fieldSizes[size]` from `src/css-engine/styles/elements.styles.ts`. This sets the font size and padding.
+1. `elementStyles.fieldStyles` from `src/design-engine/styles/elements.styles.ts`. These are the colors, border, outline, placeholder, hover, focus, and disabled styles that every field shares. On focus, the field shows a 1px outline in the primary fill color with a 3px offset, the same as `Checkbox` and `RadioButton`.
+2. `elementStyles.fieldSizes[size]` from `src/design-engine/styles/elements.styles.ts`. This sets the font size and padding.
 3. `textAlignStyles[textAlign]` from `CurrencyInput.tsx`.
-4. `elementStyles.widthStyles[width]` from `src/css-engine/styles/elements.styles.ts`, only when `width` is set.
+4. `elementStyles.widthStyles[width]` from `src/design-engine/styles/elements.styles.ts`, only when `width` is set.
 5. `cssOverrides`.
 
-`textAlignStyles` is a lookup object because the css-engine reads `css()` arguments at build time. A prop value such as `{ textAlign: props.textAlign }` fails the build.
+`textAlignStyles` is a lookup object because the design-engine reads `css()` arguments at build time. A prop value such as `{ textAlign: props.textAlign }` fails the build.
 
 <br />
 

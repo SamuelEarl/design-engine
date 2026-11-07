@@ -1,7 +1,7 @@
 import { createEffect, createUniqueId, omit, Show } from "solid-js";
 import type { ComponentProps, JSX } from "@solidjs/web";
 import { RiSystemCloseLine } from "solid-icons/ri";
-import { css, theme, type StyleObject } from "@/css-engine";
+import { css, theme, type StyleObject } from "@/design-engine";
 
 const { colors, sizes } = theme;
 

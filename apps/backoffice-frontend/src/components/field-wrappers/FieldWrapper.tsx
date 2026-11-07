@@ -1,6 +1,6 @@
 import { createUniqueId, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import { css, theme, type StyleObject } from "@/css-engine";
+import { css, theme, type StyleObject } from "@/design-engine";
 
 const { colors, sizes } = theme;
 

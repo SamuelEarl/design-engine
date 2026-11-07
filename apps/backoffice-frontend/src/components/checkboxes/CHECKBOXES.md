@@ -136,7 +136,7 @@ The component doesn't accept `class` or `style`. Pass a style object to `cssOver
 />
 ```
 
-`cssOverrides` can't change the box or the mark. To change the parts that Checkbox shares with RadioButton and the text fields, edit `checkableStyles` or `fieldStyles` in `src/css-engine/styles/elements.styles.ts`. To change the size, the mark, or the checked and indeterminate styles, edit `checkboxStyles` in `Checkbox.tsx`.
+`cssOverrides` can't change the box or the mark. To change the parts that Checkbox shares with RadioButton and the text fields, edit `checkableStyles` or `fieldStyles` in `src/design-engine/styles/elements.styles.ts`. To change the size, the mark, or the checked and indeterminate styles, edit `checkboxStyles` in `Checkbox.tsx`.
 
 <br />
 

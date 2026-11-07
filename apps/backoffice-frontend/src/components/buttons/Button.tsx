@@ -1,6 +1,6 @@
 import { omit } from "solid-js";
 import type { ComponentProps } from "@solidjs/web";
-import { css, elementStyles, type StyleObject } from "@/css-engine";
+import { css, elementStyles, type StyleObject } from "@/design-engine";
 import { btnBaseStyles, btnStyles, hollowBtnStyles } from "./Button.styles";
 import type { Width } from "@/components/types";
 
@@ -14,7 +14,7 @@ const loadingStyles = {
     backgroundSize: "0% 3px",
     // This draws the image once.
     backgroundRepeat: "no-repeat",
-    // The result is a 3px line along the bottom of the button that starts with zero width. The `loading-line` keyframe in `src/css-engine/styles/theme.ts` animates backgroundSize to 100% 3px, so the line grows from left to right over 2 seconds and then repeats.
+    // The result is a 3px line along the bottom of the button that starts with zero width. The `loading-line` keyframe in `src/design-engine/styles/theme.ts` animates backgroundSize to 100% 3px, so the line grows from left to right over 2 seconds and then repeats.
     animation: "loading-line 2s linear infinite",
   },
 } satisfies StyleObject;

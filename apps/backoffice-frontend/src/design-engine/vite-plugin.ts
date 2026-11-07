@@ -24,7 +24,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 // Collects every style in a style module's exports, keyed by its file and export path, such as
-// "src/css-engine/styles/elements.styles.ts#elementSizes.md". The file is in the key because two modules can export
+// "src/design-engine/styles/elements.styles.ts#elementSizes.md". The file is in the key because two modules can export
 // the same name.
 export function collectStyles(exports: Record<string, unknown>, file: string): Record<string, StyleObject> {
   const styles: Record<string, StyleObject> = {};
@@ -44,11 +44,11 @@ export function collectStyles(exports: Record<string, unknown>, file: string): R
   return styles;
 }
 
-// The CSS engine files the scanner reads imports from. Files outside the engine import `theme` and
+// The Design Engine files the scanner reads imports from. Files outside the engine import `theme` and
 // `elementStyles` from the entry point, and files inside it import `theme` from theme.ts.
-const engineFiles = ["src/css-engine/index.ts", themeFile];
+const engineFiles = ["src/design-engine/index.ts", themeFile];
 
-// Imports every style module that matches the glob, and the CSS engine files. runnerImport transforms
+// Imports every style module that matches the glob, and the Design Engine files. runnerImport transforms
 // the TypeScript and resolves extensionless imports such as "./styles/theme". It starts a new module runner on each
 // call, so a dev rebuild always sees the saved file. Returns each module's exports keyed by its path relative to
 // the root, the styles collected from the style modules, and the absolute paths of the files the modules import,
@@ -93,7 +93,7 @@ function toRootPath(root: string, path: string): string {
 
 // Resolves an import specifier the way Vite would for the scanner: Vite's aliases, then relative paths, then the
 // extensions and index files TypeScript allows without an extension. Returns the path relative to the root, or
-// undefined for a package import. It uses statSync rather than existsSync, so "./css-engine" finds the index
+// undefined for a package import. It uses statSync rather than existsSync, so "./design-engine" finds the index
 // file and not the folder.
 function createImportResolver(config: ResolvedConfig): (specifier: string, importer: string) => string | undefined {
   return (specifier, importer) => {
@@ -141,7 +141,7 @@ function scanSources(
 // The module css() imports in the browser. It holds the class list for the dev check and the shorthand table
 // entries for the shorthands in use. The module exports plain literals, so a production build can drop the class
 // list, because only a dev-only branch reads it.
-const runtimeModuleId = "virtual:css-engine";
+const runtimeModuleId = "virtual:design-engine";
 const resolvedRuntimeModuleId = `\0${runtimeModuleId}`;
 
 function serializeRuntimeModule({ classNames, shorthands }: RuntimeData): string {
@@ -164,7 +164,7 @@ function resolveRuntimeModuleId(id: string): string | undefined {
 // empty virtual module. The scanner reads only `theme` and `elementStyles` from index.ts, so the build never
 // calls that css().
 const emptyRuntimeModulePlugin: Plugin = {
-  name: "css-engine:empty-runtime-module",
+  name: "design-engine:empty-runtime-module",
   resolveId: resolveRuntimeModuleId,
   load(id: string) {
     if (id === resolvedRuntimeModuleId) return emptyRuntimeModule;
@@ -178,7 +178,7 @@ function writeIfChanged(path: string, text: string): void {
   writeFileSync(path, text, "utf-8");
 }
 
-export type CSSEngineOptions = {
+export type DesignEngineOptions = {
   // A glob, relative to the Vite root. Every file that matches is a style module.
   styleModulesGlob?: string;
   // A glob, relative to the Vite root. The scanner reads css() calls and cssOverrides attributes in every file
@@ -188,11 +188,11 @@ export type CSSEngineOptions = {
   sourceExclude?: string[];
 };
 
-export function cssEnginePlugin({
+export function designEnginePlugin({
   styleModulesGlob = "src/**/*.styles.ts",
   sourceGlob = "src/**/*.{ts,tsx}",
   sourceExclude = ["**/*.test.{ts,tsx}", "**/*.test-d.ts", "**/*.d.ts", "**/*.fixture.{ts,tsx}"],
-}: CSSEngineOptions = {}): Plugin {
+}: DesignEngineOptions = {}): Plugin {
   let config: ResolvedConfig;
   let outPath: string;
   let devServer: ViteDevServer | undefined;
@@ -246,18 +246,18 @@ export function cssEnginePlugin({
       if (config.command === "build" || config.mode === "test") throw thrown;
       if (build !== buildCount) return;
       const message = thrown instanceof Error ? thrown.message : String(thrown);
-      lastError = { message, stack: "", plugin: "css-engine" };
+      lastError = { message, stack: "", plugin: "design-engine" };
       config.logger.error(message);
       devServer?.ws.send({ type: "error", err: lastError });
     }
   }
 
   return {
-    name: "css-engine",
+    name: "design-engine",
 
     configResolved(resolvedConfig: ResolvedConfig) {
       config = resolvedConfig;
-      outPath = resolve(config.root, "src/css-engine/css/generated.css");
+      outPath = resolve(config.root, "src/design-engine/css/generated.css");
       if (!existsSync(outPath)) {
         writeFileSync(outPath, "/* generated */\n", "utf-8");
       }
@@ -289,7 +289,7 @@ export function cssEnginePlugin({
           return;
         }
         config.logger.error(data.message);
-        client.send({ type: "error", err: { message: data.message, stack: data.stack, plugin: "css-engine" } });
+        client.send({ type: "error", err: { message: data.message, stack: data.stack, plugin: "design-engine" } });
       });
     },
 

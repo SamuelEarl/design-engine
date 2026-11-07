@@ -109,9 +109,9 @@ The component doesn't accept `class` or `style`. Pass a style object to `cssOver
 
 The `<input>` builds its class with one `css()` call. It passes these style objects in this order:
 
-1. `elementStyles.fieldStyles` from `src/css-engine/styles/elements.styles.ts`. These are the colors, border, outline, placeholder, hover, focus, and disabled styles that every field shares. On focus, the field shows a 1px outline in the primary fill color with a 3px offset, the same as `Checkbox` and `RadioButton`.
-2. `elementStyles.fieldSizes[size]` from `src/css-engine/styles/elements.styles.ts`. This sets the font size and padding.
-3. `elementStyles.widthStyles[width]` from `src/css-engine/styles/elements.styles.ts`, only when `width` is set.
+1. `elementStyles.fieldStyles` from `src/design-engine/styles/elements.styles.ts`. These are the colors, border, outline, placeholder, hover, focus, and disabled styles that every field shares. On focus, the field shows a 1px outline in the primary fill color with a 3px offset, the same as `Checkbox` and `RadioButton`.
+2. `elementStyles.fieldSizes[size]` from `src/design-engine/styles/elements.styles.ts`. This sets the font size and padding.
+3. `elementStyles.widthStyles[width]` from `src/design-engine/styles/elements.styles.ts`, only when `width` is set.
 4. `cssOverrides`.
 
 <br />

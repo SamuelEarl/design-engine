@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import { readFileSync, writeFileSync } from "node:fs";
 import { buildShorthandTable } from "./shorthands";
 import { dark, light, theme } from "./styles/theme";
-import { collectStyles, cssEnginePlugin } from "./vite-plugin";
+import { collectStyles, designEnginePlugin } from "./vite-plugin";
 
 // The plugin writes generated.css. The tests check what it does with errors and which files it writes, not the
 // file itself. globSync stays real, so the plugin finds real style modules. readFileSync returns "" for
@@ -28,15 +28,15 @@ vi.mock("vite", async (importOriginal) => {
 
 // The admin app root, so the plugin's glob and imports run against the real files.
 const root = resolve(import.meta.dirname, "../..");
-const outPath = resolve(root, "src/css-engine/css/generated.css");
+const outPath = resolve(root, "src/design-engine/css/generated.css");
 // Matches fixtures/bad.fixture.ts, whose styles all have invalid values. It also matches the app's real style modules,
 // because the plugin scans the real app, and the app's components import styles from them.
-const badModulesGlob = "{src/css-engine/fixtures/bad.fixture.ts,src/**/*.styles.ts}";
+const badModulesGlob = "{src/design-engine/fixtures/bad.fixture.ts,src/**/*.styles.ts}";
 // No styleModulesGlob, so the plugin uses its default glob and finds the real style modules.
 const defaultGlob = {};
 // Scans one fixture source file. The default sourceExclude skips fixtures, so these options clear it.
-function scanFixture(name: string): Parameters<typeof cssEnginePlugin>[0] {
-  return { sourceGlob: `src/css-engine/fixtures/${name}`, sourceExclude: [] };
+function scanFixture(name: string): Parameters<typeof designEnginePlugin>[0] {
+  return { sourceGlob: `src/design-engine/fixtures/${name}`, sourceExclude: [] };
 }
 
 type WsHandler = (data: unknown, client: { send: (payload: unknown) => void }) => void;
@@ -67,16 +67,16 @@ function fakeServer() {
 async function startPlugin(
   config: ReturnType<typeof fakeConfig>,
   server?: ReturnType<typeof fakeServer>,
-  options: Parameters<typeof cssEnginePlugin>[0] = { styleModulesGlob: badModulesGlob },
-): Promise<ReturnType<typeof cssEnginePlugin>> {
-  const plugin = cssEnginePlugin(options);
+  options: Parameters<typeof designEnginePlugin>[0] = { styleModulesGlob: badModulesGlob },
+): Promise<ReturnType<typeof designEnginePlugin>> {
+  const plugin = designEnginePlugin(options);
   (plugin.configResolved as (config: ResolvedConfig) => void)(config as unknown as ResolvedConfig);
   if (server) (plugin.configureServer as (server: ViteDevServer) => void)(server as unknown as ViteDevServer);
   await (plugin.buildStart as () => Promise<void>)();
   return plugin;
 }
 
-const resolvedRuntimeModuleId = "\0virtual:css-engine";
+const resolvedRuntimeModuleId = "\0virtual:design-engine";
 // Stands in for the virtual module's entry in the client module graph.
 const runtimeModuleNode = { id: resolvedRuntimeModuleId };
 
@@ -85,7 +85,7 @@ type HotUpdate = (options: { file: string; modules: unknown[]; type: string }) =
 // Calls the plugin's hotUpdate hook as Vite does when a file is created, saved, or deleted. The virtual module is
 // in the module graph, as it is once a browser has loaded the page.
 function hotUpdate(
-  plugin: ReturnType<typeof cssEnginePlugin>,
+  plugin: ReturnType<typeof designEnginePlugin>,
   file: string,
   { type = "update", modules = [] as unknown[], environment = "client" } = {},
 ): Promise<unknown[] | undefined> {
@@ -96,7 +96,7 @@ function hotUpdate(
 
 // Loads the virtual module and reads its two exports.
 async function loadRuntimeModule(
-  plugin: ReturnType<typeof cssEnginePlugin>,
+  plugin: ReturnType<typeof designEnginePlugin>,
 ): Promise<{ classNames: string[]; shorthands: Record<string, string[]> }> {
   const text = String(await (plugin.load as (id: string) => Promise<string>)(resolvedRuntimeModuleId));
   const read = (name: string) => JSON.parse(new RegExp(`^export const ${name} = (.*);$`, "m").exec(text)![1]);
@@ -109,7 +109,7 @@ function generatedCSS(): string {
   return String(call?.[1]);
 }
 
-describe("cssEnginePlugin", () => {
+describe("designEnginePlugin", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -123,7 +123,7 @@ describe("cssEnginePlugin", () => {
       expect(config.logger.error).toHaveBeenCalledWith(expect.stringContaining("width: 10pxx"));
       expect(server.ws.send).toHaveBeenCalledWith({
         type: "error",
-        err: expect.objectContaining({ message: expect.stringContaining("width: 10pxx"), plugin: "css-engine" }),
+        err: expect.objectContaining({ message: expect.stringContaining("width: 10pxx"), plugin: "design-engine" }),
       });
     });
 
@@ -145,14 +145,14 @@ describe("cssEnginePlugin", () => {
       const server = fakeServer();
       await startPlugin(config, server, defaultGlob);
       const client = { send: vi.fn() };
-      const message = "css-engine: class \"width_[37%]\" has no rule in the generated stylesheet.";
+      const message = "design-engine: class \"width_[37%]\" has no rule in the generated stylesheet.";
 
-      server.emitWsEvent("css-engine:missing-class", { message, stack: "Error: at App.tsx" }, client);
+      server.emitWsEvent("design-engine:missing-class", { message, stack: "Error: at App.tsx" }, client);
 
       expect(config.logger.error).toHaveBeenCalledWith(message);
       expect(client.send).toHaveBeenCalledWith({
         type: "error",
-        err: { message, stack: "Error: at App.tsx", plugin: "css-engine" },
+        err: { message, stack: "Error: at App.tsx", plugin: "design-engine" },
       });
     });
 
@@ -164,9 +164,9 @@ describe("cssEnginePlugin", () => {
       await startPlugin(config, server);
       vi.mocked(config.logger.error).mockClear();
       const client = { send: vi.fn() };
-      const message = "css-engine: class \"width_[37%]\" has no rule in the generated stylesheet.";
+      const message = "design-engine: class \"width_[37%]\" has no rule in the generated stylesheet.";
 
-      server.emitWsEvent("css-engine:missing-class", { message, stack: "Error: at App.tsx" }, client);
+      server.emitWsEvent("design-engine:missing-class", { message, stack: "Error: at App.tsx" }, client);
 
       expect(config.logger.error).not.toHaveBeenCalled();
       expect(client.send).toHaveBeenCalledTimes(1);
@@ -182,7 +182,7 @@ describe("cssEnginePlugin", () => {
       const plugin = await startPlugin(config, fakeServer());
       vi.clearAllMocks();
 
-      await hotUpdate(plugin, `${root}/src/css-engine/fixtures/bad.fixture.ts`, { type });
+      await hotUpdate(plugin, `${root}/src/design-engine/fixtures/bad.fixture.ts`, { type });
 
       expect(config.logger.error).toHaveBeenCalledWith(expect.stringContaining("width: 10pxx"));
     });
@@ -192,7 +192,7 @@ describe("cssEnginePlugin", () => {
       vi.clearAllMocks();
 
       // elements.styles.ts imports theme.ts.
-      await hotUpdate(plugin, `${root}/src/css-engine/styles/theme.ts`);
+      await hotUpdate(plugin, `${root}/src/design-engine/styles/theme.ts`);
 
       expect(writeFileSync).toHaveBeenCalledWith(outPath, expect.any(String), "utf-8");
     });
@@ -203,7 +203,7 @@ describe("cssEnginePlugin", () => {
       const plugin = await startPlugin(config, fakeServer(), scanFixture("invalid-inline.fixture.tsx"));
       vi.clearAllMocks();
 
-      await hotUpdate(plugin, `${root}/src/css-engine/fixtures/invalid-inline.fixture.tsx`);
+      await hotUpdate(plugin, `${root}/src/design-engine/fixtures/invalid-inline.fixture.tsx`);
 
       expect(config.logger.error).toHaveBeenCalledWith(expect.stringContaining("height: 5emm"));
     });
@@ -214,7 +214,7 @@ describe("cssEnginePlugin", () => {
       const plugin = await startPlugin(fakeConfig("serve", "development"), server, scanFixture("invalid-inline.fixture.tsx"));
       vi.clearAllMocks();
 
-      const result = await hotUpdate(plugin, `${root}/src/css-engine/fixtures/invalid-inline.fixture.tsx`, {
+      const result = await hotUpdate(plugin, `${root}/src/design-engine/fixtures/invalid-inline.fixture.tsx`, {
         modules: [{ id: "invalid-inline.fixture.tsx" }],
       });
 
@@ -230,13 +230,13 @@ describe("cssEnginePlugin", () => {
       const fixture = "invalid-inline.fixture.tsx";
       const server = fakeServer();
       const plugin = await startPlugin(fakeConfig("serve", "development"), server, scanFixture(fixture));
-      const file = `${root}/src/css-engine/fixtures/${fixture}`;
+      const file = `${root}/src/design-engine/fixtures/${fixture}`;
       await hotUpdate(plugin, file);
       vi.clearAllMocks();
       const realReadFileSync = vi.mocked(readFileSync).getMockImplementation()!;
       vi.mocked(readFileSync).mockImplementation(((path: string, ...rest: [BufferEncoding]) =>
         String(path).endsWith(fixture)
-          ? "import { css } from \"@/css-engine\";\nexport const Box = () => <div class={css({ height: \"5em\" })} />;\n"
+          ? "import { css } from \"@/design-engine\";\nexport const Box = () => <div class={css({ height: \"5em\" })} />;\n"
           : realReadFileSync(path, ...rest)) as typeof readFileSync);
 
       try {
@@ -294,7 +294,7 @@ describe("cssEnginePlugin", () => {
 
       try {
         const appModule = { id: "theme-import.fixture.tsx" };
-        const result = await hotUpdate(plugin, `${root}/src/css-engine/fixtures/${fixture}`, { modules: [appModule] });
+        const result = await hotUpdate(plugin, `${root}/src/design-engine/fixtures/${fixture}`, { modules: [appModule] });
 
         expect(result).toEqual([runtimeModuleNode, appModule]);
         const { classNames } = await loadRuntimeModule(plugin);
@@ -330,7 +330,7 @@ describe("cssEnginePlugin", () => {
     });
 
     it("waits for the build that is running", async () => {
-      const plugin = cssEnginePlugin(defaultGlob);
+      const plugin = designEnginePlugin(defaultGlob);
       (plugin.configResolved as (config: ResolvedConfig) => void)(fakeConfig("serve", "test") as unknown as ResolvedConfig);
       const build = (plugin.buildStart as () => Promise<void>)();
 
@@ -341,10 +341,10 @@ describe("cssEnginePlugin", () => {
     });
 
     it("resolves only its own id", () => {
-      const plugin = cssEnginePlugin();
+      const plugin = designEnginePlugin();
       const resolveId = plugin.resolveId as (id: string) => string | undefined;
 
-      expect(resolveId("virtual:css-engine")).toBe(resolvedRuntimeModuleId);
+      expect(resolveId("virtual:design-engine")).toBe(resolvedRuntimeModuleId);
       expect(resolveId("./css")).toBeUndefined();
     });
   });
@@ -362,8 +362,8 @@ describe("cssEnginePlugin", () => {
     it("validates every style in a module, and names the file and export in each error", async () => {
       const result = startPlugin(fakeConfig("serve", "test"));
 
-      await expect(result).rejects.toThrow("style \"src/css-engine/fixtures/bad.fixture.ts#badStyle\": width: 10pxx");
-      await expect(result).rejects.toThrow("style \"src/css-engine/fixtures/bad.fixture.ts#badGroup.md\": height: 5emm");
+      await expect(result).rejects.toThrow("style \"src/design-engine/fixtures/bad.fixture.ts#badStyle\": width: 10pxx");
+      await expect(result).rejects.toThrow("style \"src/design-engine/fixtures/bad.fixture.ts#badGroup.md\": height: 5emm");
     });
 
     // The default glob is src/**/*.styles.ts, so elements.styles.ts needs no registration.
@@ -386,8 +386,8 @@ describe("cssEnginePlugin", () => {
     it("fails pnpm build on a runtime value in a css() call, with the file, line, expression, and both fixes", async () => {
       await expect(startPlugin(fakeConfig("build", "production"), undefined, scanFixture("dynamic.fixture.tsx")))
         .rejects.toThrow([
-          "css-engine: can't resolve a style value at build time",
-          "  src/css-engine/fixtures/dynamic.fixture.tsx:8:28",
+          "design-engine: can't resolve a style value at build time",
+          "  src/design-engine/fixtures/dynamic.fixture.tsx:8:28",
           "  width: `${pct()}%`",
           "  The value depends on pct(), which is only known at runtime.",
           "  Fix: use a CSS variable set in `style`, or a lookup object.",
@@ -396,10 +396,10 @@ describe("cssEnginePlugin", () => {
 
     it("validates inline styles, and names the file and position in each error", async () => {
       await expect(startPlugin(fakeConfig("build", "production"), undefined, scanFixture("invalid-inline.fixture.tsx")))
-        .rejects.toThrow("style \"src/css-engine/fixtures/invalid-inline.fixture.tsx:5:42\": height: 5emm");
+        .rejects.toThrow("style \"src/design-engine/fixtures/invalid-inline.fixture.tsx:5:42\": height: 5emm");
     });
 
-    it("resolves theme imported from the CSS engine's theme file, as a file inside the engine imports it", async () => {
+    it("resolves theme imported from the Design Engine's theme file, as a file inside the engine imports it", async () => {
       await startPlugin(fakeConfig("serve", "test"), undefined, scanFixture("theme-import.fixture.tsx"));
 
       expect(generatedCSS()).toContain(`{column-rule-color:${theme.colors.surfaceInternalBorderColor}}`);
@@ -408,8 +408,8 @@ describe("cssEnginePlugin", () => {
     it("fails pnpm build on a raw palette color imported from theme.ts", async () => {
       await expect(startPlugin(fakeConfig("build", "production"), undefined, scanFixture("palette-import.fixture.tsx")))
         .rejects.toThrow([
-          "css-engine: use a color token from `theme.colors`",
-          "  src/css-engine/fixtures/palette-import.fixture.tsx:6:54",
+          "design-engine: use a color token from `theme.colors`",
+          "  src/design-engine/fixtures/palette-import.fixture.tsx:6:54",
           "  palette",
           "  palette reads `palette` from \"../styles/theme\", and styles can only read `theme` from theme.ts.",
         ].join("\n"));
@@ -417,13 +417,13 @@ describe("cssEnginePlugin", () => {
 
     // The plugin reads a style module's exports directly, so no css() call reads the raw color.
     it("fails pnpm build on a style module that exports a raw palette color", async () => {
-      const fixture = "src/css-engine/fixtures/palette-module.fixture.ts";
+      const fixture = "src/design-engine/fixtures/palette-module.fixture.ts";
       await expect(startPlugin(fakeConfig("build", "production"), undefined, {
         ...scanFixture("palette-module.fixture.ts"),
         styleModulesGlob: fixture,
       }))
         .rejects.toThrow([
-          "css-engine: use a color token from `theme.colors`",
+          "design-engine: use a color token from `theme.colors`",
           `  ${fixture}:4:10`,
           "  palette",
           "  palette reads `palette` from \"../styles/theme\", and styles can only read `theme` from theme.ts.",

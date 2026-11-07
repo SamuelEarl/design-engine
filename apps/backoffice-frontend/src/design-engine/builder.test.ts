@@ -330,7 +330,7 @@ describe("buildCSS", () => {
         styles: {},
       });
 
-      expect(message).toContain("css-engine: 2 CSS validation errors");
+      expect(message).toContain("design-engine: 2 CSS validation errors");
       expect(message).toContain("media query \"@md\": min-width: 900pxx");
       expect(message).toContain("media query \"@lg\": min-width: 1200pxx");
     });
@@ -376,7 +376,7 @@ describe("buildCSS", () => {
         styles: { card: { width: "10pxx" } },
       });
 
-      expect(message).toContain("css-engine: 4 CSS validation errors");
+      expect(message).toContain("design-engine: 4 CSS validation errors");
       expect(message).toContain("width: 10pxx");
       expect(message).toContain("width: 3pxx");
       expect(message).toContain("opacity: abc");

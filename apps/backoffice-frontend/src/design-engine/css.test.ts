@@ -152,7 +152,7 @@ describe("css() dev check", () => {
 
   it("throws with the class and the call when a class has no rule", () => {
     expect(() => checked({ color: "red" }, { width: "37%" })).toThrow([
-      "css-engine: class \"width_[37%]\" has no rule in the generated stylesheet.",
+      "design-engine: class \"width_[37%]\" has no rule in the generated stylesheet.",
       "  css({\"color\":\"red\"}, {\"width\":\"37%\"})",
     ].join("\n"));
   });

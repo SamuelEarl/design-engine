@@ -1,10 +1,10 @@
-# CSS Engine TODOs
+# Design Engine TODOs
 
-**I need to do a code review of the CSS Engine. (I can ask Claude Code in plan mode, "Are there any other issues with the CSS engine?")**
+**I need to do a code review of the Design Engine. (I can ask Claude Code in plan mode, "Are there any other issues with the Design Engine?")**
 
 ## Goal
 
-Replace Panda CSS with a hand-rolled atomic CSS engine. The engine will own class name generation, CSS rule injection, and the variant/recipe system.
+Replace Panda CSS with a hand-rolled atomic Design Engine. The engine will own class name generation, CSS rule injection, and the variant/recipe system.
 
 ## Current state
 
@@ -61,7 +61,7 @@ Example: `{ _hover: { outlineWidth: "1px" } }` → `.hover__outlineWidth_borders
 
 **5. `cx()` and `cssOverrides`**
 
-Components in this project do not accept a raw `class` prop from callers. All style overrides flow through the CSS engine via a `cssOverrides` prop, which passes additional style properties into `css()` before class names are generated:
+Components in this project do not accept a raw `class` prop from callers. All style overrides flow through the Design Engine via a `cssOverrides` prop, which passes additional style properties into `css()` before class names are generated:
 
 ```tsx
 // Inside Input.tsx — the component merges overrides before generating classes:
@@ -122,7 +122,7 @@ Two approaches worth studying before deciding how the custom engine handles spec
 
 Decide which model fits the custom engine before the build-time phase begins.
 
-**9. Add tests for the CSS engine**
+**9. Add tests for the Design Engine**
 
 The engine has no tests yet. Good candidates:
 
@@ -140,8 +140,8 @@ Removed `panda.config.ts`, the generated `~/styled-system/` directory, the `@pan
 
 ## Files to know
 
-- `apps/backoffice-frontend/src/css-engine/css.ts` — the runtime engine; the build-time plugin reuses its generation logic
-- `apps/backoffice-frontend/src/css-engine/styles/theme.ts` — source of all design values; must be importable in the Vite plugin context
+- `apps/backoffice-frontend/src/design-engine/css.ts` — the runtime engine; the build-time plugin reuses its generation logic
+- `apps/backoffice-frontend/src/design-engine/styles/theme.ts` — source of all design values; must be importable in the Vite plugin context
 - `apps/backoffice-frontend/src/components/buttons/Button.tsx` — most complex migration; uses variants and `_disabled` conditions
 - `vite.config.ts` (root or backoffice-frontend app) — where the new plugin gets registered
 
@@ -149,11 +149,11 @@ Removed `panda.config.ts`, the generated `~/styled-system/` directory, the `@pan
 ## Additional TODO Items
 
 * `cssOverrides` prop that will be passed as the second param to the css() function (or maybe a third param or even later?).
-* UPDATE: Vite use LightningCSS already, so I don't need to incorporate `autoprefixer` into CSS Engine. Awesome!
+* UPDATE: Vite use LightningCSS already, so I don't need to incorporate `autoprefixer` into Design Engine. Awesome!
     * Incorporate `autoprefixer` (or an equivalent). See what other PostCSS plugins I should incorporate. Or maybe I could use LightningCSS instead of PostCSS.
-    * Is there a way to tie PostCSS (or LightningCSS) into my CSS Engine so I can take advantage of the plugins?
+    * Is there a way to tie PostCSS (or LightningCSS) into my Design Engine so I can take advantage of the plugins?
 * Shorthand vs. Longhand Resolution: StyleX understands CSS properties. If you merge a generic style like margin with a specific one like marginTop, StyleX always ensures the more specific property wins (marginTop), regardless of what order you wrote them in.
 * Read the notes above the `boxShadow` definitions in `theme.ts`. Should I update the logic for class name generation so `boxShadow` classes are generated correctly no matter what order the values are passed in the string format?
-* How comprehensive is the CSS support in CSS Engine? In other words, what other selectors or at-rules do I need to add support for? Can we have a separate file (maybe called `expansions.ts`) where a developer can list additional selectors, at-rules, etc that should be supported? Or, even better, would the `csstype` package help to ensure that all standard CSS features are supported in CSS Engine?
+* How comprehensive is the CSS support in Design Engine? In other words, what other selectors or at-rules do I need to add support for? Can we have a separate file (maybe called `expansions.ts`) where a developer can list additional selectors, at-rules, etc that should be supported? Or, even better, would the `csstype` package help to ensure that all standard CSS features are supported in Design Engine?
     * `csstype` generates its types from MDN's CSS data. That gives you editor autocomplete and type errors for property names and keyword values that aren't standard CSS. It doesn't check browser support, so a standard property that some browsers lack still type-checks. The README also uses its `AtRule.FontFace` type to catch typos in `@font-face` descriptor keys.
-* I want to do an audit to compare the feature set and CSS support of CSS Engine to Panda and StyleX. What other features does CSS Engine need to add support for so this is a comprehensive CSS framework?
+* I want to do an audit to compare the feature set and CSS support of Design Engine to Panda and StyleX. What other features does Design Engine need to add support for so this is a comprehensive CSS framework?

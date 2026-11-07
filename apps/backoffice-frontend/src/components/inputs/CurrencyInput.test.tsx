@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render } from "@solidjs/testing-library";
 import { createSignal, flush } from "solid-js";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-import { css, theme } from "@/css-engine";
+import { css, theme } from "@/design-engine";
 import { CurrencyInput } from "./CurrencyInput";
 
 afterEach(cleanup);

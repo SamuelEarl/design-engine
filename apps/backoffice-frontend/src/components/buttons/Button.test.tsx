@@ -1,7 +1,7 @@
 import { cleanup, render } from "@solidjs/testing-library";
 import { afterEach, describe, expect, test } from "vitest";
 
-import { css, elementStyles, theme } from "@/css-engine";
+import { css, elementStyles, theme } from "@/design-engine";
 import { Button } from "./Button";
 
 afterEach(cleanup);

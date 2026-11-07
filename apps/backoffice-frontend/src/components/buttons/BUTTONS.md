@@ -145,12 +145,12 @@ The component doesn't accept `class`. Pass a style object to `cssOverrides` inst
 1. `btnBaseStyles` from `Button.styles.ts`. These are the layout, border, outline, and disabled styles that every button shares.
 2. `btnStyles[variant]` from `Button.styles.ts`. This sets the fill, text, and border colors, and the hover, active, and focus styles.
 3. `hollowBtnStyles[variant]` from `Button.styles.ts`, only when `hollow` is true. This makes the background transparent and sets the text color.
-4. `elementStyles.buttonSizes[size]` from `src/css-engine/styles/elements.styles.ts`. This sets the font size, padding, and gap.
-5. `elementStyles.widthStyles[width]` from `src/css-engine/styles/elements.styles.ts`, only when `width` is set.
+4. `elementStyles.buttonSizes[size]` from `src/design-engine/styles/elements.styles.ts`. This sets the font size, padding, and gap.
+5. `elementStyles.widthStyles[width]` from `src/design-engine/styles/elements.styles.ts`, only when `width` is set.
 6. `loadingStyles` from `Button.tsx`, only when `isLoading` is true.
 7. `cssOverrides`.
 
-The button styles live in `Button.styles.ts` so that `ButtonLink` can import them. The css-engine build fails if a component imports a style from a file that doesn't end in `.styles.ts`.
+The button styles live in `Button.styles.ts` so that `ButtonLink` can import them. The design-engine build fails if a component imports a style from a file that doesn't end in `.styles.ts`.
 
 <br />
 
@@ -178,15 +178,15 @@ export const hollowBtnStyles = {
 } satisfies Record<string, CSSProperties>;
 ```
 
-The `danger` color tokens in this example don't exist yet. Add them to `src/css-engine/styles/theme.ts` first.
+The `danger` color tokens in this example don't exist yet. Add them to `src/design-engine/styles/theme.ts` first.
 
 ## Adding a size
 
-Sizes come from `buttonSizes` in `src/css-engine/styles/elements.styles.ts`. A new key there becomes a valid `size` for both `Button` and `ButtonLink`.
+Sizes come from `buttonSizes` in `src/design-engine/styles/elements.styles.ts`. A new key there becomes a valid `size` for both `Button` and `ButtonLink`.
 
 ## Adding a width
 
-Widths come from the `Width` type in `src/css-engine/types.ts`. Add the value to `Width`, then add a matching entry to `widthStyles` in `src/css-engine/styles/elements.styles.ts`. `widthStyles` is typed as `Record<Width, StyleObject>`, so TypeScript reports the missing entry until you add it.
+Widths come from the `Width` type in `src/design-engine/types.ts`. Add the value to `Width`, then add a matching entry to `widthStyles` in `src/design-engine/styles/elements.styles.ts`. `widthStyles` is typed as `Record<Width, StyleObject>`, so TypeScript reports the missing entry until you add it.
 
 <br />
 

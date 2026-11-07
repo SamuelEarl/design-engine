@@ -78,7 +78,7 @@ describe("pseudo-state keys", () => {
 
   it("throw when two pseudo-states make the same class name", () => {
     expect(() => generateAtomicCSS([{ ":has(.a .b)": { color: "red" } }, { ":has(.a-.b)": { color: "red" } }]))
-      .toThrow("css-engine: the pseudo-states \":has(.a .b)\" and \":has(.a-.b)\" both make the class \"has(.a-.b)__color_[red]\".");
+      .toThrow("design-engine: the pseudo-states \":has(.a .b)\" and \":has(.a-.b)\" both make the class \"has(.a-.b)__color_[red]\".");
   });
 });
 

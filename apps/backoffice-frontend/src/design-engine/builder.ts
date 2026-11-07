@@ -176,7 +176,7 @@ function formatErrors(errors: ValidationError[]): string {
     return `  ${heading}\n${reason}`;
   });
   const noun = errors.length === 1 ? "error" : "errors";
-  return [`css-engine: ${errors.length} CSS validation ${noun}`, ...entries].join("\n");
+  return [`design-engine: ${errors.length} CSS validation ${noun}`, ...entries].join("\n");
 }
 
 // Turns the theme, color modes, base styles, and style objects into the full stylesheet text.

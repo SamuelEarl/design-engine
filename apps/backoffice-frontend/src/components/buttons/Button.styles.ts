@@ -1,4 +1,4 @@
-import { theme, elementStyles, type CSSProperties, type StyleObject } from "@/css-engine";
+import { theme, elementStyles, type CSSProperties, type StyleObject } from "@/design-engine";
 
 const { colors } = theme;
 

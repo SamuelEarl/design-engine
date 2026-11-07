@@ -1,6 +1,6 @@
 import { omit } from "solid-js";
 import type { ComponentProps, JSX } from "@solidjs/web";
-import { css, elementStyles, theme, type StyleObject } from "@/css-engine";
+import { css, elementStyles, theme, type StyleObject } from "@/design-engine";
 
 const { colors } = theme;
 

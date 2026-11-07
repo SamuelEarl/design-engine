@@ -1,10 +1,10 @@
-# CSS Engine
+# Design Engine
 
-A hand-rolled atomic CSS engine that replaces Panda CSS. It generates class names from style objects, and the build writes the matching CSS rules into `css/generated.css`.
+A hand-rolled atomic Design Engine that replaces Panda CSS. It generates class names from style objects, and the build writes the matching CSS rules into `css/generated.css`.
 
 ## Core Principles
 
-- CSS Engine uses a TypeScript representation of standard CSS.
+- Design Engine uses a TypeScript representation of standard CSS.
     - Property keys are standard CSS property names in camelCase (`backgroundColor`, `paddingBlock`). The engine has no aliases or shorthand keys of its own.
     - All property values evaluate to strings.
 - The `theme.ts` file holds the entire theme for a project, which is composed of reusable tokens (the TypeScript equivalent of CSS variables).
@@ -13,7 +13,7 @@ A hand-rolled atomic CSS engine that replaces Panda CSS. It generates class name
 - Style objects are used to define the styles for an element.
     - Style objects are passed inline to elements through a `css()` function:
     ```ts
-    import { css, theme } from "@/css-engine";
+    import { css, theme } from "@/design-engine";
 
     <button
       class={css({
@@ -64,10 +64,10 @@ The type (font) sizes are rounded to the nearest whole number that is a multiple
 
 ## Files
 
-- `css.ts` holds the `css()` function, which is the public API. It returns class names and writes no CSS. `createCSS({ shorthands, classNames })` builds a `css()` from a shorthand table and, for the dev check, a class list. The exported `css()` reads both from the `virtual:css-engine` module
+- `css.ts` holds the `css()` function, which is the public API. It returns class names and writes no CSS. `createCSS({ shorthands, classNames })` builds a `css()` from a shorthand table and, for the dev check, a class list. The exported `css()` reads both from the `virtual:design-engine` module
 - `engine.ts` — core class name and CSS generation logic; `createEngine(theme, shorthands)` binds class names and media queries to a theme, and uses the shorthand table to order rules
 - `shorthands.ts` builds the shorthand table from the `computed` lists in `mdn-data`, plus hand-written entries for the logical longhands (`margin` covers `marginInline`) and reset-only longhands (`border` covers `borderImage`, and `font` covers `fontKerning`). It also fixes mdn-data's wrong entries for the logical border sides, and adds the longhands of `fontVariant`, `fontSynthesis`, and `whiteSpace`, which mdn-data doesn't list. `pickShorthands` keeps the entries for the shorthands the generated rules use. It runs only in Node, so mdn-data never reaches the browser bundle
-- `builder.ts` has `buildCSS({ theme, colorModes, base, styles })`, which returns the full generated CSS text and reads no files. `styles` is keyed by where each style came from, such as `src/css-engine/styles/elements.styles.ts#elementSizes.md`. It validates every declaration and base selector after theme values resolve, and every font face descriptor, font stack, and color token name and value. It writes the `@font-face` rules first, outside the layers. On failure it throws one error that lists every problem. `pnpm build` then fails, and `pnpm dev` shows the error in the terminal and in Vite's error overlay. `buildRuntimeData({ theme, styles })` returns the class list and the shorthand entries for the `virtual:css-engine` module
+- `builder.ts` has `buildCSS({ theme, colorModes, base, styles })`, which returns the full generated CSS text and reads no files. `styles` is keyed by where each style came from, such as `src/design-engine/styles/elements.styles.ts#elementSizes.md`. It validates every declaration and base selector after theme values resolve, and every font face descriptor, font stack, and color token name and value. It writes the `@font-face` rules first, outside the layers. On failure it throws one error that lists every problem. `pnpm build` then fails, and `pnpm dev` shows the error in the terminal and in Vite's error overlay. `buildRuntimeData({ theme, styles })` returns the class list and the shorthand entries for the `virtual:design-engine` module
 - `validator.ts` — checks declarations with the css-tree lexer and selectors with the css-tree parser. It skips custom properties and values that use `var()`, which css-tree can't match. It also catches what css-tree lets through: `!important` (not supported), `var()` not written in lowercase, a selector list ending in a comma, a combinator with no selector on one side (`a > > b`), and keyframe stops other than `from`, `to`, or 0% to 100%. It checks `@font-face` descriptors with the css-tree lexer, requires `font-family` and `src`, and checks that the first name in each font stack is a declared font face or a generic family. Each theme breakpoint value must be a length, such as `900px` or `40rem`, because a media query rejects `auto` and percentages. The breakpoints must also use one unit and go from narrowest to widest, because breakpoint rules come out in theme order (see "Layers"). It runs only in Node, so css-tree never reaches the browser bundle
 - `scanner.ts` reads every `css()` call and `cssOverrides` attribute in a source file with the TypeScript compiler, and returns the styles they can pass with their line and column, or errors. It runs only in Node (see [Inline styles](#inline-styles))
 - `styles/elements.styles.ts` holds the shared element styles: `disabledStyles`, `fieldStyles`, `checkableStyles`, `buttonSizes`, `fieldSizes`, and `widthStyles`. It is a style module (see [Style modules](#style-modules))
@@ -79,9 +79,9 @@ The type (font) sizes are rounded to the nearest whole number that is a multiple
 - `mappings.ts` holds the pseudo-selector list
 - `types.ts` holds the style types and the `ClassNames` type
 - `utils.ts` — utility functions (e.g. `serializeBoxShadow`)
-- `vite-plugin.ts` is the Vite plugin. It loads the theme and its color modes, base styles, and every style module, scans the source files, calls `buildCSS`, and writes `css/generated.css`. It also serves the `virtual:css-engine` module, which exports `classNames` (every class in `generated.css`) and `shorthands` (the shorthand table entries for the shorthands in the generated rules). Saving `theme.ts` or `base.ts` restarts the dev server, because `vite.config.ts` imports them. Saving a style module or a scanned source file rebuilds `generated.css` in Vite's `hotUpdate` hook, without a restart. Vite sends a CSS-only update for the new stylesheet. When the class list changed, the new virtual module goes in the same update as the saved file. If the build fails in dev, the server stays up, keeps the last good `generated.css`, and sends the error to every browser that connects. While the last build failed, it answers a missing-class report from `css()` with the build error, because the class list may be empty. In `pnpm build` and `pnpm test` the error stops the run instead
+- `vite-plugin.ts` is the Vite plugin. It loads the theme and its color modes, base styles, and every style module, scans the source files, calls `buildCSS`, and writes `css/generated.css`. It also serves the `virtual:design-engine` module, which exports `classNames` (every class in `generated.css`) and `shorthands` (the shorthand table entries for the shorthands in the generated rules). Saving `theme.ts` or `base.ts` restarts the dev server, because `vite.config.ts` imports them. Saving a style module or a scanned source file rebuilds `generated.css` in Vite's `hotUpdate` hook, without a restart. Vite sends a CSS-only update for the new stylesheet. When the class list changed, the new virtual module goes in the same update as the saved file. If the build fails in dev, the server stays up, keeps the last good `generated.css`, and sends the error to every browser that connects. While the last build failed, it answers a missing-class report from `css()` with the build error, because the class list may be empty. In `pnpm build` and `pnpm test` the error stops the run instead
 - `dev-events.ts` holds the name and data type of the event `css()` sends to the dev server on a missing class. `css.ts` and `vite-plugin.ts` both import it
-- `virtual-module.d.ts` holds the types for `virtual:css-engine`
+- `virtual-module.d.ts` holds the types for `virtual:design-engine`
 - `index.ts` — re-exports everything
 
 ## How css() works
@@ -324,7 +324,7 @@ The dynamic-value rule applies to values inside a style object, not to a whole s
 Any file that matches the plugin's `styleModulesGlob` is a style module. The glob is relative to the Vite root and defaults to `src/**/*.styles.ts`, so a new `*.styles.ts` file needs no registration. In `pnpm dev` the plugin rebuilds the CSS when a style module is added, saved, or deleted, or when a file that a style module imports is saved. It also rebuilds when a scanned source file is added, saved, or deleted. See [Inline styles](#inline-styles). Saving any other file, such as a test, doesn't rebuild.
 
 ```ts
-cssEnginePlugin({ styleModulesGlob: "src/**/*.styles.ts" })
+designEnginePlugin({ styleModulesGlob: "src/**/*.styles.ts" })
 ```
 
 The plugin imports each style module in Node and walks its exports. An object with a CSS property set to a string, or with a `:` or `@` key, is a style, and the plugin generates its rules. Any other object is a group, and the walk looks inside it, at any depth. The walk skips arrays and values that aren't objects.
@@ -336,7 +336,7 @@ export const fieldStyles = { color: colors.fieldTextColor, ":focus": { ... } }; 
 export const elementSizes = { sm: { ... }, md: { ... }, lg: { ... } };                        // group
 ```
 
-The builder validates style module values like every other style. An error names the file and the export path, such as `style "src/css-engine/styles/elements.styles.ts#elementSizes.md"`.
+The builder validates style module values like every other style. An error names the file and the export path, such as `style "src/design-engine/styles/elements.styles.ts#elementSizes.md"`.
 
 `theme.ts` and `base.ts` keep their names and their place in `styles/`, because the plugin imports them by path.
 
@@ -345,7 +345,7 @@ The builder validates style module values like every other style. An error names
 The plugin scans every file that matches `sourceGlob` and no `sourceExclude` glob. It reads the styles in each `css()` call and each `cssOverrides={{...}}` attribute, generates their rules, and validates them like style module styles. An error names the file and position, such as `style "src/App.tsx:30:20"`.
 
 ```ts
-cssEnginePlugin({
+designEnginePlugin({
   sourceGlob: "src/**/*.{ts,tsx}",
   sourceExclude: ["**/*.test.{ts,tsx}", "**/*.test-d.ts", "**/*.d.ts", "**/*.fixture.{ts,tsx}"],
 })
@@ -356,7 +356,7 @@ These are the defaults. The plugin skips tests and fixtures, because some hold i
 The scanner works out every value a style can have at build time. A style can use:
 
 - string and number literals, and template strings built from them
-- `theme.*`, with `theme` imported from the CSS engine
+- `theme.*`, with `theme` imported from the Design Engine
 - exports of style modules
 - `const` values declared in the same file, including destructured ones
 - ternaries, `&&`, `||`, and `??`. The scanner generates every branch.
@@ -372,7 +372,7 @@ The scanner doesn't follow other imports or calls to helper functions. The build
 Each error names the file, line, column, and expression, and says how to fix it:
 
 ```
-css-engine: can't resolve a style value at build time
+design-engine: can't resolve a style value at build time
   src/components/ProgressBar.tsx:4:28
   width: `${pct()}%`
   The value depends on pct(), which is only known at runtime.
@@ -396,7 +396,7 @@ export function ProgressBar(props: { value: number }) {
 `css()` would return `width_[37%]` at 37% and `width_[38%]` at 38%. The build can't write a rule for every number, so it fails:
 
 ```
-css-engine: can't resolve a style value at build time
+design-engine: can't resolve a style value at build time
   src/components/ProgressBar.tsx:4:28
   width: `${pct()}%`
   The value depends on pct(), which is only known at runtime.
@@ -444,12 +444,12 @@ Panda has a `staticCss` option that lists values to generate whether or not the 
 
 ### The dev check
 
-In `pnpm dev`, `css()` checks each class it returns against `classNames` in the `virtual:css-engine` module, which lists every class in `generated.css`. If a class has no rule, `css()` throws:
+In `pnpm dev`, `css()` checks each class it returns against `classNames` in the `virtual:design-engine` module, which lists every class in `generated.css`. If a class has no rule, `css()` throws:
 
 ```
-css-engine: class "width_[37%]" has no rule in the generated stylesheet.
+design-engine: class "width_[37%]" has no rule in the generated stylesheet.
   css({"width":"37%"})
-  See "Dynamic values" in src/css-engine/README.md.
+  See "Dynamic values" in src/design-engine/README.md.
 ```
 
 The error shows in the browser console, in the terminal, and in Vite's error overlay. The scanner fails the build on every runtime value it reads, so this error means a style reached `css()` from somewhere the scanner doesn't read, such as a file that matches a `sourceExclude` glob.
@@ -482,7 +482,7 @@ A nested object as a value, such as `padding: { v: "1rem", h: "2rem" }`, is not 
 Default-state styles are top-level keys of the object. The engine reads any `:`-prefixed key as a pseudo-state and any `@`-prefixed key as a breakpoint. Every other key is a CSS property.
 
 ```ts
-import { fieldStyles } from "@/css-engine/styles/elements.styles";
+import { fieldStyles } from "@/design-engine/styles/elements.styles";
 
 css(fieldStyles)
 // top-level properties apply in the default state

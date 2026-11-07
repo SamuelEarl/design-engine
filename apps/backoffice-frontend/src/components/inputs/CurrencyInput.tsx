@@ -1,6 +1,6 @@
 import { createSignal, createUniqueId, flush, omit } from "solid-js";
 import type { ComponentProps, JSX } from "@solidjs/web";
-import { css, elementStyles, type StyleObject } from "@/css-engine";
+import { css, elementStyles, type StyleObject } from "@/design-engine";
 import type { Width } from "@/components/types";
 import { formatIntegerToCurrency, getCurrencyFractionDigits, parseCurrencyToInteger } from "@/components/utils";
 import { FieldWrapper } from "@/components/field-wrappers/FieldWrapper";

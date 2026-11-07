@@ -1,6 +1,6 @@
 import { omit } from "solid-js";
 import type { ComponentProps } from "@solidjs/web";
-import { css, elementStyles, type StyleObject } from "@/css-engine";
+import { css, elementStyles, type StyleObject } from "@/design-engine";
 import type { Width } from "@/components/types";
 import { btnBaseStyles, btnStyles, hollowBtnStyles } from "../buttons/Button.styles";
 

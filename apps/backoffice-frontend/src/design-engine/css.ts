@@ -1,4 +1,4 @@
-import { classNames, shorthands } from "virtual:css-engine";
+import { classNames, shorthands } from "virtual:design-engine";
 import { missingClassEvent } from "./dev-events";
 import type { MissingClassData } from "./dev-events";
 import { createEngine, isConditionKey } from "./engine";
@@ -76,9 +76,9 @@ export function createCSS({ shorthands, classNames }: CreateCSSOptions): (...arg
     if (missing) {
       const call = args.map(arg => (arg ? JSON.stringify(arg) : String(arg))).join(", ");
       const message = [
-        `css-engine: class "${missing}" has no rule in the generated stylesheet.`,
+        `design-engine: class "${missing}" has no rule in the generated stylesheet.`,
         `  css(${call})`,
-        "  See \"Dynamic values\" in src/css-engine/README.md.",
+        "  See \"Dynamic values\" in src/design-engine/README.md.",
       ].join("\n");
       const error = new Error(message);
       // Sent before the throw, so the error shows in Vite's error overlay. See dev-events.ts.
@@ -117,7 +117,7 @@ const runtimeShorthands: ShorthandTable = { ...shorthands };
 const devClassNames = import.meta.env.DEV && import.meta.env.MODE !== "test" ? new Set(classNames) : undefined;
 
 if (import.meta.hot) {
-  import.meta.hot.accept("virtual:css-engine", (mod) => {
+  import.meta.hot.accept("virtual:design-engine", (mod) => {
     if (!mod) return;
     refillRuntimeCopies(
       { shorthands: runtimeShorthands, classNames: devClassNames },

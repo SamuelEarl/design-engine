@@ -2,7 +2,7 @@ import { createSignal, flush, untrack } from "solid-js";
 import { cleanup, fireEvent, render } from "@solidjs/testing-library";
 import { afterEach, describe, expect, test } from "vitest";
 
-import { css, theme } from "@/css-engine";
+import { css, theme } from "@/design-engine";
 import { RadioButton } from "./RadioButton";
 
 afterEach(cleanup);

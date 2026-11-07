@@ -1,9 +1,9 @@
 Session Date: 14 Oct 2026
 
-# CSS engine requirements clarification summary
+# Design Engine requirements clarification summary
 
-Source: `docs/feature-requests/css-engine/FEATURE_REQUEST.md`
-Engine: `apps/admin/src/css-engine`
+Source: `docs/feature-requests/design-engine/FEATURE_REQUEST.md`
+Engine: `apps/admin/src/design-engine`
 PRD: [#17](https://github.com/SamuelEarl/backops-solidjs/issues/17)
 
 This file covers four sessions:
@@ -18,7 +18,7 @@ Where sessions conflict, the later session wins.
 
 ## Problem
 
-The CSS engine has three gaps the feature request asks to close.
+The Design Engine has three gaps the feature request asks to close.
 
 1. **No checking of style objects.** `css()` and `cssOverrides` are typed `Record<string, unknown>`. A typo'd property (`backgroundColr`), an invalid value (`width: "10pxx"`), an object where a string belongs (`theme.colors.pageColors`), or a broken selector in `global.ts` all pass silently. The browser drops them with no error.
 2. **No dark mode.** `theme.ts` has one set of colors. Atomic classes hold literal color values, so a class can't change its color when the mode changes.
@@ -151,7 +151,7 @@ Rejected: a cycle button (users can't see the options), a toggle on the login sc
 
 Rejected: keeping the Fontsource imports (fonts defined in two places), and Bunny Fonts CDN (adds a third-party request).
 
-The full syntax is documented in the "Fonts" section of `apps/admin/src/css-engine/README.md`.
+The full syntax is documented in the "Fonts" section of `apps/admin/src/design-engine/README.md`.
 
 ### 9. No default monospace font
 
@@ -183,7 +183,7 @@ The full syntax is documented in the "Fonts" section of `apps/admin/src/css-engi
 
 - ~~Source scanning of inline `css()` calls (TODOS item 2)~~ **Now in scope** as session 2's slice 4. #19 is closed.
 - A `cva()` equivalent for variants (#20)
-- ~~Migrating `Button.tsx`, `Card.tsx`, and `AuthShell.tsx` off Panda~~ **Stale.** All three already import `css` from `@/css-engine`. Removing `pandacss()` from the Vite config is in session 2's slice 3. #21 is closed.
+- ~~Migrating `Button.tsx`, `Card.tsx`, and `AuthShell.tsx` off Panda~~ **Stale.** All three already import `css` from `@/design-engine`. Removing `pandacss()` from the Vite config is in session 2's slice 3. #21 is closed.
 - An ESLint plugin (#22)
 - Saving the theme preference on the User record (#18)
 - A build-time contrast check (#23)
@@ -202,7 +202,7 @@ Session 2 adds:
 
 ## Domain docs
 
-No `CONTEXT.md` changes. Every resolved term is a CSS engine detail, not domain language. No ADRs. None of the decisions met all three criteria (hard to reverse, surprising without context, and the result of a real trade-off).
+No `CONTEXT.md` changes. Every resolved term is a Design Engine detail, not domain language. No ADRs. None of the decisions met all three criteria (hard to reverse, surprising without context, and the result of a real trade-off).
 
 # Session 2 (14 Oct 2026)
 
@@ -232,7 +232,7 @@ Rejected:
 Allowed expressions are literals, `theme.*` references, ternaries, `&&`, and lookups by key on an object literal or a same-file `const`. Every branch and every key is generated.
 
 The scanner doesn't follow imports, with two exceptions:
-- `theme` from `@/css-engine` resolves to its real values.
+- `theme` from `@/design-engine` resolves to its real values.
 - Exports of style modules resolve to their real values, because the plugin has already run those modules.
 
 Calls to local helper functions aren't followed. A `css()` call that uses an object imported from any other kind of file fails the build with "move this style to a `.styles.ts` file".
@@ -264,7 +264,7 @@ A prop or signal in a style value fails the build. The error names the file, the
 Example error from the session:
 
 ```
-css-engine: can't resolve a style value at build time
+design-engine: can't resolve a style value at build time
   src/components/ProgressBar.tsx:8:28
   width: `${pct()}%`
   The value depends on pct(), which is only known at runtime.
@@ -379,10 +379,10 @@ New verification for the new slices:
 - **No code changed in either session.** This feature is still at the requirements stage. The UI → API → DB plan is unchanged: the theme toggle (slice 7) uses `localStorage` as the stub for the User record, and #18 tracks the API and DB passes that replace it.
 - ~~PRD #17 still has session 1's content. It needs updating in place with session 2's decisions.~~ **Done.** #17 was rewritten in place on 14 Oct 2026.
 - Corrections to facts in PRD #17:
-  - `Button`, `Card`, and `AuthShell` already import `css` from `@/css-engine`.
+  - `Button`, `Card`, and `AuthShell` already import `css` from `@/design-engine`.
   - There's no `index.html`.
   - SSR is off (`ssr: true` isn't set in `vite.config.ts`). The static stylesheet works with SSR once it's on, and no SSR work is in scope.
-- No `CONTEXT.md` changes. Every term is a CSS engine detail. No ADRs: the scanner can be replaced later (#25 describes one alternative), so it isn't hard to reverse.
+- No `CONTEXT.md` changes. Every term is a Design Engine detail. No ADRs: the scanner can be replaced later (#25 describes one alternative), so it isn't hard to reverse.
 
 ## Open questions
 
@@ -417,8 +417,8 @@ None blocking. Smaller points for the PRD or the implementation:
   - #25: compiling styles to class names at build time, with a StyleX vs Panda comparison
 - Closed in session 2: #19 (now slice 4) and #21 (stale, with the rest in slice 3)
 - Session 1 version of this file: commit `5c568d5`
-- Feature request: `docs/feature-requests/css-engine/FEATURE_REQUEST.md`
-- Engine: `apps/admin/src/css-engine/` (`vite-plugin.ts`, `engine.ts`, `css.ts`, `element-styles.ts`, `theme.ts`, `global.ts`, `README.md`, `TODOS.md`)
+- Feature request: `docs/feature-requests/design-engine/FEATURE_REQUEST.md`
+- Engine: `apps/admin/src/design-engine/` (`vite-plugin.ts`, `engine.ts`, `css.ts`, `element-styles.ts`, `theme.ts`, `global.ts`, `README.md`, `TODOS.md`)
 - Panda docs on static extraction: https://panda-css.com/llms.txt/styling
 - StyleX docs: https://stylexjs.com/docs/learn/styling-ui/defining-styles/ and https://stylexjs.com/docs/learn/styling-ui/using-styles/
 

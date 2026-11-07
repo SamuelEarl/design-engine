@@ -116,7 +116,7 @@ export function flattenEntries(obj: Record<string, unknown>): [string, string][]
     if (val === null || val === undefined) return [];
     if (typeof val === "object") {
       throw new Error(
-        `css-engine: "${key}" has an object or array value. Use standard CSS properties with string values, such as paddingBlock and paddingInline instead of { v, h }.`,
+        `design-engine: "${key}" has an object or array value. Use standard CSS properties with string values, such as paddingBlock and paddingInline instead of { v, h }.`,
       );
     }
     return [[key, String(val)]];
@@ -157,7 +157,7 @@ export function createEngine(theme: EngineTheme, shorthands: ShorthandTable) {
       // generic object-value error from flattenEntries.
       if ("base" in obj) {
         throw new Error(
-          "css-engine: style objects have no \"base\" key. Remove \"base\" and pass a plain style object, with default-state styles as top-level keys, such as { color: ..., \":hover\": { ... } }.",
+          "design-engine: style objects have no \"base\" key. Remove \"base\" and pass a plain style object, with default-state styles as top-level keys, such as { color: ..., \":hover\": { ... } }.",
         );
       }
 
@@ -232,7 +232,7 @@ export function createEngine(theme: EngineTheme, shorthands: ShorthandTable) {
         const condition = seen.get(rule.cls);
         if (condition !== rule.condition) {
           throw new Error(
-            `css-engine: the pseudo-states "${condition}" and "${rule.condition}" both make the class "${rule.cls}". Change the whitespace or dashes in one of them.`,
+            `design-engine: the pseudo-states "${condition}" and "${rule.condition}" both make the class "${rule.cls}". Change the whitespace or dashes in one of them.`,
           );
         }
         continue;

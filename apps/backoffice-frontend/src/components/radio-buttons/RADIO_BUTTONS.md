@@ -94,7 +94,7 @@ The component doesn't accept `class` or `style`. Pass a style object to `cssOver
 />
 ```
 
-`cssOverrides` can't change the circle's styles. To change the parts that RadioButton shares with Checkbox and the text fields, edit `checkableStyles` or `fieldStyles` in `src/css-engine/styles/elements.styles.ts`. To change the size, the dot, or the checked styles, edit `radioStyles` in `RadioButton.tsx`.
+`cssOverrides` can't change the circle's styles. To change the parts that RadioButton shares with Checkbox and the text fields, edit `checkableStyles` or `fieldStyles` in `src/design-engine/styles/elements.styles.ts`. To change the size, the dot, or the checked styles, edit `radioStyles` in `RadioButton.tsx`.
 
 <br />
 

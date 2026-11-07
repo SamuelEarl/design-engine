@@ -2,15 +2,15 @@ import ts from "typescript";
 import type { StyleObject } from "./types";
 
 // The theme file's path relative to the Vite root, as resolveImport returns it. The plugin loads it so files inside
-// the CSS engine can import `theme` from it.
-export const themeFile = "src/css-engine/styles/theme.ts";
+// the Design Engine can import `theme` from it.
+export const themeFile = "src/design-engine/styles/theme.ts";
 
 export type ScanInput = {
   source: string;
   // The file's path relative to the Vite root, such as "src/App.tsx". Results and errors use it.
   file: string;
   // The modules a style may import from, keyed by the path resolveImport returns, with their real exports.
-  // The plugin passes the CSS engine's index, for `theme`, and every style module.
+  // The plugin passes the Design Engine's index, for `theme`, and every style module.
   modules: Record<string, Record<string, unknown>>;
   // Turns an import specifier into a path in the same form as the `modules` keys, or undefined for a package.
   resolveImport: (specifier: string, importer: string) => string | undefined;
@@ -69,7 +69,7 @@ export function scanFile({ source, file, modules, resolveImport }: ScanInput): S
   function report(heading: string, node: ts.Node, ...lines: string[]): Reported {
     const { line, column } = position(node);
     const text = node.getText(sourceFile).replace(/\s*\n\s*/g, " ");
-    errors.push([`css-engine: ${heading}`, `  ${file}:${line}:${column}`, `  ${text}`, ...lines.map((l) => `  ${l}`)].join("\n"));
+    errors.push([`design-engine: ${heading}`, `  ${file}:${line}:${column}`, `  ${text}`, ...lines.map((l) => `  ${l}`)].join("\n"));
     return new Reported();
   }
 
@@ -180,7 +180,7 @@ export function scanFile({ source, file, modules, resolveImport }: ScanInput): S
     return values.map((value) => binding.path.reduce((obj, key) => isUnresolved(obj) ? obj : property(obj, key), value));
   }
 
-  // Only the modules in `modules` have values at build time: the CSS engine and the style modules.
+  // Only the modules in `modules` have values at build time: the Design Engine and the style modules.
   function evaluateImport(node: ts.Identifier, { specifier, exportName }: Extract<Binding, { kind: "import" }>): unknown {
     const path = resolveImport(specifier, file);
     const exports = path === undefined ? undefined : modules[path];
@@ -189,7 +189,7 @@ export function scanFile({ source, file, modules, resolveImport }: ScanInput): S
         "move this style to a `.styles.ts` file",
         node,
         `${node.text} is imported from "${specifier}", which is not a style module.`,
-        "The build can only read styles from style modules and theme from the CSS engine.",
+        "The build can only read styles from style modules and theme from the Design Engine.",
       );
     }
     // A style module's imports from theme.ts were checked where they are written, so this doesn't report twice.
