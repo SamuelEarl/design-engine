@@ -10,19 +10,6 @@ const textAlignStyles = {
   end: { textAlign: "end" },
 } satisfies Record<string, StyleObject>;
 
-// Hides the currency name on screen but keeps it for screen readers.
-const visuallyHiddenStyles = {
-  position: "absolute",
-  width: "1px",
-  height: "1px",
-  padding: "0",
-  margin: "-1px",
-  overflow: "hidden",
-  clip: "rect(0, 0, 0, 0)",
-  whiteSpace: "nowrap",
-  borderWidth: "0",
-} satisfies StyleObject;
-
 // "width" and "size" are omitted because the HTML <input> attributes conflict with our props of the same name.
 // "class" and "style" are omitted because the component manages its own class via css().
 // "type", "value", "inputmode", and the input and key handlers are omitted because the component sets them.
@@ -183,7 +170,7 @@ export function CurrencyInput(props: CurrencyInputProps) {
               props.cssOverrides,
             )}
           />
-          <span id={currencyNameId} class={css(visuallyHiddenStyles)}>
+          <span id={currencyNameId} class={css(elementStyles.visuallyHiddenStyles)}>
             {currencyName()}
           </span>
         </>

@@ -9,6 +9,20 @@ export type Width = "auto" | "100%" | "fit-content";
 const { colors, sizes } = theme;
 
 
+// Hides an element on screen but keeps it for screen readers.
+export const visuallyHiddenStyles = {
+  position: "absolute",
+  width: "1px",
+  height: "1px",
+  padding: "0",
+  margin: "-1px",
+  overflow: "hidden",
+  clip: "rect(0, 0, 0, 0)",
+  whiteSpace: "nowrap",
+  borderWidth: "0",
+} satisfies CSSProperties;
+
+
 export const disabledStyles = {
   backgroundColor: colors.disabledBackgroundColor,
   borderColor: colors.disabledBorderColor,

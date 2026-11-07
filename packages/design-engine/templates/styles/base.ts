@@ -95,36 +95,4 @@ export const base = {
     paddingBlock: sizes[0],
     paddingInline: sizes["0.5"],
   },
-  // -------------------------------------------------
-  // TABLE STYLES
-  // I might extract these table styles out into a separate component, 
-  // so I am keeping the styles separate here for now.
-  // -------------------------------------------------
-  // Usage: <div class="responsive-table">
-  ".responsive-table": {
-    width: "100%",
-    overflowX: "auto",
-  },
-  table: {
-    width: "100%",
-    borderCollapse: "collapse",
-  },
-  tr: {
-    borderBottom: theme.borders.fieldBorder,
-  },
-  "tbody tr:last-child": {
-    borderBottom: "none",
-  },
-  th:  {
-    paddingBlock: sizes[2],
-    paddingInline: sizes[6],
-    textAlign: "left",
-    verticalAlign: "top",
-  },
-  td: {
-    paddingBlock: sizes[2],
-    paddingInline: sizes[6],
-    textAlign: "left",
-    verticalAlign: "top",
-  },
 } satisfies BaseStyles;
