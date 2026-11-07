@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import type { ResolvedConfig } from "vite";
+import type { ResolvedConfig, UserConfig } from "vite";
 import { designEnginePlugin } from "./vite-plugin.js";
 
 // These tests build small apps in a temp folder with the real file system, so they check which files the plugin
@@ -63,6 +63,19 @@ async function build(root: string): Promise<void> {
   await (plugin.configResolved as (config: ResolvedConfig) => Promise<void>)(fakeConfig(root) as unknown as ResolvedConfig);
   await (plugin.buildStart as () => Promise<void>)();
 }
+
+describe("designEnginePlugin's Vite config", () => {
+  // An installed copy sits in node_modules, where Vite would otherwise leave it to Node in SSR, and Node can't
+  // load the virtual module that css.ts imports.
+  it("keeps the package out of pre-bundling and bundles it in SSR", () => {
+    const plugin = designEnginePlugin();
+
+    const config = (plugin.config as () => UserConfig)();
+
+    expect(config.optimizeDeps?.exclude).toContain("@thega/design-engine");
+    expect(config.ssr?.noExternal).toContain("@thega/design-engine");
+  });
+});
 
 describe("designEnginePlugin's engine folder", () => {
   it("uses src/design-engine when the app has no design-engine.config.ts", async () => {
@@ -140,6 +153,18 @@ describe("designEnginePlugin's engine folder", () => {
       const root = createApp(files);
 
       await expect(build(root)).rejects.toThrow("design-engine: \"src/design-engine/index.ts\" doesn't exist.");
+    });
+
+    it.each([".", "./", ""])("when the folder is the app root (%j)", async (directory) => {
+      const root = createApp({
+        "design-engine.config.ts": `export default { designEngineDirectory: ${JSON.stringify(directory)} };\n`,
+        ...engineFiles("."),
+      });
+
+      await expect(build(root)).rejects.toThrow(
+        `design-engine: designEngineDirectory ${JSON.stringify(directory)} is the app root. Set it to a folder `
+        + "inside the app, such as \"src/design-engine\".",
+      );
     });
 
     it("when the folder starts with a slash", async () => {

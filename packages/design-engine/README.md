@@ -62,6 +62,28 @@ Most breakpoints are multiples of 8. So the space within a breakpoint divides ev
 
 The type (font) sizes are rounded to the nearest whole number that is a multiple of 8 (e.g. 8px, 16px, 24px, 32px, 40px). The same is true for line heights, but the line height (i.e. line-height) should be the next multiple above the font size. For example, if the font size is 16px, then the line height should be 24px.
 
+## Configuration
+
+Register the plugin in the app's `vite.config.ts`:
+
+```ts
+import { defineConfig } from "vite";
+import { designEnginePlugin } from "@thega/design-engine/vite";
+
+export default defineConfig({ plugins: [designEnginePlugin()] });
+```
+
+The plugin reads the Design Engine folder from `design-engine.config.ts` in the app root. Without that file, it uses `src/design-engine`.
+
+```ts
+// design-engine.config.ts
+import { defineConfig } from "@thega/design-engine";
+
+export default defineConfig({ designEngineDirectory: "src/design-engine" });
+```
+
+`designEngineDirectory` is relative to the app root and has no leading slash. It must be a folder inside the app, not the app root itself (`"."`, `"./"`, or `""`), because the default style module glob would then scan `node_modules`. The folder must hold `index.ts`, `styles/theme.ts`, and `styles/base.ts`. The build fails with a clear error when any of these rules is broken. The plugin writes `css/generated.css` inside the folder. Saving `design-engine.config.ts` takes a dev server restart.
+
 ## Files
 
 - `css.ts` holds the `css()` function, which is the public API. It returns class names and writes no CSS. `createCSS(theme)` builds the app's `css()`, which reads the shorthand entries and, for the dev check, the class list from the `virtual:design-engine` module. The app's `index.ts` exports it as `css`
@@ -322,10 +344,10 @@ The dynamic-value rule applies to values inside a style object, not to a whole s
 
 ## Style modules
 
-Any file that matches the plugin's `styleModulesGlob` is a style module. The glob is relative to the Vite root and defaults to `src/**/*.styles.ts`, so a new `*.styles.ts` file needs no registration. In `pnpm dev` the plugin rebuilds the CSS when a style module is added, saved, or deleted, or when a file that a style module imports is saved. It also rebuilds when a scanned source file is added, saved, or deleted. See [Inline styles](#inline-styles). Saving any other file, such as a test, doesn't rebuild.
+Any file that matches the plugin's `styleModulesGlob` is a style module. The glob is relative to the Vite root. It takes one glob or a list, and defaults to `src/**/*.styles.ts` plus `<designEngineDirectory>/**/*.styles.ts`, so a new `*.styles.ts` file needs no registration, even when the Design Engine folder is outside `src`. Setting the option replaces both defaults. In `pnpm dev` the plugin rebuilds the CSS when a style module is added, saved, or deleted, or when a file that a style module imports is saved. It also rebuilds when a scanned source file is added, saved, or deleted. See [Inline styles](#inline-styles). Saving any other file, such as a test, doesn't rebuild.
 
 ```ts
-designEnginePlugin({ styleModulesGlob: "src/**/*.styles.ts" })
+designEnginePlugin({ styleModulesGlob: ["src/**/*.styles.ts", "src/design-engine/**/*.styles.ts"] })
 ```
 
 The plugin imports each style module in Node and walks its exports. An object with a CSS property set to a string, or with a `:` or `@` key, is a style, and the plugin generates its rules. Any other object is a group, and the walk looks inside it, at any depth. The walk skips arrays and values that aren't objects.

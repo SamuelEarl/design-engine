@@ -186,7 +186,7 @@ Sizes come from `buttonSizes` in `src/design-engine/styles/elements.styles.ts`. 
 
 ## Adding a width
 
-Widths come from the `Width` type in `src/design-engine/types.ts`. Add the value to `Width`, then add a matching entry to `widthStyles` in `src/design-engine/styles/elements.styles.ts`. `widthStyles` is typed as `Record<Width, StyleObject>`, so TypeScript reports the missing entry until you add it.
+Widths come from the `Width` type in `src/design-engine/styles/elements.styles.ts`. Add the value to `Width`, then add a matching entry to `widthStyles` in the same file. `widthStyles` is typed as `Record<Width, StyleObject>`, so TypeScript reports the missing entry until you add it.
 
 <br />
 

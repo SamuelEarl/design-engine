@@ -71,10 +71,15 @@ type EngineFolder = {
 // Imports a file from the app with the app's aliases. runnerImport transforms the TypeScript and resolves
 // extensionless imports such as "./styles/theme". It starts a new module runner on each call, so a dev rebuild
 // always sees the saved file. It resolves its own config with configFile false, so it never loads vite.config.ts.
+// The runner's "inline" environment leaves every package in node_modules to Node. The app's theme imports this
+// package, whose css.js imports the virtual module, which Node can't load. So the runner transforms this package
+// itself and the plugin below serves the virtual module. In the workspace the package is linked, so it never sat in
+// node_modules, and `pnpm test:pack` checks an installed copy.
 function importAppModule(config: ResolvedConfig, file: RootPath) {
   return runnerImport<Record<string, unknown>>(resolve(config.root, file), {
     root: config.root,
     resolve: { alias: config.resolve.alias },
+    environments: { inline: { resolve: { noExternal: ["@thega/design-engine"] } } },
     logLevel: "silent",
     plugins: [emptyRuntimeModulePlugin],
   });
@@ -149,6 +154,13 @@ function resolveEngineFolder(root: string, directory: string): EngineFolder {
     );
   }
   const dir = toPosixPath(relative(root, resolve(root, directory)));
+  // The app root itself, such as "." or "". Its style module glob would scan node_modules.
+  if (dir === "") {
+    throw new Error(
+      `design-engine: designEngineDirectory "${directory}" is the app root. Set it to a folder inside the app, `
+      + `such as "${defaultDesignEngineDirectory}".`,
+    );
+  }
   if (!isDirectory(resolve(root, dir))) {
     throw new Error(
       `design-engine: the Design Engine folder "${directory}" doesn't exist. Set designEngineDirectory in `
@@ -355,10 +367,14 @@ export function designEnginePlugin({
   return {
     name: "design-engine",
 
-    // The package is TypeScript source in the workspace, and it imports the virtual module, which only this plugin
-    // serves. So Vite must not pre-bundle it.
+    // The package imports the virtual module, which only this plugin serves. So Vite must not pre-bundle it, and an
+    // SSR build must bundle it rather than leave it to Node, which can't load a virtual module. In the workspace
+    // Vite already bundles it because it is linked, but an installed copy sits in node_modules.
     config() {
-      return { optimizeDeps: { exclude: ["@thega/design-engine"] } };
+      return {
+        optimizeDeps: { exclude: ["@thega/design-engine"] },
+        ssr: { noExternal: ["@thega/design-engine"] },
+      };
     },
 
     // Saving design-engine.config.ts takes a server restart, because the folder is read here.

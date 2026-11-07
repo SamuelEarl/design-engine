@@ -33,7 +33,8 @@
     "build": "rm -rf dist && tsc -p tsconfig.build.json && cp src/virtual-module.d.ts dist/",
     "prepack": "pnpm build",
     "typecheck": "tsc --noEmit",
-    "test:unit": "vitest run"
+    "test:unit": "vitest run",
+    "test:pack": "node scripts/test-pack.mjs"
   },
   "dependencies": {
     "css-tree": "catalog:",
