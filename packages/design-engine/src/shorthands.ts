@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
-import { toCSSProperty } from "./engine";
-import type { ShorthandTable } from "./engine";
+import { toCSSProperty } from "./engine.js";
+import type { ShorthandTable } from "./engine.js";
 
 // Node only. The browser gets the entries it needs from the plugin's virtual module, which the Vite plugin
 // builds from this module, so mdn-data never reaches the browser bundle.

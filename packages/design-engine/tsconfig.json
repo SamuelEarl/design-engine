@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "preserve",
+    "strict": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    // Relative imports use .js, which Vite and tsc resolve to the .ts source, so the published ESM runs in Node.
+    "noEmit": true,
+    "types": ["node", "vite/client"],
+    "paths": {
+      "@thega/design-engine": ["./src/index.ts"],
+      "@/design-engine": ["./templates/index.ts"],
+      "@/design-engine/*": ["./templates/*"],
+      "@/*": ["./test/app/src/*"]
+    }
+  },
+  "include": ["src", "templates", "test", "vitest.config.ts"]
+}

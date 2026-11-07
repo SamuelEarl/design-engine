@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { collectBaseRules, collectKeyframes, createEngine, serializeBaseRules, serializeKeyframes } from "./engine";
-import { buildShorthandTable } from "./shorthands";
-import { theme } from "./styles/theme";
+import { collectBaseRules, collectKeyframes, createEngine, serializeBaseRules, serializeKeyframes } from "./engine.js";
+import { buildShorthandTable } from "./shorthands.js";
+import { theme } from "../templates/styles/theme.js";
 
 const { sizes } = theme;
 const { generateAtomicCSS } = createEngine(theme, buildShorthandTable());

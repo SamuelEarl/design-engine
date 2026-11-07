@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validate } from "./validator";
+import { validate } from "./validator.js";
 
 describe("validate", () => {
   it("returns no errors for valid declarations and selectors", () => {

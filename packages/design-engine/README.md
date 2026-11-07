@@ -64,7 +64,7 @@ The type (font) sizes are rounded to the nearest whole number that is a multiple
 
 ## Files
 
-- `css.ts` holds the `css()` function, which is the public API. It returns class names and writes no CSS. `createCSS({ shorthands, classNames })` builds a `css()` from a shorthand table and, for the dev check, a class list. The exported `css()` reads both from the `virtual:design-engine` module
+- `css.ts` holds the `css()` function, which is the public API. It returns class names and writes no CSS. `createCSS(theme)` builds the app's `css()`, which reads the shorthand entries and, for the dev check, the class list from the `virtual:design-engine` module. The app's `index.ts` exports it as `css`
 - `engine.ts` — core class name and CSS generation logic; `createEngine(theme, shorthands)` binds class names and media queries to a theme, and uses the shorthand table to order rules
 - `shorthands.ts` builds the shorthand table from the `computed` lists in `mdn-data`, plus hand-written entries for the logical longhands (`margin` covers `marginInline`) and reset-only longhands (`border` covers `borderImage`, and `font` covers `fontKerning`). It also fixes mdn-data's wrong entries for the logical border sides, and adds the longhands of `fontVariant`, `fontSynthesis`, and `whiteSpace`, which mdn-data doesn't list. `pickShorthands` keeps the entries for the shorthands the generated rules use. It runs only in Node, so mdn-data never reaches the browser bundle
 - `builder.ts` has `buildCSS({ theme, colorModes, base, styles })`, which returns the full generated CSS text and reads no files. `styles` is keyed by where each style came from, such as `src/design-engine/styles/elements.styles.ts#elementSizes.md`. It validates every declaration and base selector after theme values resolve, and every font face descriptor, font stack, and color token name and value. It writes the `@font-face` rules first, outside the layers. On failure it throws one error that lists every problem. `pnpm build` then fails, and `pnpm dev` shows the error in the terminal and in Vite's error overlay. `buildRuntimeData({ theme, styles })` returns the class list and the shorthand entries for the `virtual:design-engine` module
@@ -79,10 +79,11 @@ The type (font) sizes are rounded to the nearest whole number that is a multiple
 - `mappings.ts` holds the pseudo-selector list
 - `types.ts` holds the style types and the `ClassNames` type
 - `utils.ts` — utility functions (e.g. `serializeBoxShadow`)
-- `vite-plugin.ts` is the Vite plugin. It loads the theme and its color modes, base styles, and every style module, scans the source files, calls `buildCSS`, and writes `css/generated.css`. It also serves the `virtual:design-engine` module, which exports `classNames` (every class in `generated.css`) and `shorthands` (the shorthand table entries for the shorthands in the generated rules). Saving `theme.ts` or `base.ts` restarts the dev server, because `vite.config.ts` imports them. Saving a style module or a scanned source file rebuilds `generated.css` in Vite's `hotUpdate` hook, without a restart. Vite sends a CSS-only update for the new stylesheet. When the class list changed, the new virtual module goes in the same update as the saved file. If the build fails in dev, the server stays up, keeps the last good `generated.css`, and sends the error to every browser that connects. While the last build failed, it answers a missing-class report from `css()` with the build error, because the class list may be empty. In `pnpm build` and `pnpm test` the error stops the run instead
+- `vite-plugin.ts` is the Vite plugin. It loads the theme and its color modes, base styles, and every style module, scans the source files, calls `buildCSS`, and writes `css/generated.css`. It also serves the `virtual:design-engine` module, which exports `classNames` (every class in `generated.css`) and `shorthands` (the shorthand table entries for the shorthands in the generated rules). It reads the Design Engine folder from `designEngineDirectory` in the app's `design-engine.config.ts`, or `src/design-engine` when there is no config, and loads `styles/theme.ts` and `styles/base.ts` from it on every build. Saving `theme.ts`, `base.ts`, a style module or a scanned source file rebuilds `generated.css` in Vite's `hotUpdate` hook, without a restart. Vite sends a CSS-only update for the new stylesheet. When the class list changed, the new virtual module goes in the same update as the saved file. If the build fails in dev, the server stays up, keeps the last good `generated.css`, and sends the error to every browser that connects. While the last build failed, it answers a missing-class report from `css()` with the build error, because the class list may be empty. In `pnpm build` and `pnpm test` the error stops the run instead
 - `dev-events.ts` holds the name and data type of the event `css()` sends to the dev server on a missing class. `css.ts` and `vite-plugin.ts` both import it
 - `virtual-module.d.ts` holds the types for `virtual:design-engine`
-- `index.ts` — re-exports everything
+- `config.ts` holds `defineConfig()` and the `DesignEngineConfig` type for an app's `design-engine.config.ts`
+- `index.ts` is the browser entry point (`@thega/design-engine`). It exports what an app's barrel and theme files import. The Vite plugin is exported from `@thega/design-engine/vite`
 
 ## How css() works
 
@@ -449,7 +450,7 @@ In `pnpm dev`, `css()` checks each class it returns against `classNames` in the 
 ```
 design-engine: class "width_[37%]" has no rule in the generated stylesheet.
   css({"width":"37%"})
-  See "Dynamic values" in src/design-engine/README.md.
+  See "Dynamic values" in the @thega/design-engine README.
 ```
 
 The error shows in the browser console, in the terminal, and in Vite's error overlay. The scanner fails the build on every runtime value it reads, so this error means a style reached `css()` from somewhere the scanner doesn't read, such as a file that matches a `sourceExclude` glob.

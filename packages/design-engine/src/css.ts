@@ -1,15 +1,23 @@
+// virtual-module.d.ts only declares an ambient module, so it can't be imported. The reference lets an app's tsc,
+// which type-checks this source through the workspace link, see the virtual:design-engine types.
+// eslint-disable-next-line @typescript-eslint/triple-slash-reference
+/// <reference path="./virtual-module.d.ts" />
 import { classNames, shorthands } from "virtual:design-engine";
-import { missingClassEvent } from "./dev-events";
-import type { MissingClassData } from "./dev-events";
-import { createEngine, isConditionKey } from "./engine";
-import type { ShorthandTable } from "./engine";
-import { theme } from "./styles/theme";
-import type { ClassNames, StyleObject } from "./types";
+import { missingClassEvent } from "./dev-events.js";
+import type { MissingClassData } from "./dev-events.js";
+import { createEngine, isConditionKey } from "./engine.js";
+import type { EngineTheme, ShorthandTable } from "./engine.js";
+import type { ClassNames, StyleObject, StyleObjectFor } from "./types.js";
 
 // css() skips a falsy argument, so `condition && styles` works.
-type CSSArgument = StyleObject | false | null | undefined;
+type CSSArgument<Style = StyleObject> = Style | false | null | undefined;
 
-export type CreateCSSOptions = {
+// The css() an app's barrel exports. Its style objects allow the "@" keys from the theme's media queries.
+export type CSSFunction<Theme> = (...args: CSSArgument<StyleObjectFor<Theme>>[]) => ClassNames;
+
+export type CSSFunctionOptions = {
+  // The app's theme. Its media queries name the "@" keys.
+  theme: EngineTheme;
   // The shorthand table entries the merge uses to drop the longhands a shorthand covers.
   shorthands: ShorthandTable;
   // Every class with a rule in generated.css. When given, css() throws in dev on a class that isn't in it.
@@ -17,8 +25,9 @@ export type CreateCSSOptions = {
 };
 
 // Returns a css() that merges its arguments and returns one class per condition and property. It writes no
-// CSS, because generated.css already has a rule for every class the build found.
-export function createCSS({ shorthands, classNames }: CreateCSSOptions): (...args: CSSArgument[]) => ClassNames {
+// CSS, because generated.css already has a rule for every class the build found. createCSS passes it the copies
+// of the virtual module, and tests pass their own.
+export function createCSSFunction({ theme, shorthands, classNames }: CSSFunctionOptions): (...args: CSSArgument[]) => ClassNames {
   const { generateAtomicRules } = createEngine(theme, shorthands);
 
   // If `key` is a shorthand, removes from `target` every longhand it covers, so the shorthand replaces the
@@ -78,7 +87,7 @@ export function createCSS({ shorthands, classNames }: CreateCSSOptions): (...arg
       const message = [
         `design-engine: class "${missing}" has no rule in the generated stylesheet.`,
         `  css(${call})`,
-        "  See \"Dynamic values\" in src/design-engine/README.md.",
+        "  See \"Dynamic values\" in the @thega/design-engine README.",
       ].join("\n");
       const error = new Error(message);
       // Sent before the throw, so the error shows in Vite's error overlay. See dev-events.ts.
@@ -107,13 +116,14 @@ export function refillRuntimeCopies(copies: RuntimeCopies, mod: { classNames: st
   Object.assign(copies.shorthands, mod.shorthands);
 }
 
-// The app's css() reads the class list and the shorthand entries from the plugin's virtual module. It keeps its
+// Every css() from createCSS reads the class list and the shorthand entries from the plugin's virtual module. It keeps its
 // own copies, so a dev update can refill them in place without making every module that imports css() reload.
 const runtimeShorthands: ShorthandTable = { ...shorthands };
 
 // The check runs only in dev. A production build replaces import.meta.env.DEV with false, so it drops the class
 // list. Vitest runs with DEV true in mode "test". The scanner skips test files, so the styles a
-// component test passes have no rule, and the check would throw. css.test.ts tests the check through createCSS.
+// component test passes have no rule, and the check would throw. css.test.ts tests the check through
+// createCSSFunction.
 const devClassNames = import.meta.env.DEV && import.meta.env.MODE !== "test" ? new Set(classNames) : undefined;
 
 if (import.meta.hot) {
@@ -126,4 +136,7 @@ if (import.meta.hot) {
   });
 }
 
-export const css = createCSS({ shorthands: runtimeShorthands, classNames: devClassNames });
+// Returns the app's css() for its theme. The app's barrel calls it once: `export const css = createCSS(theme)`.
+export function createCSS<Theme extends EngineTheme>(theme: Theme): CSSFunction<Theme> {
+  return createCSSFunction({ theme, shorthands: runtimeShorthands, classNames: devClassNames });
+}

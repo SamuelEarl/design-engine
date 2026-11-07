@@ -1,6 +1,5 @@
-import type { AtRule } from "csstype";
-import { colorVariables, serializeBoxShadow } from "../utils";
-import type { CSSProperties, Keyframes } from "../types";
+import { colorVariables, serializeBoxShadow } from "@thega/design-engine";
+import type { CSSProperties, FontFace, Keyframes } from "@thega/design-engine";
 
 
 // The raw colors. Only the color modes below use them. Components and style modules use theme.colors instead.
@@ -211,11 +210,11 @@ const inter = {
   fontStyle: "normal",
   fontWeight: "100 900",
   fontDisplay: "swap",
-} satisfies AtRule.FontFace;
+} satisfies FontFace;
 
 // Each entry becomes an @font-face rule. The unicodeRange values are copied from the package's index.css, so
 // the browser downloads a file only when the page uses its characters.
-const fontFaces: AtRule.FontFace[] = [
+const fontFaces: FontFace[] = [
   {
     ...inter,
     src: "url(@fontsource-variable/inter/files/inter-latin-wght-normal.woff2) format('woff2-variations')",

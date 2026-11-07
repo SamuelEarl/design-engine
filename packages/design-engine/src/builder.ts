@@ -1,11 +1,11 @@
 import type { AtRule } from "csstype";
-import { collectFontFaces, collectBaseRules, collectKeyframes, createEngine, serializeFontFaces, serializeBaseRules, serializeKeyframes } from "./engine";
-import type { DeclarationBlock, EngineTheme, KeyframesBlock, ShorthandTable } from "./engine";
-import type { BaseStyles, Keyframes, StyleObject } from "./types";
-import { buildShorthandTable, pickShorthands } from "./shorthands";
-import { colorVariableName } from "./utils";
-import { validate } from "./validator";
-import type { Declaration, FontFaceInput, SelectorInput, ValidationError } from "./validator";
+import { collectFontFaces, collectBaseRules, collectKeyframes, createEngine, serializeFontFaces, serializeBaseRules, serializeKeyframes } from "./engine.js";
+import type { DeclarationBlock, EngineTheme, KeyframesBlock, ShorthandTable } from "./engine.js";
+import type { BaseStyles, Keyframes, StyleObject } from "./types.js";
+import { buildShorthandTable, pickShorthands } from "./shorthands.js";
+import { colorVariableName } from "./utils.js";
+import { validate } from "./validator.js";
+import type { Declaration, FontFaceInput, SelectorInput, ValidationError } from "./validator.js";
 
 export type BuildInput = {
   // fontFaces become @font-face rules. The first name in each fontFamilies stack must be one of their

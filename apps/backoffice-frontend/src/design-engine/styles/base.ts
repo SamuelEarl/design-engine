@@ -1,5 +1,5 @@
 import { theme } from "./theme";
-import type { BaseStyles } from "../types";
+import type { BaseStyles } from "@thega/design-engine";
 
 const { colors, sizes } = theme;
 

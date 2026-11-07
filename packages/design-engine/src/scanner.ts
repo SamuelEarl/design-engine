@@ -1,9 +1,5 @@
 import ts from "typescript";
-import type { StyleObject } from "./types";
-
-// The theme file's path relative to the Vite root, as resolveImport returns it. The plugin loads it so files inside
-// the Design Engine can import `theme` from it.
-export const themeFile = "src/design-engine/styles/theme.ts";
+import type { StyleObject } from "./types.js";
 
 export type ScanInput = {
   source: string;
@@ -14,6 +10,10 @@ export type ScanInput = {
   modules: Record<string, Record<string, unknown>>;
   // Turns an import specifier into a path in the same form as the `modules` keys, or undefined for a package.
   resolveImport: (specifier: string, importer: string) => string | undefined;
+  // The app's theme file, in the same form as the `modules` keys, such as "src/design-engine/styles/theme.ts".
+  // The plugin loads it so files inside the Design Engine can import `theme` from it. Styles can't read its other
+  // exports.
+  themeFile: string;
 };
 
 export type ScannedStyle = {
@@ -50,7 +50,7 @@ type ObjectEntry = { key?: string; values: unknown[] };
 
 // Reads every css() call and cssOverrides attribute in a file and returns the style objects they can pass, with
 // where each one is written.
-export function scanFile({ source, file, modules, resolveImport }: ScanInput): ScanResult {
+export function scanFile({ source, file, modules, resolveImport, themeFile }: ScanInput): ScanResult {
   const sourceFile = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, scriptKind(file));
   const styles: ScannedStyle[] = [];
   const errors: string[] = [];

@@ -1,16 +1,16 @@
-import { dirname, matchesGlob, relative, resolve, sep } from "node:path";
-import { globSync, readFileSync, statSync, writeFileSync, existsSync } from "node:fs";
+import { dirname, isAbsolute, matchesGlob, relative, resolve, sep } from "node:path";
+import { globSync, mkdirSync, readFileSync, statSync, writeFileSync, existsSync } from "node:fs";
 import { runnerImport } from "vite";
 import type { ErrorPayload, Plugin, ResolvedConfig, ViteDevServer } from "vite";
-import { colorModes, theme } from "./styles/theme";
-import { base } from "./styles/base";
-import { buildCSS, buildRuntimeData } from "./builder";
-import type { RuntimeData } from "./builder";
-import { isConditionKey } from "./engine";
-import { scanFile, themeFile } from "./scanner";
-import { missingClassEvent } from "./dev-events";
-import type { MissingClassData } from "./dev-events";
-import type { StyleObject } from "./types";
+import { buildCSS, buildRuntimeData } from "./builder.js";
+import type { BuildInput, RuntimeData } from "./builder.js";
+import { defaultDesignEngineDirectory } from "./config.js";
+import type { DesignEngineConfig } from "./config.js";
+import { isConditionKey } from "./engine.js";
+import { scanFile } from "./scanner.js";
+import { missingClassEvent } from "./dev-events.js";
+import type { MissingClassData } from "./dev-events.js";
+import type { StyleObject } from "./types.js";
 
 // An object is a style if it has a CSS property with a string value, or a ":" or "@" key.
 // Any other object is a group of styles, such as elementSizes.
@@ -44,58 +44,140 @@ export function collectStyles(exports: Record<string, unknown>, file: string): R
   return styles;
 }
 
-// The Design Engine files the scanner reads imports from. Files outside the engine import `theme` and
-// `elementStyles` from the entry point, and files inside it import `theme` from theme.ts.
-const engineFiles = ["src/design-engine/index.ts", themeFile];
+// A path relative to the app root with "/" separators on every platform, such as "src/App.tsx". The scanner's keys
+// and errors use these paths, so they match on Windows too. Vite and node:fs use absolute paths, which stay plain
+// strings, so the type catches an absolute path passed where a root path belongs.
+type RootPath = string & { readonly __brand: "RootPath" };
 
-// Imports every style module that matches the glob, and the Design Engine files. runnerImport transforms
-// the TypeScript and resolves extensionless imports such as "./styles/theme". It starts a new module runner on each
-// call, so a dev rebuild always sees the saved file. Returns each module's exports keyed by its path relative to
-// the root, the styles collected from the style modules, and the absolute paths of the files the modules import,
-// so the dev watcher knows which saves change the CSS.
+// Takes a path that is already relative to the root, such as a globSync result.
+function toPosixPath(path: string): RootPath {
+  return path.split(sep).join("/") as RootPath;
+}
+
+// Takes an absolute path.
+function toRootPath(root: string, path: string): RootPath {
+  return toPosixPath(relative(root, path));
+}
+
+// The files in the app's Design Engine folder. The plugin reads the theme and base from them and writes
+// generated.css into css/.
+type EngineFolder = {
+  index: RootPath;
+  themeFile: RootPath;
+  baseFile: RootPath;
+  generatedCSSFile: RootPath;
+};
+
+// Imports a file from the app with the app's aliases. runnerImport transforms the TypeScript and resolves
+// extensionless imports such as "./styles/theme". It starts a new module runner on each call, so a dev rebuild
+// always sees the saved file. It resolves its own config with configFile false, so it never loads vite.config.ts.
+function importAppModule(config: ResolvedConfig, file: RootPath) {
+  return runnerImport<Record<string, unknown>>(resolve(config.root, file), {
+    root: config.root,
+    resolve: { alias: config.resolve.alias },
+    logLevel: "silent",
+    plugins: [emptyRuntimeModulePlugin],
+  });
+}
+
+// Imports every style module that matches the globs, and the app's Design Engine files. Returns the theme and
+// base, each module's exports keyed by its path relative to the root, the styles collected from the style modules,
+// and the absolute paths of the loaded files and the files they import, so the dev watcher knows which saves
+// change the CSS.
 async function loadStyleModules(
   config: ResolvedConfig,
-  styleModulesGlob: string,
-): Promise<{
+  styleModulesGlobs: string[],
+  folder: EngineFolder,
+): Promise<Pick<BuildInput, "theme" | "colorModes" | "base"> & {
   modules: Record<string, Record<string, unknown>>;
   styles: Record<string, StyleObject>;
   dependencies: string[];
 }> {
-  // Sorted, so the styles keep the same order on every build. Posix paths, so the `modules` keys match the paths
-  // the import resolver returns.
-  const files = globSync(styleModulesGlob, { cwd: config.root }).map(toPosixPath).sort();
-  const load = (files: string[]) => Promise.all(files.map(async (file) => {
-    const { module, dependencies } = await runnerImport<Record<string, unknown>>(resolve(config.root, file), {
-      root: config.root,
-      resolve: { alias: config.resolve.alias },
-      logLevel: "silent",
-      plugins: [emptyRuntimeModulePlugin],
-    });
+  // Sorted and deduplicated, so the styles keep the same order on every build. Posix paths, so the `modules` keys
+  // match the paths the import resolver returns.
+  const files = [...new Set(styleModulesGlobs.flatMap((glob) => globSync(glob, { cwd: config.root })).map(toPosixPath))].sort();
+  const load = async (file: RootPath) => {
+    const { module, dependencies } = await importAppModule(config, file);
     return { file, module, dependencies };
-  }));
-  const [engine, styleModules] = await Promise.all([load(engineFiles), load(files)]);
-  const loaded = [...engine, ...styleModules];
+  };
+  const [index, theme, base, styleModules] = await Promise.all([
+    load(folder.index),
+    load(folder.themeFile),
+    load(folder.baseFile),
+    Promise.all(files.map(load)),
+  ]);
+  // The scanner reads imports from the index and theme files. Files outside the engine folder import `theme` and
+  // `elementStyles` from the index, and files inside it import `theme` from theme.ts.
+  const scannable = [index, theme, ...styleModules];
+  const loaded = [...scannable, base];
   return {
-    modules: Object.fromEntries(loaded.map(({ file, module }) => [file, module])),
+    theme: theme.module.theme as BuildInput["theme"],
+    colorModes: theme.module.colorModes as BuildInput["colorModes"],
+    base: base.module.base as BuildInput["base"],
+    modules: Object.fromEntries(scannable.map(({ file, module }) => [file, module])),
     styles: Object.assign({}, ...styleModules.map(({ file, module }) => collectStyles(module, file))),
-    dependencies: loaded.flatMap((m) => m.dependencies),
+    dependencies: loaded.flatMap((m) => [resolve(config.root, m.file), ...m.dependencies]),
   };
 }
 
-// Paths relative to the root use "/" on every platform, so the scanner's keys and errors match on Windows too.
-function toPosixPath(path: string): string {
-  return path.split(sep).join("/");
+// The name of the config file in the app root, next to vite.config.ts.
+const configFileName = "design-engine.config.ts" as RootPath;
+
+function isFile(path: string): boolean {
+  return statSync(path, { throwIfNoEntry: false })?.isFile() ?? false;
 }
 
-function toRootPath(root: string, path: string): string {
-  return toPosixPath(relative(root, path));
+function isDirectory(path: string): boolean {
+  return statSync(path, { throwIfNoEntry: false })?.isDirectory() ?? false;
+}
+
+// Reads designEngineDirectory from the app's design-engine.config.ts, or the default when there is no config.
+async function loadDesignEngineDirectory(config: ResolvedConfig): Promise<string> {
+  if (!isFile(resolve(config.root, configFileName))) return defaultDesignEngineDirectory;
+  const { module } = await importAppModule(config, configFileName);
+  const settings = (module.default ?? {}) as DesignEngineConfig;
+  return settings.designEngineDirectory ?? defaultDesignEngineDirectory;
+}
+
+// Checks the folder and the files the plugin needs, and returns their paths. Throws a clear error for a missing
+// folder or file, because a wrong designEngineDirectory would otherwise fail later with an unrelated import error.
+function resolveEngineFolder(root: string, directory: string): EngineFolder {
+  if (directory.startsWith("/") || isAbsolute(directory)) {
+    throw new Error(
+      `design-engine: designEngineDirectory "${directory}" must be relative to the app root, with no leading `
+      + `slash, such as "${defaultDesignEngineDirectory}".`,
+    );
+  }
+  const dir = toPosixPath(relative(root, resolve(root, directory)));
+  if (!isDirectory(resolve(root, dir))) {
+    throw new Error(
+      `design-engine: the Design Engine folder "${directory}" doesn't exist. Set designEngineDirectory in `
+      + `${configFileName} to the folder that holds index.ts, css/, and styles/, relative to the app root.`,
+    );
+  }
+  const inFolder = (file: string) => `${dir}/${file}` as RootPath;
+  const folder: EngineFolder = {
+    index: inFolder("index.ts"),
+    themeFile: inFolder("styles/theme.ts"),
+    baseFile: inFolder("styles/base.ts"),
+    generatedCSSFile: inFolder("css/generated.css"),
+  };
+  for (const file of [folder.index, folder.themeFile, folder.baseFile]) {
+    if (!isFile(resolve(root, file))) {
+      throw new Error(
+        `design-engine: "${file}" doesn't exist. The Design Engine folder needs index.ts, styles/theme.ts, `
+        + "and styles/base.ts.",
+      );
+    }
+  }
+  return folder;
 }
 
 // Resolves an import specifier the way Vite would for the scanner: Vite's aliases, then relative paths, then the
 // extensions and index files TypeScript allows without an extension. Returns the path relative to the root, or
 // undefined for a package import. It uses statSync rather than existsSync, so "./design-engine" finds the index
 // file and not the folder.
-function createImportResolver(config: ResolvedConfig): (specifier: string, importer: string) => string | undefined {
+function createImportResolver(config: ResolvedConfig): (specifier: string, importer: string) => RootPath | undefined {
   return (specifier, importer) => {
     let path: string | undefined;
     for (const { find, replacement } of config.resolve.alias) {
@@ -107,8 +189,8 @@ function createImportResolver(config: ResolvedConfig): (specifier: string, impor
     if (path === undefined && specifier.startsWith(".")) path = resolve(dirname(resolve(config.root, importer)), specifier);
     if (path === undefined) return undefined;
     const candidates = [path, `${path}.ts`, `${path}.tsx`, `${path}/index.ts`, `${path}/index.tsx`];
-    const found = candidates.find((candidate) => statSync(candidate, { throwIfNoEntry: false })?.isFile());
-    return found && toRootPath(config.root, found);
+    const found = candidates.find(isFile);
+    return found === undefined ? undefined : toRootPath(config.root, found);
   };
 }
 
@@ -116,15 +198,16 @@ function createImportResolver(config: ResolvedConfig): (specifier: string, impor
 // Throws one error that lists every scan error in every file.
 function scanSources(
   config: ResolvedConfig,
-  files: string[],
+  files: RootPath[],
   modules: Record<string, Record<string, unknown>>,
+  themeFile: RootPath,
 ): Record<string, StyleObject> {
   const resolveImport = createImportResolver(config);
   const styles: Record<string, StyleObject> = {};
   const errors: string[] = [];
   for (const file of files) {
     const source = readFileSync(resolve(config.root, file), "utf-8");
-    const result = scanFile({ source, file, modules, resolveImport });
+    const result = scanFile({ source, file, modules, themeFile, resolveImport });
     errors.push(...result.errors);
     for (const { style, line, column } of result.styles) {
       // One argument can give several styles, such as both branches of a ternary.
@@ -160,9 +243,9 @@ function resolveRuntimeModuleId(id: string): string | undefined {
   if (id === runtimeModuleId) return resolvedRuntimeModuleId;
 }
 
-// index.ts imports css.ts, which imports the virtual module. runnerImport doesn't run this plugin, so it gets an
-// empty virtual module. The scanner reads only `theme` and `elementStyles` from index.ts, so the build never
-// calls that css().
+// The app's index.ts imports the package's css.ts, which imports the virtual module. runnerImport doesn't run this
+// plugin, so it gets an empty virtual module. The scanner reads only `theme` and `elementStyles` from index.ts, so
+// the build never calls that css().
 const emptyRuntimeModulePlugin: Plugin = {
   name: "design-engine:empty-runtime-module",
   resolveId: resolveRuntimeModuleId,
@@ -170,6 +253,11 @@ const emptyRuntimeModulePlugin: Plugin = {
     if (id === resolvedRuntimeModuleId) return emptyRuntimeModule;
   },
 };
+
+// The error Vite's overlay shows. A build error has no useful stack, because it lists problems in the app's files.
+function overlayError(message: string, stack = ""): ErrorPayload["err"] {
+  return { message, stack, plugin: "design-engine" };
+}
 
 // Skips the write when the text is the same, so a dev start doesn't make Vite reload the modules that import
 // the file.
@@ -179,8 +267,9 @@ function writeIfChanged(path: string, text: string): void {
 }
 
 export type DesignEngineOptions = {
-  // A glob, relative to the Vite root. Every file that matches is a style module.
-  styleModulesGlob?: string;
+  // Globs, relative to the Vite root. Every file that matches is a style module. Defaults to "src/**/*.styles.ts"
+  // and the *.styles.ts files in the Design Engine folder, which can sit outside src.
+  styleModulesGlob?: string | string[];
   // A glob, relative to the Vite root. The scanner reads css() calls and cssOverrides attributes in every file
   // that matches, unless it also matches a sourceExclude glob.
   sourceGlob?: string;
@@ -189,12 +278,15 @@ export type DesignEngineOptions = {
 };
 
 export function designEnginePlugin({
-  styleModulesGlob = "src/**/*.styles.ts",
+  styleModulesGlob,
   sourceGlob = "src/**/*.{ts,tsx}",
   sourceExclude = ["**/*.test.{ts,tsx}", "**/*.test-d.ts", "**/*.d.ts", "**/*.fixture.{ts,tsx}"],
 }: DesignEngineOptions = {}): Plugin {
   let config: ResolvedConfig;
-  let outPath: string;
+  let folder: EngineFolder;
+  // folder.generatedCSSFile as an absolute path, for node:fs.
+  let generatedCSSPath: string;
+  let styleModulesGlobs: string[];
   let devServer: ViteDevServer | undefined;
   // The last dev build error. Each browser that connects gets it, so the overlay shows it after a reload.
   let lastError: ErrorPayload["err"] | undefined;
@@ -210,24 +302,26 @@ export function designEnginePlugin({
   // the files on disk, so the save that fixes the build reloads the page.
   let heldBackUpdate = false;
 
-  function isStyleModule(file: string): boolean {
-    return matchesGlob(relative(config.root, file), styleModulesGlob);
+  function isStyleModule(file: RootPath): boolean {
+    return styleModulesGlobs.some((glob) => matchesGlob(file, glob));
   }
 
-  // Takes a path relative to the root.
-  function isScanned(file: string): boolean {
+  function isScanned(file: RootPath): boolean {
     return matchesGlob(file, sourceGlob) && !sourceExclude.some((glob) => matchesGlob(file, glob));
   }
 
   // In `pnpm build` and `pnpm test` an error throws and fails the run. In `pnpm dev` it goes to the
   // terminal and Vite's error overlay instead, so the server stays up. Vitest runs with command "serve",
-  // so the mode check keeps tests failing. Saving theme.ts or base.ts restarts the server, because
-  // vite.config.ts imports them, so this runs in buildStart. Saving a style module only triggers the
-  // hotUpdate hook below.
+  // so the mode check keeps tests failing. It loads theme.ts and base.ts on every build, so saving them
+  // rebuilds through the hotUpdate hook below, like saving a style module.
   async function writeCSS(): Promise<void> {
     const build = ++buildCount;
     try {
-      const { modules, styles, dependencies } = await loadStyleModules(config, styleModulesGlob);
+      const { theme, colorModes, base, modules, styles, dependencies } = await loadStyleModules(
+        config,
+        styleModulesGlobs,
+        folder,
+      );
       if (build !== buildCount) return;
       // Set before buildCSS runs, so after a validation error, saving the fix in a dependency still rebuilds.
       styleDependencies = new Set(dependencies);
@@ -236,9 +330,9 @@ export function designEnginePlugin({
         .map(toPosixPath)
         .filter(isScanned)
         .sort();
-      const allStyles = { ...styles, ...scanSources(config, sources, modules) };
+      const allStyles = { ...styles, ...scanSources(config, sources, modules, folder.themeFile) };
       // Skips an unchanged write, so saving a file with no style changes doesn't send a CSS update.
-      writeIfChanged(outPath, buildCSS({ theme, colorModes, base, styles: allStyles }));
+      writeIfChanged(generatedCSSPath, buildCSS({ theme, colorModes, base, styles: allStyles }));
       runtimeModule = serializeRuntimeModule(buildRuntimeData({ theme, styles: allStyles }));
       lastError = undefined;
     }
@@ -246,26 +340,44 @@ export function designEnginePlugin({
       if (config.command === "build" || config.mode === "test") throw thrown;
       if (build !== buildCount) return;
       const message = thrown instanceof Error ? thrown.message : String(thrown);
-      lastError = { message, stack: "", plugin: "design-engine" };
+      lastError = overlayError(message);
       config.logger.error(message);
       devServer?.ws.send({ type: "error", err: lastError });
     }
   }
 
+  // Starts a build and makes it the one the virtual module's load waits for.
+  function rebuild(): Promise<void> {
+    latestBuild = writeCSS();
+    return latestBuild;
+  }
+
   return {
     name: "design-engine",
 
-    configResolved(resolvedConfig: ResolvedConfig) {
+    // The package is TypeScript source in the workspace, and it imports the virtual module, which only this plugin
+    // serves. So Vite must not pre-bundle it.
+    config() {
+      return { optimizeDeps: { exclude: ["@thega/design-engine"] } };
+    },
+
+    // Saving design-engine.config.ts takes a server restart, because the folder is read here.
+    async configResolved(resolvedConfig: ResolvedConfig) {
       config = resolvedConfig;
-      outPath = resolve(config.root, "src/design-engine/css/generated.css");
-      if (!existsSync(outPath)) {
-        writeFileSync(outPath, "/* generated */\n", "utf-8");
+      folder = resolveEngineFolder(config.root, await loadDesignEngineDirectory(config));
+      const dir = dirname(folder.index);
+      styleModulesGlobs = styleModulesGlob === undefined
+        ? ["src/**/*.styles.ts", `${dir}/**/*.styles.ts`]
+        : [styleModulesGlob].flat();
+      generatedCSSPath = resolve(config.root, folder.generatedCSSFile);
+      if (!isDirectory(dirname(generatedCSSPath))) mkdirSync(dirname(generatedCSSPath), { recursive: true });
+      if (!existsSync(generatedCSSPath)) {
+        writeFileSync(generatedCSSPath, "/* generated */\n", "utf-8");
       }
     },
 
     async buildStart() {
-      latestBuild = writeCSS();
-      await latestBuild;
+      await rebuild();
     },
 
     resolveId: resolveRuntimeModuleId,
@@ -289,7 +401,7 @@ export function designEnginePlugin({
           return;
         }
         config.logger.error(data.message);
-        client.send({ type: "error", err: { message: data.message, stack: data.stack, plugin: "design-engine" } });
+        client.send({ type: "error", err: overlayError(data.message, data.stack) });
       });
     },
 
@@ -301,10 +413,10 @@ export function designEnginePlugin({
     // write sends its own CSS-only update.
     async hotUpdate({ file, modules }) {
       if (this.environment.name !== "client") return;
-      if (!isStyleModule(file) && !styleDependencies.has(file) && !isScanned(toRootPath(config.root, file))) return;
+      const path = toRootPath(config.root, file);
+      if (!isStyleModule(path) && !styleDependencies.has(file) && !isScanned(path)) return;
       const before = runtimeModule;
-      latestBuild = writeCSS();
-      await latestBuild;
+      await rebuild();
       // writeCSS sent the build error to the overlay, and Vite's client clears the overlay on every update. So the
       // hook sends no update, and the browser keeps the last good code while the overlay shows the error.
       if (lastError) {

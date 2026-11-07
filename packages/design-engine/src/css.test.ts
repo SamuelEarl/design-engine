@@ -1,11 +1,15 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { createCSS, css as appCSS, refillRuntimeCopies } from "./css";
-import { buildShorthandTable } from "./shorthands";
-import type { StyleObject } from "./types";
+import { createCSS, createCSSFunction, refillRuntimeCopies } from "./css.js";
+import { buildShorthandTable } from "./shorthands.js";
+import type { StyleObject } from "./types.js";
+import { theme } from "../templates/styles/theme.js";
 
 // These tests use the full table, so they don't depend on which shorthands the app uses. They pass no class
 // list, so css() doesn't check classes.
-const css = createCSS({ shorthands: buildShorthandTable() });
+const css = createCSSFunction({ theme, shorthands: buildShorthandTable() });
+// The css() an app's barrel exports, which reads the virtual module.
+const appCSS = createCSS(theme);
 
 const classesOf = (classNames: string) => classNames.split(" ");
 
@@ -144,7 +148,7 @@ describe("css() output", () => {
 
 // In dev the exported css() gets the class list from the plugin's virtual module.
 describe("css() dev check", () => {
-  const checked = createCSS({ shorthands: buildShorthandTable(), classNames: new Set(["color_[red]", "width_[10px]"]) });
+  const checked = createCSSFunction({ theme, shorthands: buildShorthandTable(), classNames: new Set(["color_[red]", "width_[10px]"]) });
 
   it("returns the classes when every class has a rule", () => {
     expect(checked({ color: "red" }, { width: "10px" })).toBe("color_[red] width_[10px]");
@@ -166,7 +170,7 @@ describe("css() dev check", () => {
 describe("refillRuntimeCopies", () => {
   it("gives an existing css() the new class list and shorthand entries", () => {
     const copies = { shorthands: {}, classNames: new Set(["color_[red]"]) };
-    const live = createCSS(copies);
+    const live = createCSSFunction({ theme, ...copies });
     // The unchecked css() above gives the class name, whether or not the value is a theme token.
     const marginClass = css({ margin: "13px" });
     expect(() => live({ marginTop: "11px" }, { margin: "13px" })).toThrow("has no rule");

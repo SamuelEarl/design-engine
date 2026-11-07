@@ -1,5 +1,10 @@
 import { theme } from "./theme";
-import type { CSSProperties, StyleObject, Width } from "../types";
+import type { CSSProperties, StyleObjectFor } from "@thega/design-engine";
+
+type StyleObject = StyleObjectFor<typeof theme>;
+
+// The values of the Button and TextInput width prop. widthStyles below has a style for each one.
+export type Width = "auto" | "100%" | "fit-content";
 
 const { colors, sizes } = theme;
 

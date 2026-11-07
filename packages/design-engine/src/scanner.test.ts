@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { scanFile, themeFile } from "./scanner";
-import type { ScanInput } from "./scanner";
+import { scanFile } from "./scanner.js";
+import type { ScanInput } from "./scanner.js";
 
 // A small theme whose values differ from the app theme, so a test shows the value came from the theme.
 const theme = {
@@ -21,8 +21,11 @@ function resolveImport(specifier: string): string | undefined {
   return undefined;
 }
 
+// The app's theme file, as resolveImport returns it.
+const themeFile = "src/design-engine/styles/theme.ts";
+
 function scan(source: string, input: Partial<ScanInput> = {}) {
-  return scanFile({ source, file: "src/Test.tsx", modules, resolveImport, ...input });
+  return scanFile({ source, file: "src/Test.tsx", modules, resolveImport, themeFile, ...input });
 }
 
 // The style objects a scan found, without their positions.
@@ -150,7 +153,7 @@ describe("scanFile", () => {
     });
 
     it("keeps theme values that a helper such as serializeBoxShadow() built", async () => {
-      const { theme: appTheme } = await import("./styles/theme");
+      const { theme: appTheme } = await import("../templates/styles/theme.js");
       const source = `
         import { css, theme } from "@/design-engine";
         css({ boxShadow: theme.boxShadows.surface });

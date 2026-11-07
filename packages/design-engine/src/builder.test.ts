@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { buildCSS, buildRuntimeData } from "./builder";
-import { buildShorthandTable } from "./shorthands";
-import { colorModes as appColorModes, dark as appDark, light as appLight, theme as appTheme } from "./styles/theme";
-import { colorVariables } from "./utils";
-import { base as appBase } from "./styles/base";
+import { buildCSS, buildRuntimeData } from "./builder.js";
+import { buildShorthandTable } from "./shorthands.js";
+import { colorModes as appColorModes, dark as appDark, light as appLight, theme as appTheme } from "../templates/styles/theme.js";
+import { colorVariables } from "./utils.js";
+import { base as appBase } from "../templates/styles/base.js";
 
 // A small theme whose values differ from the app theme, so the output shows which theme was used.
 const theme = {

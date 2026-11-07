@@ -3,9 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { runnerImport, type ResolvedConfig, type ViteDevServer } from "vite";
 import { resolve } from "node:path";
 import { readFileSync, writeFileSync } from "node:fs";
-import { buildShorthandTable } from "./shorthands";
-import { dark, light, theme } from "./styles/theme";
-import { collectStyles, designEnginePlugin } from "./vite-plugin";
+import { buildShorthandTable } from "./shorthands.js";
+import { dark, light, theme } from "../templates/styles/theme.js";
+import { collectStyles, designEnginePlugin } from "./vite-plugin.js";
 
 // The plugin writes generated.css. The tests check what it does with errors and which files it writes, not the
 // file itself. globSync stays real, so the plugin finds real style modules. readFileSync returns "" for
@@ -26,24 +26,31 @@ vi.mock("vite", async (importOriginal) => {
   return { ...vite, runnerImport: vi.fn(vite.runnerImport) };
 });
 
-// The admin app root, so the plugin's glob and imports run against the real files.
-const root = resolve(import.meta.dirname, "../..");
-const outPath = resolve(root, "src/design-engine/css/generated.css");
-// Matches fixtures/bad.fixture.ts, whose styles all have invalid values. It also matches the app's real style modules,
-// because the plugin scans the real app, and the app's components import styles from them.
-const badModulesGlob = "{src/design-engine/fixtures/bad.fixture.ts,src/**/*.styles.ts}";
+// The fixture app root. Its design-engine.config.ts points at the package's templates, so the plugin's globs and
+// imports run against real files.
+const root = resolve(import.meta.dirname, "../test/app");
+const templates = resolve(import.meta.dirname, "../templates");
+const outPath = resolve(templates, "css/generated.css");
+// Matches fixtures/bad.fixture.ts, whose styles all have invalid values. It also matches the template style modules,
+// because the plugin scans the fixture app, and its components import styles from them.
+const badModulesGlob = ["src/fixtures/bad.fixture.ts", "src/**/*.styles.ts", "../../templates/**/*.styles.ts"];
 // No styleModulesGlob, so the plugin uses its default glob and finds the real style modules.
 const defaultGlob = {};
 // Scans one fixture source file. The default sourceExclude skips fixtures, so these options clear it.
 function scanFixture(name: string): Parameters<typeof designEnginePlugin>[0] {
-  return { sourceGlob: `src/design-engine/fixtures/${name}`, sourceExclude: [] };
+  return { sourceGlob: `src/fixtures/${name}`, sourceExclude: [] };
 }
 
 type WsHandler = (data: unknown, client: { send: (payload: unknown) => void }) => void;
 
 function fakeConfig(command: "serve" | "build", mode: string) {
-  // The "@" alias from vite.config.ts, in the array form Vite resolves it to.
-  const alias = [{ find: "@", replacement: resolve(root, "src") }];
+  // The aliases in the array form Vite resolves them to. The package alias stands in for the workspace link, and
+  // "@/design-engine" points at the templates, as the fixture app's folder.
+  const alias = [
+    { find: "@thega/design-engine", replacement: resolve(import.meta.dirname, "index.ts") },
+    { find: "@/design-engine", replacement: templates },
+    { find: "@", replacement: resolve(root, "src") },
+  ];
   return { command, mode, root, resolve: { alias }, logger: { error: vi.fn() } };
 }
 
@@ -70,7 +77,7 @@ async function startPlugin(
   options: Parameters<typeof designEnginePlugin>[0] = { styleModulesGlob: badModulesGlob },
 ): Promise<ReturnType<typeof designEnginePlugin>> {
   const plugin = designEnginePlugin(options);
-  (plugin.configResolved as (config: ResolvedConfig) => void)(config as unknown as ResolvedConfig);
+  await (plugin.configResolved as (config: ResolvedConfig) => Promise<void>)(config as unknown as ResolvedConfig);
   if (server) (plugin.configureServer as (server: ViteDevServer) => void)(server as unknown as ViteDevServer);
   await (plugin.buildStart as () => Promise<void>)();
   return plugin;
@@ -103,9 +110,9 @@ async function loadRuntimeModule(
   return { classNames: read("classNames"), shorthands: read("shorthands") };
 }
 
-// The text the plugin wrote to generated.css.
+// The text the plugin last wrote to generated.css.
 function generatedCSS(): string {
-  const call = vi.mocked(writeFileSync).mock.calls.find(([path]) => path === outPath);
+  const call = vi.mocked(writeFileSync).mock.calls.findLast(([path]) => path === outPath);
   return String(call?.[1]);
 }
 
@@ -182,7 +189,7 @@ describe("designEnginePlugin", () => {
       const plugin = await startPlugin(config, fakeServer());
       vi.clearAllMocks();
 
-      await hotUpdate(plugin, `${root}/src/design-engine/fixtures/bad.fixture.ts`, { type });
+      await hotUpdate(plugin, `${root}/src/fixtures/bad.fixture.ts`, { type });
 
       expect(config.logger.error).toHaveBeenCalledWith(expect.stringContaining("width: 10pxx"));
     });
@@ -192,7 +199,7 @@ describe("designEnginePlugin", () => {
       vi.clearAllMocks();
 
       // elements.styles.ts imports theme.ts.
-      await hotUpdate(plugin, `${root}/src/design-engine/styles/theme.ts`);
+      await hotUpdate(plugin, `${templates}/styles/theme.ts`);
 
       expect(writeFileSync).toHaveBeenCalledWith(outPath, expect.any(String), "utf-8");
     });
@@ -203,7 +210,7 @@ describe("designEnginePlugin", () => {
       const plugin = await startPlugin(config, fakeServer(), scanFixture("invalid-inline.fixture.tsx"));
       vi.clearAllMocks();
 
-      await hotUpdate(plugin, `${root}/src/design-engine/fixtures/invalid-inline.fixture.tsx`);
+      await hotUpdate(plugin, `${root}/src/fixtures/invalid-inline.fixture.tsx`);
 
       expect(config.logger.error).toHaveBeenCalledWith(expect.stringContaining("height: 5emm"));
     });
@@ -214,7 +221,7 @@ describe("designEnginePlugin", () => {
       const plugin = await startPlugin(fakeConfig("serve", "development"), server, scanFixture("invalid-inline.fixture.tsx"));
       vi.clearAllMocks();
 
-      const result = await hotUpdate(plugin, `${root}/src/design-engine/fixtures/invalid-inline.fixture.tsx`, {
+      const result = await hotUpdate(plugin, `${root}/src/fixtures/invalid-inline.fixture.tsx`, {
         modules: [{ id: "invalid-inline.fixture.tsx" }],
       });
 
@@ -230,7 +237,7 @@ describe("designEnginePlugin", () => {
       const fixture = "invalid-inline.fixture.tsx";
       const server = fakeServer();
       const plugin = await startPlugin(fakeConfig("serve", "development"), server, scanFixture(fixture));
-      const file = `${root}/src/design-engine/fixtures/${fixture}`;
+      const file = `${root}/src/fixtures/${fixture}`;
       await hotUpdate(plugin, file);
       vi.clearAllMocks();
       const realReadFileSync = vi.mocked(readFileSync).getMockImplementation()!;
@@ -289,12 +296,12 @@ describe("designEnginePlugin", () => {
       const realReadFileSync = vi.mocked(readFileSync).getMockImplementation()!;
       vi.mocked(readFileSync).mockImplementation(((path: string, ...rest: [BufferEncoding]) =>
         String(path).endsWith(fixture)
-          ? "import { css } from \"../css\";\nexport const Box = () => <div class={css({ width: \"12px\" })} />;\n"
+          ? "import { css } from \"@/design-engine\";\nexport const Box = () => <div class={css({ width: \"12px\" })} />;\n"
           : realReadFileSync(path, ...rest)) as typeof readFileSync);
 
       try {
         const appModule = { id: "theme-import.fixture.tsx" };
-        const result = await hotUpdate(plugin, `${root}/src/design-engine/fixtures/${fixture}`, { modules: [appModule] });
+        const result = await hotUpdate(plugin, `${root}/src/fixtures/${fixture}`, { modules: [appModule] });
 
         expect(result).toEqual([runtimeModuleNode, appModule]);
         const { classNames } = await loadRuntimeModule(plugin);
@@ -331,7 +338,9 @@ describe("designEnginePlugin", () => {
 
     it("waits for the build that is running", async () => {
       const plugin = designEnginePlugin(defaultGlob);
-      (plugin.configResolved as (config: ResolvedConfig) => void)(fakeConfig("serve", "test") as unknown as ResolvedConfig);
+      await (plugin.configResolved as (config: ResolvedConfig) => Promise<void>)(
+        fakeConfig("serve", "test") as unknown as ResolvedConfig,
+      );
       const build = (plugin.buildStart as () => Promise<void>)();
 
       const { classNames } = await loadRuntimeModule(plugin);
@@ -362,11 +371,11 @@ describe("designEnginePlugin", () => {
     it("validates every style in a module, and names the file and export in each error", async () => {
       const result = startPlugin(fakeConfig("serve", "test"));
 
-      await expect(result).rejects.toThrow("style \"src/design-engine/fixtures/bad.fixture.ts#badStyle\": width: 10pxx");
-      await expect(result).rejects.toThrow("style \"src/design-engine/fixtures/bad.fixture.ts#badGroup.md\": height: 5emm");
+      await expect(result).rejects.toThrow("style \"src/fixtures/bad.fixture.ts#badStyle\": width: 10pxx");
+      await expect(result).rejects.toThrow("style \"src/fixtures/bad.fixture.ts#badGroup.md\": height: 5emm");
     });
 
-    // The default glob is src/**/*.styles.ts, so elements.styles.ts needs no registration.
+    // The default globs cover the Design Engine folder, so elements.styles.ts needs no registration, even outside src.
     it("finds elements.styles.ts with the default glob and writes rules for a style with no condition keys", async () => {
       await startPlugin(fakeConfig("serve", "test"), undefined, defaultGlob);
 
@@ -387,7 +396,7 @@ describe("designEnginePlugin", () => {
       await expect(startPlugin(fakeConfig("build", "production"), undefined, scanFixture("dynamic.fixture.tsx")))
         .rejects.toThrow([
           "design-engine: can't resolve a style value at build time",
-          "  src/design-engine/fixtures/dynamic.fixture.tsx:8:28",
+          "  src/fixtures/dynamic.fixture.tsx:8:28",
           "  width: `${pct()}%`",
           "  The value depends on pct(), which is only known at runtime.",
           "  Fix: use a CSS variable set in `style`, or a lookup object.",
@@ -396,7 +405,7 @@ describe("designEnginePlugin", () => {
 
     it("validates inline styles, and names the file and position in each error", async () => {
       await expect(startPlugin(fakeConfig("build", "production"), undefined, scanFixture("invalid-inline.fixture.tsx")))
-        .rejects.toThrow("style \"src/design-engine/fixtures/invalid-inline.fixture.tsx:5:42\": height: 5emm");
+        .rejects.toThrow("style \"src/fixtures/invalid-inline.fixture.tsx:5:42\": height: 5emm");
     });
 
     it("resolves theme imported from the Design Engine's theme file, as a file inside the engine imports it", async () => {
@@ -409,15 +418,15 @@ describe("designEnginePlugin", () => {
       await expect(startPlugin(fakeConfig("build", "production"), undefined, scanFixture("palette-import.fixture.tsx")))
         .rejects.toThrow([
           "design-engine: use a color token from `theme.colors`",
-          "  src/design-engine/fixtures/palette-import.fixture.tsx:6:54",
+          "  src/fixtures/palette-import.fixture.tsx:6:54",
           "  palette",
-          "  palette reads `palette` from \"../styles/theme\", and styles can only read `theme` from theme.ts.",
+          "  palette reads `palette` from \"@/design-engine/styles/theme\", and styles can only read `theme` from theme.ts.",
         ].join("\n"));
     });
 
     // The plugin reads a style module's exports directly, so no css() call reads the raw color.
     it("fails pnpm build on a style module that exports a raw palette color", async () => {
-      const fixture = "src/design-engine/fixtures/palette-module.fixture.ts";
+      const fixture = "src/fixtures/palette-module.fixture.ts";
       await expect(startPlugin(fakeConfig("build", "production"), undefined, {
         ...scanFixture("palette-module.fixture.ts"),
         styleModulesGlob: fixture,
@@ -426,11 +435,11 @@ describe("designEnginePlugin", () => {
           "design-engine: use a color token from `theme.colors`",
           `  ${fixture}:4:10`,
           "  palette",
-          "  palette reads `palette` from \"../styles/theme\", and styles can only read `theme` from theme.ts.",
+          "  palette reads `palette` from \"@/design-engine/styles/theme\", and styles can only read `theme` from theme.ts.",
         ].join("\n"));
     });
 
-    it("scans the real app and writes rules for its inline styles and cssOverrides", async () => {
+    it("scans the app and writes rules for its inline styles and cssOverrides", async () => {
       await startPlugin(fakeConfig("serve", "test"), undefined, defaultGlob);
 
       // Only the mobile header in App.tsx sets this z-index.

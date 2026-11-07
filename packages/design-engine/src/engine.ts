@@ -1,5 +1,5 @@
 import type { AtRule } from "csstype";
-import { pseudoSelectors } from "./mappings";
+import { pseudoSelectors } from "./mappings.js";
 
 // The parts of a theme the engine reads. Other top-level groups (borders, boxShadows, ...)
 // only feed the token map, so any extra keys are allowed.
