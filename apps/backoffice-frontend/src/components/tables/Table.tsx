@@ -182,7 +182,7 @@ const stickyHeaderCellStyles = {
   position: "sticky",
   top: "0",
   zIndex: "1",
-  backgroundColor: theme.colors.surfaceBackgroundColor,
+  backgroundColor: theme.colors.canvasBackgroundColor,
 } satisfies StyleObject;
 
 export type TableHeaderCellProps = Omit<ComponentProps<"th">, "class" | "scope" | "align"> &

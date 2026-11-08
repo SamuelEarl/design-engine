@@ -217,6 +217,39 @@ Changing the sort or the rows per page goes back to the first page. If the page 
 
 The rows then scroll inside the card under a pinned header, the pagination footer stays in view, and the page itself doesn't scroll. Don't use `"fill-page"` here. The card's top border adds 1px, so the page would scroll by 1px.
 
+#### Loading and errors
+
+The card body holds the page's `<Errored>` and `<Loading>` boundaries, so the heading stays while the children load or fail. A page doesn't add its own.
+
+| Prop | Default | Shows |
+|------|---------|-------|
+| `loadingFallback` | `<p>Loading…</p>` | While the children wait for their first data. Later refreshes keep the content on screen. |
+| `errorFallback` | "Something went wrong." with a Retry button | `(error, retry) => JSX.Element`, when the children throw, for example when a fetch fails. `error` is an accessor and `retry` loads the children again. It renders in a `role="alert"` container. |
+
+#### A toolbar above the table
+
+`cards/CardPage.styles.ts` has the styles for a toolbar row between the heading and the table, as on /products and /services:
+
+```tsx
+import {
+  tableAreaStyles, toolbarLayoutStyles, toolbarStyles, toolbarTextStyles,
+} from "@/components/cards/CardPage.styles";
+
+<CardPage title="Services" loadingFallback={<p>Checking services…</p>}>
+  <div class={css(toolbarLayoutStyles)}>
+    <div class={css(toolbarStyles)}>
+      <p class={css(toolbarTextStyles)}>checked {secondsAgo()}s ago</p>
+      <Button size="xs" onClick={refresh}>Refresh</Button>
+    </div>
+    <div class={css(tableAreaStyles)}>
+      <DataTable height="100%" /* … */ />
+    </div>
+  </div>
+</CardPage>
+```
+
+`toolbarLayoutStyles` fills the card body. `tableAreaStyles` gives the table the height left under the toolbar.
+
 <br />
 
 ## Density
