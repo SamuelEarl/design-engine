@@ -236,6 +236,14 @@ describe("Table primitives", () => {
 
       expect(calls.rowsPerPage).toEqual([50]);
     });
+
+    test("a rows per page that isn't one of the choices joins them, so the select shows it", () => {
+      const { getByLabelText } = renderPagination({ page: 0, count: 240, rowsPerPage: 10 });
+
+      const select = getByLabelText("Rows per page") as HTMLSelectElement;
+      expect([...select.options].map((option) => option.value)).toEqual(["10", "25", "50", "100"]);
+      expect(select.value).toBe("10");
+    });
   });
 
   describe("<TableContainer />", () => {

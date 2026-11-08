@@ -330,6 +330,11 @@ export function TablePagination(props: TablePaginationProps) {
   const lastRow = () => Math.min(props.count, (props.page + 1) * props.rowsPerPage);
   const isFirstPage = () => props.page <= 0;
   const isLastPage = () => (props.page + 1) * props.rowsPerPage >= props.count;
+  // The current rows per page joins the choices when it isn't one of them, so the select always shows the real value.
+  const options = () => {
+    const choices: readonly number[] = props.rowsPerPageOptions ?? defaultRowsPerPageOptions;
+    return choices.includes(props.rowsPerPage) ? choices : [...choices, props.rowsPerPage].sort((a, b) => a - b);
+  };
 
   return (
     <div {...rest} class={css(paginationStyles, props.cssOverrides)}>
@@ -340,7 +345,7 @@ export function TablePagination(props: TablePaginationProps) {
           class={css(selectStyles)}
           onChange={(event) => props.onRowsPerPageChange(Number(event.currentTarget.value))}
         >
-          <For each={props.rowsPerPageOptions ?? defaultRowsPerPageOptions}>
+          <For each={options()}>
             {(option) => (
               <option value={option} selected={option === props.rowsPerPage}>
                 {option}

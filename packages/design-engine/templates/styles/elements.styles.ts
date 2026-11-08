@@ -9,11 +9,34 @@ export type Width = "auto" | "100%" | "fit-content";
 const { colors, sizes } = theme;
 
 
+// Hides an element on screen but keeps it for screen readers.
+export const visuallyHiddenStyles = {
+  position: "absolute",
+  width: "1px",
+  height: "1px",
+  padding: "0",
+  margin: "-1px",
+  overflow: "hidden",
+  clip: "rect(0, 0, 0, 0)",
+  whiteSpace: "nowrap",
+  borderWidth: "0",
+} satisfies CSSProperties;
+
+
 export const disabledStyles = {
   backgroundColor: colors.disabledBackgroundColor,
   borderColor: colors.disabledBorderColor,
   color: colors.disabledTextColor,
   pointerEvents: "none",
+} satisfies CSSProperties;
+
+
+// The focus ring for controls that have no border or background of their own, such as a button that looks like text.
+// Use it as the value of a ":focus-visible" key, so only keyboard users see it.
+export const focusVisibleStyles = {
+  outline: theme.outlines.primaryOutline,
+  outlineOffset: theme.outlines.outlineOffset,
+  borderRadius: theme.borders.borderRadius,
 } satisfies CSSProperties;
 
 

@@ -238,14 +238,14 @@ describe("<DataTable />", () => {
     test("a row checkbox toggles that row's selection by id", () => {
       const { selection, checkbox } = renderSelectable();
 
-      fireEvent.click(checkbox("Select row 1002"));
+      fireEvent.click(checkbox("Select #1002"));
       flush();
 
       expect(selection.ids).toEqual(["1002"]);
-      expect(checkbox("Select row 1002").checked).toBe(true);
-      expect(checkbox("Select row 1001").checked).toBe(false);
+      expect(checkbox("Select #1002").checked).toBe(true);
+      expect(checkbox("Select #1001").checked).toBe(false);
 
-      fireEvent.click(checkbox("Select row 1002"));
+      fireEvent.click(checkbox("Select #1002"));
       flush();
 
       expect(selection.ids).toEqual([]);
@@ -268,7 +268,7 @@ describe("<DataTable />", () => {
     test("the header checkbox shows indeterminate while only some rows are selected", () => {
       const { checkbox } = renderSelectable();
 
-      fireEvent.click(checkbox("Select row 1001"));
+      fireEvent.click(checkbox("Select #1001"));
       flush();
 
       expect(checkbox("Select all rows").indeterminate).toBe(true);
@@ -279,12 +279,29 @@ describe("<DataTable />", () => {
       const { getByRole, checkbox } = renderSelectable();
       const highlighted = css({ backgroundColor: theme.colors.canvasBackgroundColor });
 
-      fireEvent.click(checkbox("Select row 1003"));
+      fireEvent.click(checkbox("Select #1003"));
       flush();
 
       const rowOf = (name: string) => getByRole("rowheader", { name }).closest("tr")!;
       expect(rowOf("#1003").className.split(" ")).toContain(highlighted);
       expect(rowOf("#1001").className.split(" ")).not.toContain(highlighted);
+    });
+
+    test("a row checkbox is named after its row header, or after the row id without one", () => {
+      const { checkbox } = renderSelectable();
+      expect(checkbox("Select #1001")).toBeInTheDocument();
+      cleanup();
+
+      const { getByRole } = render(() => (
+        <DataTable
+          aria-label="Orders"
+          columns={columns.map((column) => ({ ...column, rowHeader: false }))}
+          rows={orders}
+          getRowId={(order) => order.id}
+          selection={createRowSelection()}
+        />
+      ));
+      expect(getByRole("checkbox", { name: "Select row 1001" })).toBeInTheDocument();
     });
 
     // A store keyed by id, so each row reads only its own key. With 50 rows a regression to one shared read
@@ -308,7 +325,7 @@ describe("<DataTable />", () => {
 
       const { artifact } = await captureArtifact(
         () => {
-          fireEvent.click(screen.getByRole("checkbox", { name: "Select row 2025" }));
+          fireEvent.click(screen.getByRole("checkbox", { name: "Select #2025" }));
         },
         { scenario: "data-table-toggle-row" },
       );
@@ -326,7 +343,7 @@ describe("<DataTable />", () => {
       const { getByText, checkbox } = renderSelectable({ onRowClick: (order) => clicked.push(order.id) });
 
       fireEvent.click(getByText("Ada"));
-      fireEvent.click(checkbox("Select row 1001"));
+      fireEvent.click(checkbox("Select #1001"));
 
       expect(clicked).toEqual(["1002"]);
     });
@@ -465,7 +482,7 @@ describe("<DataTable />", () => {
     test("changing the page, the rows per page or the sort clears the selection", () => {
       const { getByRole, getByLabelText, selection } = renderPaged({ selectable: true });
       const selectRow = (id: string) => {
-        fireEvent.click(getByRole("checkbox", { name: `Select row ${id}` }));
+        fireEvent.click(getByRole("checkbox", { name: `Select #${id}` }));
         flush();
         expect(selection.ids).toEqual([id]);
       };

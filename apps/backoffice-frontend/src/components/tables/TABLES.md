@@ -140,6 +140,8 @@ const selection = createRowSelection();
 
 The header checkbox selects or clears the rows on screen. It shows a dash (indeterminate) when only some of them are selected. Selected rows are highlighted.
 
+Each row's checkbox is named after the row's `rowHeader` cell, such as "Select #1001", so screen readers say which row it selects. Without a `rowHeader` column it falls back to the row id ("Select row 1001"), so give one column `rowHeader: true` when you add a selection.
+
 With pagination, changing the page, the rows per page or the sort **clears the selection**. That way every selected row is always on screen, and a bulk action never reaches rows the user can't see. Without pagination, sorting keeps the selection, because every row stays on screen.
 
 The selection is a store keyed by id, so toggling one row re-runs only that row and the header checkbox, however many rows there are. `DataTable.test.tsx` checks this with a re-run budget.
@@ -181,7 +183,7 @@ You can also build the object by hand from your own signals. It has these fields
 | `rowsPerPage` | `number` | Rows on each page |
 | `onPageChange` | `(page: number) => void` | Called with the new page |
 | `onRowsPerPageChange` | `(rowsPerPage: number) => void` | Called with the new page size |
-| `rowsPerPageOptions` | `readonly number[]` | The choices in the "Rows per page" select. Defaults to `[25, 50, 100]`. |
+| `rowsPerPageOptions` | `readonly number[]` | The choices in the "Rows per page" select. Defaults to `[25, 50, 100]`. If `rowsPerPage` isn't one of them, it is added, so the select always shows the real value. |
 | `rowCount` | `number` | The total number of rows on the server. See below. |
 
 There are two modes:

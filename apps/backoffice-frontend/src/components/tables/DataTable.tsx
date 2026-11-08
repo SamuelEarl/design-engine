@@ -1,4 +1,4 @@
-import { createMemo, createSignal, createStore, For, Show } from "solid-js";
+import { createMemo, createSignal, createStore, createUniqueId, For, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { css, theme, type StyleObject } from "@/design-engine";
 import { Checkbox } from "@/components/checkboxes/Checkbox";
@@ -334,6 +334,14 @@ type DataTableRowProps<T> = {
 function DataTableRow<T>(props: DataTableRowProps<T>) {
   const isSelected = () => props.selection?.isSelected(props.id) ?? false;
 
+  // The checkbox is named after the row's header cell, such as "Select #1001", so screen readers say which row it
+  // selects. Its aria-labelledby lists itself first, which reads its own aria-label ("Select"), then the header cell.
+  // Without a rowHeader column it falls back to the row id.
+  const baseId = createUniqueId();
+  const checkboxId = `${baseId}-select`;
+  const headerId = `${baseId}-header`;
+  const rowHeaderColumn = () => props.columns.find((column) => column.rowHeader);
+
   const onClick = (event: MouseEvent) => {
     if ((event.target as Element).closest(interactiveSelector)) return;
     props.onRowClick?.(props.row);
@@ -350,7 +358,9 @@ function DataTableRow<T>(props: DataTableRowProps<T>) {
         {(selection) => (
           <TableCell cssOverrides={checkboxCellStyles}>
             <Checkbox
-              aria-label={`Select row ${props.id}`}
+              id={checkboxId}
+              aria-label={rowHeaderColumn() ? "Select" : `Select row ${props.id}`}
+              aria-labelledby={rowHeaderColumn() ? `${checkboxId} ${headerId}` : undefined}
               checked={isSelected()}
               onChange={(event) => selection().set([props.id], event.currentTarget.checked)}
             />
@@ -361,7 +371,12 @@ function DataTableRow<T>(props: DataTableRowProps<T>) {
         {(column) =>
           column.rowHeader ? (
             // Normal weight, so the row header reads like data.
-            <TableHeaderCell scope="row" align={column.align} cssOverrides={{ fontWeight: "normal" }}>
+            <TableHeaderCell
+              id={column === rowHeaderColumn() ? headerId : undefined}
+              scope="row"
+              align={column.align}
+              cssOverrides={{ fontWeight: "normal" }}
+            >
               {column.cell(props.row)}
             </TableHeaderCell>
           ) : (
