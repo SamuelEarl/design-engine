@@ -31,6 +31,15 @@ export const disabledStyles = {
 } satisfies CSSProperties;
 
 
+// The focus ring for controls that have no border or background of their own, such as a button that looks like text.
+// Use it as the value of a ":focus-visible" key, so only keyboard users see it.
+export const focusVisibleStyles = {
+  outline: theme.outlines.primaryOutline,
+  outlineOffset: theme.outlines.outlineOffset,
+  borderRadius: theme.borders.borderRadius,
+} satisfies CSSProperties;
+
+
 export const fieldStyles = {
   backgroundColor: colors.fieldBackgroundColor,
   color: colors.fieldTextColor,

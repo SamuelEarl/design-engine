@@ -44,12 +44,13 @@ describe("<DataTable />", () => {
     ]);
   });
 
-  test("a rowHeader column renders <th scope=row>, and align reaches the cells", () => {
+  test("a rowHeader column renders normal-weight <th scope=row>, and align reaches the cells", () => {
     const { getAllByRole, getByText } = render(() => (
       <DataTable aria-label="Orders" columns={columns} rows={orders} getRowId={(order) => order.id} />
     ));
 
     expect(getAllByRole("rowheader").map((th) => th.getAttribute("scope"))).toEqual(["row", "row", "row"]);
+    expect(getAllByRole("rowheader")[0].className.split(" ")).toContain(css({ fontWeight: "normal" }));
     expect(getByText("$20.00").className.split(" ")).toContain(css({ textAlign: "right" }));
     expect(getByText("Total").className.split(" ")).toContain(css({ textAlign: "right" }));
   });

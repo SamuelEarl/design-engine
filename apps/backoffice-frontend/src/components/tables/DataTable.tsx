@@ -360,7 +360,8 @@ function DataTableRow<T>(props: DataTableRowProps<T>) {
       <For each={props.columns}>
         {(column) =>
           column.rowHeader ? (
-            <TableHeaderCell scope="row" align={column.align}>
+            // Normal weight, so the row header reads like data.
+            <TableHeaderCell scope="row" align={column.align} cssOverrides={{ fontWeight: "normal" }}>
               {column.cell(props.row)}
             </TableHeaderCell>
           ) : (

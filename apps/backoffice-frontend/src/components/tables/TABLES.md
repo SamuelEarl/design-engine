@@ -65,7 +65,7 @@ Each `Column<T>` has a unique `id`, a `header`, and a `cell` function that rende
 | `header` | `JSX.Element` | The column heading |
 | `cell` | `(row: T) => JSX.Element` | The cell content for one row |
 | `align` | `"left" \| "right" \| "center"` | Defaults to `"left"`. Use `"right"` for numbers, such as totals, so their digits line up. |
-| `rowHeader` | `boolean` | Renders the column's cells as `<th scope="row">`, so screen readers use them to name each row. Give one column per table `rowHeader`, usually the first. |
+| `rowHeader` | `boolean` | Renders the column's cells as `<th scope="row">`, so screen readers use them to name each row. They keep the normal text weight. Give one column per table `rowHeader`, usually the first. |
 | `sortValue` | `(row: T) => string \| number` | Makes the column sortable in the browser, by this value |
 | `sortable` | `boolean` | Makes the column sortable without a `sortValue`. The table only calls `onSortChange`, and the page orders the rows, for example on the server. |
 | `width` | `string` | A CSS width for the column. See [Column widths](#column-widths). |
@@ -295,7 +295,7 @@ import {
 |-----------|---------|------------------------------|
 | `TableContainer` | `<div>` | `height` (`"fill-page"` or a CSS height), `stickyHeader` (defaults to `true`). The scroll box: it scrolls within its height, and horizontally when the table is wider. |
 | `Table` | `<table>` | `density` (`"default"` or `"compact"`), shared with every cell |
-| `TableHead`, `TableBody`, `TableFooter` | `<thead>`, `<tbody>`, `<tfoot>` | None. Header cells stick only inside `TableHead`. Use `TableFooter` for summary rows, such as totals. |
+| `TableHead`, `TableBody`, `TableFooter` | `<thead>`, `<tbody>`, `<tfoot>` | None. Inside a `TableContainer` with `stickyHeader`, the whole `TableHead` sticks, so a shadow on it stays in view. `TableBody` and `TableFooter` scroll. Use `TableFooter` for summary rows, such as totals. |
 | `TableRow` | `<tr>` | `hover` highlights the row under the pointer, `selected` highlights it |
 | `TableHeaderCell` | `<th>` | `scope` (required: `"col"` in the head, `"row"` for a cell that names its row), `align` |
 | `TableCell` | `<td>` | `align` |
@@ -320,8 +320,8 @@ The components don't accept `class`. Pass a style object to `cssOverrides` inste
 
 ## Implementation
 
-- **Sticky header borders.** The table uses `border-collapse: separate` with no spacing. It looks the same as `collapse`, but the cell borders belong to the cells, so a stuck header cell keeps its bottom border. With `collapse` the borders belong to the table and scroll away. Stuck header cells get the surface background and `z-index: 1`, so the rows scroll under them.
-- **Context.** `TableContainer` tells the cells whether the header sticks, `Table` tells them the density, and each section tells its cells which section they are in. The context values are read through getters, so the cells follow prop changes.
+- **Sticky header borders.** The table uses `border-collapse: separate` with no spacing. It looks the same as `collapse`, but the cell borders belong to the cells, so the stuck header keeps its cells' bottom borders. With `collapse` the borders belong to the table and scroll away. The `<thead>` sticks, not its cells, so a shadow on it stays with the header. The stuck `<thead>` gets the surface background and `z-index: 1`, so the rows scroll under it.
+- **Context.** `TableContainer` tells the `TableHead` whether it sticks, and `Table` tells the cells the density. The context values are read through getters, so the head and cells follow prop changes.
 - **Runtime values.** `css()` only takes values it can read at build time. `align` and `density` go through lookup objects of fixed styles. A custom height goes through the `--table-height` CSS variable set in `style`. `TableContainer` and `DataTable` share this: `tableHeight()` in `Table.tsx` picks a style from the `tableHeights` lookup in `Table.styles.ts`, and returns the `style` for a custom height. A column `width` is an inline style.
 - **Layout with pagination.** `DataTable` puts the height on an outer flex column. The `TableContainer` inside it gets `flex: 1; min-height: 0`, so it takes the space the pagination footer leaves and scrolls instead of overflowing.
 - **Re-runs.** `DataTableRow` is its own component, and each row reads only its own selection key. The header checkbox counts the selected rows on screen from `selection.ids` and a set of the visible ids, so it reads one source, not one per row.

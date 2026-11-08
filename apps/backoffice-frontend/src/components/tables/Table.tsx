@@ -16,7 +16,7 @@ import { tableHeights } from "./Table.styles";
 
 type Overridable = { cssOverrides?: StyleObject };
 
-// What a <TableContainer> tells the cells inside it. Read through getters, so the cells track prop changes.
+// What a <TableContainer> tells the <TableHead> inside it. Read through a getter, so the head tracks prop changes.
 // Outside a container nothing is sticky.
 type ContainerSettings = { readonly stickyHeader: boolean };
 const ContainerContext = createContext<ContainerSettings>({ stickyHeader: false }, { name: "TableContainer" });
@@ -25,10 +25,6 @@ const ContainerContext = createContext<ContainerSettings>({ stickyHeader: false 
 export type TableDensity = "default" | "compact";
 type TableSettings = { readonly density: TableDensity };
 const TableContext = createContext<TableSettings>({ density: "default" }, { name: "Table" });
-
-// Which section a cell is in. Only <th> cells in <thead> stick.
-type Section = "head" | "body" | "foot";
-const SectionContext = createContext<Section | null>(null, { name: "TableSection" });
 
 // "style" is omitted because the container sets a custom height through a CSS variable in `style`.
 export type TableContainerProps = Omit<ComponentProps<"div">, "class" | "style"> &
@@ -76,7 +72,7 @@ export function TableContainer(props: TableContainerProps) {
 const tableStyles = {
   width: "100%",
   // "separate" with no spacing looks like "collapse", but keeps cell borders attached to a sticky header.
-  // With "collapse" the borders belong to the table, so they scroll away from the stuck header cells.
+  // With "collapse" the borders belong to the table, so they scroll away from the stuck header.
   borderCollapse: "separate",
   borderSpacing: "0",
 } satisfies StyleObject;
@@ -102,38 +98,44 @@ export function Table(props: TableProps) {
   );
 }
 
+const headStyles = { boxShadow: theme.boxShadows.surface } satisfies StyleObject;
+
+// The whole <thead> sticks, not its cells, so the head's shadow stays with it while the rows scroll.
+// The surface background hides the rows that scroll under the stuck head, and the z-index keeps the head above them.
+const stickyHeadStyles = {
+  position: "sticky",
+  top: "0",
+  zIndex: "1",
+  backgroundColor: theme.colors.surfaceBackgroundColor,
+} satisfies StyleObject;
+
 export type TableHeadProps = Omit<ComponentProps<"thead">, "class"> & Overridable;
 
 export function TableHead(props: TableHeadProps) {
-  const rest = omit(props, "cssOverrides", "children");
+  const rest = omit(props, "cssOverrides");
+  const container = useContext(ContainerContext);
+
   return (
-    <thead {...rest} class={css(props.cssOverrides)}>
-      <SectionContext value="head">{props.children}</SectionContext>
-    </thead>
+    <thead
+      {...rest}
+      class={css(headStyles, container.stickyHeader && stickyHeadStyles, props.cssOverrides)}
+    />
   );
 }
 
 export type TableBodyProps = Omit<ComponentProps<"tbody">, "class"> & Overridable;
 
 export function TableBody(props: TableBodyProps) {
-  const rest = omit(props, "cssOverrides", "children");
-  return (
-    <tbody {...rest} class={css(props.cssOverrides)}>
-      <SectionContext value="body">{props.children}</SectionContext>
-    </tbody>
-  );
+  const rest = omit(props, "cssOverrides");
+  return <tbody {...rest} class={css(props.cssOverrides)} />;
 }
 
 export type TableFooterProps = Omit<ComponentProps<"tfoot">, "class"> & Overridable;
 
-// For summary rows, such as totals. Its header cells never stick.
+// For summary rows, such as totals. Only the <TableHead> sticks, so the footer scrolls with the rows.
 export function TableFooter(props: TableFooterProps) {
-  const rest = omit(props, "cssOverrides", "children");
-  return (
-    <tfoot {...rest} class={css(props.cssOverrides)}>
-      <SectionContext value="foot">{props.children}</SectionContext>
-    </tfoot>
-  );
+  const rest = omit(props, "cssOverrides");
+  return <tfoot {...rest} class={css(props.cssOverrides)} />;
 }
 
 // The theme has no hover or selected colors, so both use the canvas color, which stands out on a card's surface.
@@ -177,14 +179,6 @@ const alignStyles = {
   center: { textAlign: "center" },
 } satisfies Record<CellAlign, StyleObject>;
 
-// The surface background hides the rows that scroll under a stuck header, and the z-index keeps it above them.
-const stickyHeaderCellStyles = {
-  position: "sticky",
-  top: "0",
-  zIndex: "1",
-  backgroundColor: theme.colors.canvasBackgroundColor,
-} satisfies StyleObject;
-
 export type TableHeaderCellProps = Omit<ComponentProps<"th">, "class" | "scope" | "align"> &
   Overridable & {
     // "col" for a column header in <thead>, "row" for a row's first cell that names the row.
@@ -196,20 +190,11 @@ export type TableHeaderCellProps = Omit<ComponentProps<"th">, "class" | "scope" 
 export function TableHeaderCell(props: TableHeaderCellProps) {
   const rest = omit(props, "align", "cssOverrides");
   const table = useContext(TableContext);
-  const container = useContext(ContainerContext);
-  const section = useContext(SectionContext);
-  const isStuck = () => container.stickyHeader && section === "head";
 
   return (
     <th
       {...rest}
-      class={css(
-        cellStyles,
-        densityStyles[table.density],
-        alignStyles[props.align ?? "left"],
-        isStuck() && stickyHeaderCellStyles,
-        props.cssOverrides,
-      )}
+      class={css(cellStyles, densityStyles[table.density], alignStyles[props.align ?? "left"], props.cssOverrides)}
     />
   );
 }
@@ -243,6 +228,7 @@ const sortButtonStyles = {
   font: "inherit",
   textAlign: "inherit",
   cursor: "pointer",
+  ":focus-visible": elementStyles.focusVisibleStyles,
 } satisfies StyleObject;
 
 // Dimmed while the column isn't sorted, so the sorted column stands out.

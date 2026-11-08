@@ -124,7 +124,7 @@ describe("Table primitives", () => {
     });
   });
 
-  test("<TableFooter /> renders a <tfoot> whose header cells don't stick", () => {
+  test("<TableFooter /> renders a <tfoot> that doesn't stick", () => {
     const stuck = css({ position: "sticky", top: "0" }).split(" ");
     const { getByRole } = render(() => (
       <TableContainer>
@@ -139,9 +139,9 @@ describe("Table primitives", () => {
       </TableContainer>
     ));
 
-    const footerCell = getByRole("rowheader");
-    expect(footerCell.closest("tfoot")).not.toBeNull();
-    expect(footerCell.className.split(" ")).not.toEqual(expect.arrayContaining(stuck));
+    const footer = getByRole("rowheader").closest("tfoot")!;
+    expect(footer).not.toBeNull();
+    expect(footer.className.split(" ")).not.toEqual(expect.arrayContaining(stuck));
   });
 
   describe("<TableSortButton />", () => {
@@ -267,17 +267,35 @@ describe("Table primitives", () => {
       expect(classesOf(getByTestId("container"))).toEqual(expect.arrayContaining(css({ overflow: "auto" }).split(" ")));
     });
 
-    test("pins the column headers by default, but not the row headers", () => {
+    // The whole <thead> sticks, so a shadow on it stays in view. Its cells and the body don't stick on their own.
+    const headOf = (element: Element) => element.closest("thead")!;
+
+    test("pins the <thead> by default, but not the rows", () => {
       const { getByRole } = renderInContainer();
 
-      expect(classesOf(getByRole("columnheader"))).toEqual(expect.arrayContaining(stuck));
-      expect(classesOf(getByRole("rowheader"))).not.toEqual(expect.arrayContaining(stuck));
+      expect(classesOf(headOf(getByRole("columnheader")))).toEqual(expect.arrayContaining(stuck));
+      expect(classesOf(getByRole("columnheader"))).not.toEqual(expect.arrayContaining(stuck));
+      expect(classesOf(getByRole("rowheader").closest("tbody")!)).not.toEqual(expect.arrayContaining(stuck));
     });
 
-    test("stickyHeader={false} lets the column headers scroll away", () => {
+    test("stickyHeader={false} lets the <thead> scroll away", () => {
       const { getByRole } = renderInContainer({ stickyHeader: false });
 
-      expect(classesOf(getByRole("columnheader"))).not.toEqual(expect.arrayContaining(stuck));
+      expect(classesOf(headOf(getByRole("columnheader")))).not.toEqual(expect.arrayContaining(stuck));
+    });
+
+    test("a <thead> outside a container doesn't stick", () => {
+      const { getByRole } = render(() => (
+        <Table aria-label="Orders">
+          <TableHead>
+            <TableRow>
+              <TableHeaderCell scope="col">Order</TableHeaderCell>
+            </TableRow>
+          </TableHead>
+        </Table>
+      ));
+
+      expect(classesOf(headOf(getByRole("columnheader")))).not.toEqual(expect.arrayContaining(stuck));
     });
 
     test('height="fill-page" fills the page below the card heading, like CardPage', () => {
