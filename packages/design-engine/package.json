@@ -34,6 +34,7 @@
     "prepack": "pnpm build",
     "typecheck": "tsc --noEmit",
     "test:unit": "vitest run",
+    "__TEST_PACK_COMMENT__": "`pack` is `pnpm pack`, not short for `packages`. `test:pack` packs this package into the .tgz that npm would get, installs it into a temporary app outside the workspace, and runs a client and an SSR build there. That catches bugs the unit tests can't, because in the workspace the package is linked as source instead of installed.",
     "test:pack": "node scripts/test-pack.mjs"
   },
   "dependencies": {
