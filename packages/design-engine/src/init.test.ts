@@ -109,6 +109,29 @@ describe("init", () => {
     expect(result.output).toContain("designEngineDirectory \".\" is the app root");
     expect(existsSync(join(root, "index.ts"))).toBe(false);
   });
+
+  it("rejects a designEngineDirectory outside the app root and writes nothing outside it", async () => {
+    const root = createApp({ "design-engine.config.ts": "export default { designEngineDirectory: \"../outside\" };\n" });
+
+    const result = await runCli(["init"], root);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.output).toContain("designEngineDirectory \"../outside\" is outside the app root");
+    expect(existsSync(join(root, "../outside"))).toBe(false);
+  });
+
+  it("tells the user to install the package when the config can't import it", async () => {
+    const root = createApp({
+      "design-engine.config.ts": "import { defineConfig } from \"@thega/design-engine\";\nexport default defineConfig({});\n",
+    });
+    rmSync(join(root, "node_modules"), { recursive: true });
+
+    const result = await runCli(["init"], root);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.output).toContain("doesn't have it installed. Run `pnpm add @thega/design-engine`");
+    expect(existsSync(join(root, "src/design-engine"))).toBe(false);
+  });
 });
 
 describe("init --diff", () => {
@@ -136,6 +159,17 @@ describe("init --diff", () => {
     const result = await runCli(["init", "--diff"], root);
 
     expect(result.exitCode).toBe(0);
+    expect(result.output).toContain("match the current templates");
+  });
+
+  it("ignores CRLF line endings in the app's copies", async () => {
+    const root = createApp();
+    await runCli(["init"], root);
+    const theme = read(root, "src/design-engine/styles/theme.ts");
+    writeFileSync(join(root, "src/design-engine/styles/theme.ts"), theme.replaceAll("\n", "\r\n"), "utf-8");
+
+    const result = await runCli(["init", "--diff"], root);
+
     expect(result.output).toContain("match the current templates");
   });
 
@@ -194,10 +228,13 @@ describe("arguments", () => {
     expect(existsSync(join(root, "design-engine.config.ts"))).toBe(false);
   });
 
-  it("prints usage for --help", async () => {
-    const result = await runCli(["--help"], createApp());
+  it.each([["--help"], ["-h"], ["init", "--help"], ["init", "--diff", "-h"]])("prints usage for %j", async (...args) => {
+    const root = createApp();
+
+    const result = await runCli(args, root);
 
     expect(result.exitCode).toBe(0);
     expect(result.output).toContain("Usage: design-engine init [--force | --diff]");
+    expect(existsSync(join(root, "src/design-engine"))).toBe(false);
   });
 });

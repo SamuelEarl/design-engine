@@ -147,8 +147,8 @@ export async function loadDesignEngineDirectory(config: AppContext): Promise<str
   return settings.designEngineDirectory ?? defaultDesignEngineDirectory;
 }
 
-// Checks that designEngineDirectory is a folder inside the app and returns it relative to the root, such as
-// "src/design-engine". The init CLI uses it too, before it copies the templates there.
+// Checks that designEngineDirectory is relative and isn't the app root, and returns it relative to the root, such as
+// "src/design-engine" or, for a shared folder, "../shared". The init CLI uses it too, and refuses a "../" folder.
 export function checkDesignEngineDirectory(root: string, directory: string): RootPath {
   if (directory.startsWith("/") || isAbsolute(directory)) {
     throw new Error(

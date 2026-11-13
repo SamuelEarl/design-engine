@@ -24,7 +24,7 @@ const usage = [
 export type CliResult = { exitCode: number; output: string };
 
 export async function runCli(args: string[], appRoot: string): Promise<CliResult> {
-  if (args.length === 1 && (args[0] === "--help" || args[0] === "-h")) return { exitCode: 0, output: usage };
+  if (args.some((arg) => arg === "--help" || arg === "-h")) return { exitCode: 0, output: usage };
   const [command, ...options] = args;
   const known = ["--force", "--diff"];
   if (command !== "init" || options.some((option) => !known.includes(option))) return { exitCode: 1, output: usage };
@@ -36,7 +36,26 @@ export async function runCli(args: string[], appRoot: string): Promise<CliResult
     dir = checkDesignEngineDirectory(appRoot, await loadDesignEngineDirectory({ root: appRoot, resolve: { alias: [] } }));
   }
   catch (error) {
-    return { exitCode: 1, output: `${(error as Error).message}\n` };
+    const message = (error as Error).message;
+    // The config imports defineConfig from the package, so it only loads once the app has the package installed.
+    if (/Cannot find (module|package) ['"]@thega\/design-engine['"]/.test(message)) {
+      return {
+        exitCode: 1,
+        output: `design-engine: ${configFileName} imports @thega/design-engine, but the app doesn't have it `
+          + "installed. Run `pnpm add @thega/design-engine` in the app, then run this command again.\n",
+      };
+    }
+    return { exitCode: 1, output: `${message}\n` };
+  }
+  // The plugin can read a folder outside the app, such as a shared one in a monorepo, but init never writes outside
+  // the app.
+  if (!options.includes("--diff") && (dir === ".." || dir.startsWith("../"))) {
+    return {
+      exitCode: 1,
+      output: `design-engine: designEngineDirectory "${dir}" is outside the app root, so init won't copy the `
+        + "templates there. Run init in the app that owns that folder, or set designEngineDirectory to a folder "
+        + "inside this app.\n",
+    };
   }
   return options.includes("--diff") ? diff(appRoot, dir) : init(appRoot, dir, options.includes("--force"));
 }
@@ -121,8 +140,9 @@ function diff(appRoot: string, dir: RootPath): CliResult {
       sections.push(`Missing: ${appFile} (the template is templates/${file})\n`);
       continue;
     }
-    const mine = readFileSync(join(appRoot, appFile), "utf-8");
-    const theirs = readFileSync(join(templatesDir, file), "utf-8");
+    // Compares with "\n" line endings, so a copy that Git checked out with CRLF endings doesn't differ on every line.
+    const mine = readFileSync(join(appRoot, appFile), "utf-8").replaceAll("\r\n", "\n");
+    const theirs = readFileSync(join(templatesDir, file), "utf-8").replaceAll("\r\n", "\n");
     if (mine !== theirs) sections.push(unifiedDiff(mine, theirs, appFile, `templates/${file}`));
   }
 

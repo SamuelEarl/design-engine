@@ -20,8 +20,6 @@ Run this in the app root, next to `vite.config.ts`:
 pnpm exec design-engine init
 ```
 
-To try it without installing the package first, run `pnpm dlx @thega/design-engine init` instead.
-
 `init` copies the templates into the app's Design Engine folder (`src/design-engine` unless `design-engine.config.ts` names another one):
 
 - `index.ts`: the local barrel (see [The local barrel](#the-local-barrel))
@@ -58,7 +56,7 @@ The barrel builds the app's `css()` from the app's theme with `createCSS(theme)`
 
 ### Update the templates with `init --diff`
 
-New template changes are listed in the CHANGELOG with a snippet to paste. To see how the app's copies differ from the current templates, run this in the app root:
+The package never updates the app's copies, so after upgrading it, merge any template changes by hand. To see how the app's copies differ from the current templates, run this in the app root:
 
 ```sh
 pnpm exec design-engine init --diff

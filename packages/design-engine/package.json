@@ -4,7 +4,7 @@
   "description": "An atomic CSS engine: style objects in TypeScript, one generated stylesheet at build time.",
   "type": "module",
   "engines": {
-    "node": ">=20.11"
+    "node": ">=20.12"
   },
   "exports": {
     ".": {
