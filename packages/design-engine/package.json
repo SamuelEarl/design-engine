@@ -3,6 +3,9 @@
   "version": "0.0.0",
   "description": "An atomic CSS engine: style objects in TypeScript, one generated stylesheet at build time.",
   "type": "module",
+  "engines": {
+    "node": ">=20.11"
+  },
   "exports": {
     ".": {
       "types": "./src/index.ts",
@@ -12,6 +15,9 @@
       "types": "./src/vite-plugin.ts",
       "import": "./src/vite-plugin.ts"
     }
+  },
+  "bin": {
+    "design-engine": "./bin/design-engine.js"
   },
   "publishConfig": {
     "access": "public",
@@ -24,10 +30,14 @@
         "types": "./dist/vite-plugin.d.ts",
         "import": "./dist/vite-plugin.js"
       }
+    },
+    "bin": {
+      "design-engine": "./dist/cli.js"
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "templates"
   ],
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json && cp src/virtual-module.d.ts dist/",
@@ -50,6 +60,7 @@
     "@types/css-tree": "catalog:",
     "@types/node": "^22",
     "jsdom": "catalog:",
+    "tsx": "^4",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"

@@ -4,7 +4,7 @@ import { runnerImport } from "vite";
 import type { ErrorPayload, Plugin, ResolvedConfig, ViteDevServer } from "vite";
 import { buildCSS, buildRuntimeData } from "./builder.js";
 import type { BuildInput, RuntimeData } from "./builder.js";
-import { defaultDesignEngineDirectory } from "./config.js";
+import { configFileName, defaultDesignEngineDirectory } from "./config.js";
 import type { DesignEngineConfig } from "./config.js";
 import { isConditionKey } from "./engine.js";
 import { scanFile } from "./scanner.js";
@@ -47,7 +47,7 @@ export function collectStyles(exports: Record<string, unknown>, file: string): R
 // A path relative to the app root with "/" separators on every platform, such as "src/App.tsx". The scanner's keys
 // and errors use these paths, so they match on Windows too. Vite and node:fs use absolute paths, which stay plain
 // strings, so the type catches an absolute path passed where a root path belongs.
-type RootPath = string & { readonly __brand: "RootPath" };
+export type RootPath = string & { readonly __brand: "RootPath" };
 
 // Takes a path that is already relative to the root, such as a globSync result.
 function toPosixPath(path: string): RootPath {
@@ -75,7 +75,7 @@ type EngineFolder = {
 // package, whose css.js imports the virtual module, which Node can't load. So the runner transforms this package
 // itself and the plugin below serves the virtual module. In the workspace the package is linked, so it never sat in
 // node_modules, and `pnpm test:pack` checks an installed copy.
-function importAppModule(config: ResolvedConfig, file: RootPath) {
+function importAppModule(config: AppContext, file: RootPath) {
   return runnerImport<Record<string, unknown>>(resolve(config.root, file), {
     root: config.root,
     resolve: { alias: config.resolve.alias },
@@ -125,8 +125,7 @@ async function loadStyleModules(
   };
 }
 
-// The name of the config file in the app root, next to vite.config.ts.
-const configFileName = "design-engine.config.ts" as RootPath;
+const configFilePath = configFileName as RootPath;
 
 function isFile(path: string): boolean {
   return statSync(path, { throwIfNoEntry: false })?.isFile() ?? false;
@@ -136,17 +135,21 @@ function isDirectory(path: string): boolean {
   return statSync(path, { throwIfNoEntry: false })?.isDirectory() ?? false;
 }
 
+// The parts of Vite's resolved config that importAppModule reads. The init CLI passes its own, with no aliases.
+type AppContext = Pick<ResolvedConfig, "root"> & { resolve: Pick<ResolvedConfig["resolve"], "alias"> };
+
 // Reads designEngineDirectory from the app's design-engine.config.ts, or the default when there is no config.
-async function loadDesignEngineDirectory(config: ResolvedConfig): Promise<string> {
-  if (!isFile(resolve(config.root, configFileName))) return defaultDesignEngineDirectory;
-  const { module } = await importAppModule(config, configFileName);
+// The init CLI uses it too, so both read the config the same way.
+export async function loadDesignEngineDirectory(config: AppContext): Promise<string> {
+  if (!isFile(resolve(config.root, configFilePath))) return defaultDesignEngineDirectory;
+  const { module } = await importAppModule(config, configFilePath);
   const settings = (module.default ?? {}) as DesignEngineConfig;
   return settings.designEngineDirectory ?? defaultDesignEngineDirectory;
 }
 
-// Checks the folder and the files the plugin needs, and returns their paths. Throws a clear error for a missing
-// folder or file, because a wrong designEngineDirectory would otherwise fail later with an unrelated import error.
-function resolveEngineFolder(root: string, directory: string): EngineFolder {
+// Checks that designEngineDirectory is a folder inside the app and returns it relative to the root, such as
+// "src/design-engine". The init CLI uses it too, before it copies the templates there.
+export function checkDesignEngineDirectory(root: string, directory: string): RootPath {
   if (directory.startsWith("/") || isAbsolute(directory)) {
     throw new Error(
       `design-engine: designEngineDirectory "${directory}" must be relative to the app root, with no leading `
@@ -161,6 +164,13 @@ function resolveEngineFolder(root: string, directory: string): EngineFolder {
       + `such as "${defaultDesignEngineDirectory}".`,
     );
   }
+  return dir;
+}
+
+// Checks the folder and the files the plugin needs, and returns their paths. Throws a clear error for a missing
+// folder or file, because a wrong designEngineDirectory would otherwise fail later with an unrelated import error.
+function resolveEngineFolder(root: string, directory: string): EngineFolder {
+  const dir = checkDesignEngineDirectory(root, directory);
   if (!isDirectory(resolve(root, dir))) {
     throw new Error(
       `design-engine: the Design Engine folder "${directory}" doesn't exist. Set designEngineDirectory in `

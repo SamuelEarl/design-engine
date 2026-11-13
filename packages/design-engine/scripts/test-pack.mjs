@@ -123,6 +123,18 @@ try {
     "import { render } from \"./dist-ssr/entry-server.js\"; process.stdout.write(render());"], appDir);
   check(html === "<div class=\"padding_size-3\"></div>", "the SSR bundle runs in Node and renders the class");
 
+  // The installed bin runs dist/cli.js, which needs the templates in the tarball. The folder sits inside the app,
+  // so the config that init writes resolves @thega/design-engine from the app's node_modules.
+  console.log("init CLI:");
+  const initDir = join(appDir, "init-app");
+  mkdirSync(initDir);
+  const bin = join(appDir, "node_modules/.bin/design-engine");
+  run(bin, ["init"], initDir);
+  const copiedTheme = readFileSync(join(initDir, "src/design-engine/styles/theme.ts"), "utf-8");
+  check(copiedTheme === readFileSync(join(packageDir, "templates/styles/theme.ts"), "utf-8"), "init copies the templates");
+  check(readFileSync(join(initDir, "design-engine.config.ts"), "utf-8").includes("defineConfig"), "init writes the config");
+  check(run(bin, ["init", "--diff"], initDir).includes("match the current templates"), "init --diff reads the config");
+
   passed = true;
   console.log("test:pack passed.");
 }

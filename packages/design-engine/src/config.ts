@@ -8,6 +8,9 @@ export type DesignEngineConfig = {
 
 export const defaultDesignEngineDirectory = "src/design-engine";
 
+// The name of the config file in the app root, next to vite.config.ts.
+export const configFileName = "design-engine.config.ts";
+
 // Returns the config unchanged. It only types the object: `export default defineConfig({ ... })`.
 export function defineConfig(config: DesignEngineConfig): DesignEngineConfig {
   return config;
