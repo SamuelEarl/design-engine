@@ -23,7 +23,7 @@ export const btnBaseStyles = {
   ":disabled": elementStyles.disabledStyles,
 } satisfies StyleObject;
 
-export const btnStyles = {
+export const btnVariantStyles = {
   primary: {
     backgroundColor: colors.primaryFillColor,
     borderColor: colors.primaryFillColor,

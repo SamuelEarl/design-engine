@@ -143,7 +143,7 @@ The component doesn't accept `class`. Pass a style object to `cssOverrides` inst
 `Button.tsx` builds its class with one `css()` call. It passes these style objects in this order:
 
 1. `btnBaseStyles` from `Button.styles.ts`. These are the layout, border, outline, and disabled styles that every button shares.
-2. `btnStyles[variant]` from `Button.styles.ts`. This sets the fill, text, and border colors, and the hover, active, and focus styles.
+2. `btnVariantStyles[variant]` from `Button.styles.ts`. This sets the fill, text, and border colors, and the hover, active, and focus styles.
 3. `hollowBtnStyles[variant]` from `Button.styles.ts`, only when `hollow` is true. This makes the background transparent and sets the text color.
 4. `elementStyles.buttonSizes[size]` from `src/design-engine/styles/elements.styles.ts`. This sets the font size, padding, and gap.
 5. `elementStyles.widthStyles[width]` from `src/design-engine/styles/elements.styles.ts`, only when `width` is set.
@@ -156,11 +156,11 @@ The button styles live in `Button.styles.ts` so that `ButtonLink` can import the
 
 ## Adding a variant
 
-The `variant` prop type is `keyof typeof btnStyles`, so a new key in `btnStyles` becomes a valid variant. Add the matching key to `hollowBtnStyles` too. Otherwise TypeScript reports an error where `Button.tsx` and `ButtonLink.tsx` index `hollowBtnStyles`.
+The `variant` prop type is `keyof typeof btnVariantStyles`, so a new key in `btnVariantStyles` becomes a valid variant. Add the matching key to `hollowBtnStyles` too. Otherwise TypeScript reports an error where `Button.tsx` and `ButtonLink.tsx` index `hollowBtnStyles`.
 
 ```ts
 // Button.styles.ts
-export const btnStyles = {
+export const btnVariantStyles = {
   // ...existing variants
   danger: {
     backgroundColor: colors.dangerFillColor,

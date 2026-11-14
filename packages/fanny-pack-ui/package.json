@@ -1,0 +1,30 @@
+{
+  "name": "@thega/fanny-pack-ui",
+  "version": "0.0.0",
+  "description": "Copy-paste Solid components styled with the Design Engine. Apps copy them in and own the copies.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --configLoader runner",
+    "build": "vite build --configLoader runner",
+    "preview": "vite preview --configLoader runner",
+    "typecheck": "tsc --noEmit",
+    "test:unit": "vitest run --configLoader runner",
+    "test:unit:watch": "vitest --configLoader runner"
+  },
+  "devDependencies": {
+    "@fontsource-variable/inter": "catalog:",
+    "@solidjs/diagnostics": "catalog:",
+    "@solidjs/testing-library": "catalog:",
+    "@solidjs/vite-plugin": "catalog:",
+    "@solidjs/web": "catalog:",
+    "@testing-library/jest-dom": "catalog:",
+    "@thega/design-engine": "workspace:*",
+    "@types/node": "^22",
+    "jsdom": "catalog:",
+    "solid-icons": "catalog:",
+    "solid-js": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

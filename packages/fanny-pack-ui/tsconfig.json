@@ -1,0 +1,27 @@
+{
+  "compilerOptions": {
+    // General
+    "jsx": "preserve",
+    "jsxImportSource": "@solidjs/web",
+    "target": "ESNext",
+
+    // Modules
+    "allowSyntheticDefaultImports": true,
+    "esModuleInterop": true,
+    "isolatedModules": true,
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "noEmit": true,
+
+    // Type Checking & Safety
+    "strict": true,
+    "skipLibCheck": true,
+    "types": ["vite/client", "node"],
+    // The same "@" alias as an app, so the master components' "@/components/..." and "@/design-engine" imports
+    // resolve here unchanged.
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  }
+}

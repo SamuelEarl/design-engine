@@ -1,7 +1,7 @@
 import { omit } from "solid-js";
 import type { ComponentProps } from "@solidjs/web";
 import { css, elementStyles, type StyleObject } from "@/design-engine";
-import { btnBaseStyles, btnStyles, hollowBtnStyles } from "./Button.styles";
+import { btnBaseStyles, btnVariantStyles, hollowBtnStyles } from "./Button.styles";
 import type { Width } from "@/components/types";
 
 const loadingStyles = {
@@ -20,7 +20,7 @@ const loadingStyles = {
 } satisfies StyleObject;
 
 type ButtonProps = Omit<ComponentProps<"button">, "class"> & {
-  variant?: keyof typeof btnStyles;
+  variant?: keyof typeof btnVariantStyles;
   size?: keyof typeof elementStyles.buttonSizes;
   hollow?: boolean;
   width?: Width;
@@ -37,7 +37,7 @@ export function Button(props: ButtonProps) {
       {...rest}
       class={css(
         btnBaseStyles,
-        btnStyles[variant()],
+        btnVariantStyles[variant()],
         props.hollow && hollowBtnStyles[variant()],
         elementStyles.buttonSizes[props.size ?? "md"],
         props.width && elementStyles.widthStyles[props.width],

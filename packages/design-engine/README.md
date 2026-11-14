@@ -271,7 +271,7 @@ This section uses `Button` as its running example. `Button` passes its style obj
 ```tsx
 class={css(
   btnBaseStyles,
-  btnStyles[props.color],
+  btnVariantStyles[props.color],
   props.hollow && hollowBtnStyles[props.color],
   elementStyles.buttonSizes[props.size ?? "md"],
   props.width && elementStyles.widthStyles[props.width],
@@ -438,7 +438,7 @@ The scanner works out every value a style can have at build time. A style can us
 - exports of style modules
 - `const` values declared in the same file, including destructured ones
 - ternaries, `&&`, `||`, and `??`. The scanner generates every branch.
-- a lookup on an object literal or a same-file `const`, such as `btnStyles[props.color]`. A key that is only known at runtime generates every key of the object.
+- a lookup on an object literal or a same-file `const`, such as `btnVariantStyles[props.color]`. A key that is only known at runtime generates every key of the object.
 
 The scanner doesn't follow other imports or calls to helper functions. The build fails on:
 
