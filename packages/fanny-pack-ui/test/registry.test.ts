@@ -18,11 +18,14 @@ function filesIn(dir: string): string[] {
     .sort();
 }
 
-// The module specifiers a source file imports or re-exports.
+// The module specifiers a source file imports or re-exports, including dynamic `import("...")` calls.
 function importsOf(file: string): string[] {
   const source = readFileSync(join(componentsDir, file), "utf-8");
-  return [...source.matchAll(/(?:import|export)\s[^"']*?from\s*["']([^"']+)["']|import\s*["']([^"']+)["']/g)]
-    .map((match) => match[1] ?? match[2]);
+  return [
+    ...source.matchAll(
+      /(?:import|export)\s[^"']*?from\s*["']([^"']+)["']|import\s*["']([^"']+)["']|import\s*\(\s*["']([^"']+)["']\s*\)/g,
+    ),
+  ].map((match) => match[1] ?? match[2] ?? match[3]);
 }
 
 // What one import needs from the rest of the master copy: another component's folder, a shared file, or nothing.
