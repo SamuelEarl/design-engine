@@ -20,8 +20,8 @@ describe("package.json", () => {
     expect(manifest.publishConfig).not.toHaveProperty("exports");
   });
 
-  it("publishes only the compiled CLI, the master copy's components and registry.json", () => {
-    expect(manifest.files).toEqual(["cli/dist", "src/components", "registry.json"]);
+  it("publishes only the compiled CLI, the master copy's components without their tests, and registry.json", () => {
+    expect(manifest.files).toEqual(["cli/dist", "src/components", "!src/components/**/*.test.*", "registry.json"]);
     expect(manifest.publishConfig?.bin).toEqual({ "fanny-pack": "./cli/dist/cli.js" });
   });
 });

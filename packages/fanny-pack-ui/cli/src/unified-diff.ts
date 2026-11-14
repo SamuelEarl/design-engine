@@ -2,7 +2,9 @@
 // an app's copies differ from the master copy. It's a copy of packages/design-engine/src/unified-diff.ts, so the CLI
 // doesn't depend on the Design Engine.
 
-type Line = { kind: " " | "-" | "+"; text: string; oldLine: number; newLine: number };
+// A line of a text. noNewline marks a last line with no "\n" after it.
+type TextLine = { text: string; noNewline: boolean };
+type Line = TextLine & { kind: " " | "-" | "+"; oldLine: number; newLine: number };
 
 // The number of unchanged lines shown around each change, the same as `diff -u` and `git diff`.
 const contextLines = 3;
@@ -10,13 +12,13 @@ const contextLines = 3;
 // Returns a unified diff from a to b. It finds the longest common subsequence of lines with a table, which is fast
 // enough for template files of a few hundred lines.
 export function unifiedDiff(a: string, b: string, aName: string, bName: string): string {
-  const aLines = a.split("\n");
-  const bLines = b.split("\n");
+  const aLines = splitLines(a);
+  const bLines = splitLines(b);
   // common[i][j] is the length of the longest common subsequence of aLines[i..] and bLines[j..].
   const common = Array.from({ length: aLines.length + 1 }, () => new Array<number>(bLines.length + 1).fill(0));
   for (let i = aLines.length - 1; i >= 0; i--) {
     for (let j = bLines.length - 1; j >= 0; j--) {
-      common[i][j] = aLines[i] === bLines[j] ? common[i + 1][j + 1] + 1 : Math.max(common[i + 1][j], common[i][j + 1]);
+      common[i][j] = same(aLines[i], bLines[j]) ? common[i + 1][j + 1] + 1 : Math.max(common[i + 1][j], common[i][j + 1]);
     }
   }
 
@@ -24,14 +26,14 @@ export function unifiedDiff(a: string, b: string, aName: string, bName: string):
   let i = 0;
   let j = 0;
   while (i < aLines.length || j < bLines.length) {
-    if (i < aLines.length && j < bLines.length && aLines[i] === bLines[j]) {
-      lines.push({ kind: " ", text: aLines[i], oldLine: i++, newLine: j++ });
+    if (i < aLines.length && j < bLines.length && same(aLines[i], bLines[j])) {
+      lines.push({ kind: " ", ...aLines[i], oldLine: i++, newLine: j++ });
     }
     else if (j >= bLines.length || (i < aLines.length && common[i + 1][j] >= common[i][j + 1])) {
-      lines.push({ kind: "-", text: aLines[i], oldLine: i++, newLine: j });
+      lines.push({ kind: "-", ...aLines[i], oldLine: i++, newLine: j });
     }
     else {
-      lines.push({ kind: "+", text: bLines[j], oldLine: i, newLine: j++ });
+      lines.push({ kind: "+", ...bLines[j], oldLine: i, newLine: j++ });
     }
   }
 
@@ -52,10 +54,27 @@ export function unifiedDiff(a: string, b: string, aName: string, bName: string):
     const hunk = lines.slice(start, end);
     const oldCount = hunk.filter((line) => line.kind !== "+").length;
     const newCount = hunk.filter((line) => line.kind !== "-").length;
-    // Unified diffs number lines from 1. split() gives every text at least one line, so a hunk always holds a line
-    // of each text and never has an empty range.
-    output.push(`@@ -${hunk[0].oldLine + 1},${oldCount} +${hunk[0].newLine + 1},${newCount} @@`);
-    for (const line of hunk) output.push(`${line.kind}${line.text}`);
+    // Unified diffs number lines from 1. An empty range, such as the old side of a line added to an empty text, is
+    // numbered by the line before it, so it starts at 0 at the top of the text.
+    const rangeStart = (line: number, count: number) => (count === 0 ? line : line + 1);
+    output.push(`@@ -${rangeStart(hunk[0].oldLine, oldCount)},${oldCount} +${rangeStart(hunk[0].newLine, newCount)},${newCount} @@`);
+    for (const line of hunk) {
+      output.push(`${line.kind}${line.text}`);
+      if (line.noNewline) output.push("\\ No newline at end of file");
+    }
   }
   return `${output.join("\n")}\n`;
 }
+
+// Splits a text into lines the way `diff -u` reads a file: the "\n" at the end of a text ends its last line instead
+// of starting an empty one, so an empty text has no lines.
+function splitLines(text: string): TextLine[] {
+  if (text === "") return [];
+  const texts = text.split("\n");
+  const endsWithNewline = texts.at(-1) === "";
+  if (endsWithNewline) texts.pop();
+  return texts.map((line, index) => ({ text: line, noNewline: !endsWithNewline && index === texts.length - 1 }));
+}
+
+// A last line with no "\n" after it differs from the same line with one, the same as in `diff -u`.
+const same = (a: TextLine, b: TextLine) => a.text === b.text && a.noNewline === b.noNewline;

@@ -56,7 +56,8 @@ pnpm dlx @thega/fanny-pack-ui diff --all
 - `diff <component>` compares the component's own files and its shared files. It doesn't compare the components it depends on: name them too, or use `--all`.
 - `diff --all` compares every component the app has, and skips the ones it doesn't have.
 - A file in the master copy that your copy doesn't have is listed as `Missing:`. Files that only your app has are ignored.
-- `diff` never writes anything and always exits with code 0, so it can run as a warning step in CI.
+- `diff` never writes anything. It exits with code 0 even when copies differ, so it can run as a warning step in CI. It exits with code 1 when you name a component the app doesn't have, or a component that isn't in the registry. The other named components' changes still print.
+- The changes print to stdout, and error messages (such as a component the app doesn't have) to stderr, so `diff --all > changes.diff` saves just the changes.
 
 To pick up the latest fixes, run `diff` with the newest release, for example `pnpm dlx @thega/fanny-pack-ui@latest diff --all`.
 
@@ -93,7 +94,7 @@ The published package runs the compiled `cli/dist/cli.js` instead. `pnpm build:c
 - `dependencies`: the other components it imports. `add` copies them too, and their dependencies in turn.
 - `sharedFiles`: loose files in `src/components` that it imports, such as `types.ts` and `utils.ts`.
 
-Test files (`*.test.ts`, `*.test.tsx`) are left out of the registry, so `add` never copies them and `diff` never compares them.
+Test files (`*.test.ts`, `*.test.tsx`) are left out of the registry, so `add` never copies them and `diff` never compares them. They aren't published in the npm package either.
 
 `test/registry.test.ts` checks the registry against the master copy on disk. When you add a file to a component, or a component imports another component or a shared file, update `registry.json` too, or that test fails.
 

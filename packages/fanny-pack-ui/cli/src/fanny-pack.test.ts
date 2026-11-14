@@ -70,10 +70,12 @@ describe("add", () => {
     expect(componentFilesIn(root).filter((file) => file.includes(".test."))).toEqual([]);
   });
 
-  it("lists the files it copied", async () => {
+  it("lists the files it copied, on stdout", async () => {
     const root = appWithDesignEngine();
 
-    const { output } = await runCli(["add", "links"], root);
+    const { output, errors } = await runCli(["add", "links"], root);
+
+    expect(errors).toBe("");
 
     expect(output).toContain("Copied into src/components:");
     for (const file of [...buttonsFiles, ...linksFiles, "types.ts"]) expect(output).toContain(`  src/components/${file}\n`);
@@ -102,8 +104,9 @@ describe("add", () => {
 
     expect(result.exitCode).toBe(1);
     expect(componentFilesIn(root)).toEqual([]);
-    expect(result.output).toContain("Unknown component: carousel");
-    expect(result.output).toContain("buttons, checkboxes, field-wrappers, inputs, links, modals, radio-buttons, tables");
+    expect(result.output).toBe("");
+    expect(result.errors).toContain("Unknown component: carousel");
+    expect(result.errors).toContain("buttons, checkboxes, field-wrappers, inputs, links, modals, radio-buttons, tables");
   });
 
   it("exits 1, writes nothing and prints the init instructions when the Design Engine isn't set up", async () => {
@@ -113,7 +116,8 @@ describe("add", () => {
 
     expect(result.exitCode).toBe(1);
     expect(readdirSync(root)).toEqual([]);
-    expect(result.output).toBe([
+    expect(result.output).toBe("");
+    expect(result.errors).toBe([
       "✖ design-engine is not set up in this app (no design-engine.config.ts or src/design-engine/).",
       "  Run:  pnpm dlx @thega/design-engine init",
       "  then re-run this command.",
@@ -229,7 +233,7 @@ describe("diff", () => {
 
     const result = await runCli(["diff", "buttons"], root);
 
-    expect(result).toEqual({ exitCode: 0, output: "The app's copies of buttons match the master copy.\n" });
+    expect(result).toEqual({ exitCode: 0, output: "The app's copies of buttons match the master copy.\n", errors: "" });
   });
 
   it("compares the component's shared files too, but not the components it depends on", async () => {
@@ -252,13 +256,28 @@ describe("diff", () => {
     expect(output).toContain("Missing: src/components/buttons/BUTTONS.md\n");
   });
 
-  it("says when the app doesn't have the component", async () => {
+  it("says on stderr when the app doesn't have the component, and exits 1", async () => {
     const root = await appWith("buttons");
 
     const result = await runCli(["diff", "modals"], root);
 
-    expect(result.exitCode).toBe(0);
-    expect(result.output).toContain("The app doesn't have modals. Run `fanny-pack add modals` to copy it.\n");
+    expect(result).toEqual({
+      exitCode: 1,
+      output: "",
+      errors: "The app doesn't have modals. Run `fanny-pack add modals` to copy it.\n",
+    });
+  });
+
+  it("still shows the other components' changes on stdout when one named component is missing, and exits 1", async () => {
+    const root = await appWith("buttons");
+    editCopy(root, "buttons/Button.tsx", "export", "// my change\nexport");
+
+    const result = await runCli(["diff", "buttons", "modals"], root);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.output).toContain("\n-// my change\n");
+    expect(result.output).not.toContain("modals");
+    expect(result.errors).toBe("The app doesn't have modals. Run `fanny-pack add modals` to copy it.\n");
   });
 
   it("writes nothing", async () => {
@@ -293,13 +312,21 @@ describe("diff", () => {
 
     const result = await runCli(["diff", "--all"], root);
 
-    expect(result).toEqual({ exitCode: 0, output: "The app's copies of buttons, checkboxes, tables match the master copy.\n" });
+    expect(result).toEqual({
+      exitCode: 0,
+      output: "The app's copies of buttons, checkboxes, tables match the master copy.\n",
+      errors: "",
+    });
   });
 
   it("--all says when the app has no Fanny Pack components", async () => {
     const result = await runCli(["diff", "--all"], appWithDesignEngine());
 
-    expect(result).toEqual({ exitCode: 0, output: "The app has no Fanny Pack components. Run `fanny-pack add <component>` to copy one.\n" });
+    expect(result).toEqual({
+      exitCode: 0,
+      output: "The app has no Fanny Pack components. Run `fanny-pack add <component>` to copy one.\n",
+      errors: "",
+    });
   });
 });
 
@@ -311,19 +338,20 @@ describe("usage", () => {
     ["diff without a component or --all", ["diff"]],
     ["diff with a component and --all", ["diff", "buttons", "--all"]],
     ["an unknown option", ["add", "buttons", "--force"]],
-  ])("prints the usage and exits 1 for %s", async (_, args) => {
+  ])("prints the usage on stderr and exits 1 for %s", async (_, args) => {
     const root = appWithDesignEngine();
 
     const result = await runCli(args, root);
 
     expect(result.exitCode).toBe(1);
-    expect(result.output).toContain("Usage: fanny-pack");
+    expect(result.output).toBe("");
+    expect(result.errors).toContain("Usage: fanny-pack");
     expect(componentFilesIn(root)).toEqual([]);
   });
 
-  it("prints the usage and exits 0 for --help", async () => {
+  it("prints the usage on stdout and exits 0 for --help", async () => {
     const result = await runCli(["--help"], createApp());
 
-    expect(result).toEqual({ exitCode: 0, output: expect.stringContaining("Usage: fanny-pack") });
+    expect(result).toEqual({ exitCode: 0, output: expect.stringContaining("Usage: fanny-pack"), errors: "" });
   });
 });

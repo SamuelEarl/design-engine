@@ -19,6 +19,7 @@
   "files": [
     "cli/dist",
     "src/components",
+    "!src/components/**/*.test.*",
     "registry.json"
   ],
   "scripts": {

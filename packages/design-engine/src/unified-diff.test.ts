@@ -39,14 +39,31 @@ describe("unifiedDiff", () => {
   });
 
   it("numbers an added line after the line before it", () => {
-    const a = ["one", "two"].join("\n");
-    const b = ["one", "two", "three"].join("\n");
+    const a = "one\ntwo\n";
+    const b = "one\ntwo\nthree\n";
 
     expect(unifiedDiff(a, b, "a", "b")).toBe("--- a\n+++ b\n@@ -1,2 +1,3 @@\n one\n two\n+three\n");
   });
 
-  it("treats an empty text as one empty line and numbers a removed last line", () => {
-    expect(unifiedDiff("", "new", "a", "b")).toBe("--- a\n+++ b\n@@ -1,1 +1,1 @@\n-\n+new\n");
-    expect(unifiedDiff("one\ntwo", "one", "a", "b")).toBe("--- a\n+++ b\n@@ -1,2 +1,1 @@\n one\n-two\n");
+  it("numbers a removed last line", () => {
+    expect(unifiedDiff("one\ntwo\n", "one\n", "a", "b")).toBe("--- a\n+++ b\n@@ -1,2 +1,1 @@\n one\n-two\n");
+  });
+
+  it("doesn't show the end of a text that ends with a newline as an empty line", () => {
+    const a = `${lines(5).join("\n")}\n`;
+    const b = `${lines(5).join("\n")}\nline 6\n`;
+
+    expect(unifiedDiff(a, b, "a", "b")).toBe("--- a\n+++ b\n@@ -3,3 +3,4 @@\n line 3\n line 4\n line 5\n+line 6\n");
+  });
+
+  it("numbers an empty text's side from 0, as diff -u does", () => {
+    expect(unifiedDiff("", "new\n", "a", "b")).toBe("--- a\n+++ b\n@@ -0,0 +1,1 @@\n+new\n");
+    expect(unifiedDiff("old\n", "", "a", "b")).toBe("--- a\n+++ b\n@@ -1,1 +0,0 @@\n-old\n");
+  });
+
+  it("marks a last line with no newline, and shows a newline added at the end as a change", () => {
+    expect(unifiedDiff("one\ntwo", "one\ntwo\n", "a", "b")).toBe(
+      "--- a\n+++ b\n@@ -1,2 +1,2 @@\n one\n-two\n\\ No newline at end of file\n+two\n",
+    );
   });
 });

@@ -16,8 +16,9 @@ const appComponentsDir = "src/components";
 type RegistryEntry = { files: string[]; dependencies: string[]; sharedFiles: string[] };
 type Registry = { components: Record<string, RegistryEntry> };
 
-// What the CLI prints and the exit code. cli.ts writes the output, so the tests can read it.
-export type CliResult = { exitCode: number; output: string };
+// What the CLI prints and the exit code. cli.ts writes output to stdout and errors to stderr, so the tests can read
+// both. A command's results, such as a diff, go to output even when the exit code is 1, so `diff > file` keeps them.
+export type CliResult = { exitCode: number; output: string; errors: string };
 
 // Whether the app has a file, given relative to src/components, such as "buttons/Button.tsx".
 const appHas = (appRoot: string, file: string) => existsSync(join(appRoot, appComponentsDir, file));
@@ -38,13 +39,13 @@ const usage = [
 ].join("\n");
 
 export async function runCli(args: string[], appRoot: string): Promise<CliResult> {
-  if (args.some((arg) => arg === "--help" || arg === "-h")) return { exitCode: 0, output: usage };
+  if (args.some((arg) => arg === "--help" || arg === "-h")) return { exitCode: 0, output: usage, errors: "" };
   const [command, ...rest] = args;
   const all = command === "diff" && rest.length === 1 && rest[0] === "--all";
   const names = rest.filter((arg) => !arg.startsWith("-"));
   // Valid: add with names, diff with names, or diff --all on its own.
   const validArgs = all || (names.length > 0 && names.length === rest.length);
-  if ((command !== "add" && command !== "diff") || !validArgs) return { exitCode: 1, output: usage };
+  if ((command !== "add" && command !== "diff") || !validArgs) return { exitCode: 1, output: "", errors: usage };
 
   const registry = readRegistry();
   const known = Object.keys(registry.components).sort();
@@ -52,7 +53,8 @@ export async function runCli(args: string[], appRoot: string): Promise<CliResult
   if (unknown.length > 0) {
     return {
       exitCode: 1,
-      output: `Unknown component: ${unknown.join(", ")}. The components are: ${known.join(", ")}.\n`,
+      output: "",
+      errors: `Unknown component: ${unknown.join(", ")}. The components are: ${known.join(", ")}.\n`,
     };
   }
 
@@ -85,7 +87,8 @@ function add(registry: Registry, names: string[], appRoot: string): CliResult {
   if (!existsSync(join(appRoot, "design-engine.config.ts")) && !existsSync(join(appRoot, "src/design-engine"))) {
     return {
       exitCode: 1,
-      output: [
+      output: "",
+      errors: [
         "✖ design-engine is not set up in this app (no design-engine.config.ts or src/design-engine/).",
         "  Run:  pnpm dlx @thega/design-engine init",
         "  then re-run this command.",
@@ -130,6 +133,7 @@ function add(registry: Registry, names: string[], appRoot: string): CliResult {
         ? [`Re-exported from ${appComponentsDir}/${barrel.file}:`, ...barrel.added.map((line) => `  ${line}`), ""]
         : []),
     ].join("\n"),
+    errors: "",
   };
 }
 
@@ -158,15 +162,21 @@ function updateBarrel(registry: Registry, components: string[], appRoot: string)
 }
 
 // Compares the components' own files and shared files, but not the components they depend on, which have their own
-// entries. With skipAbsent (for --all), the components the app doesn't have get no note.
+// entries. A named component the app doesn't have gets a note in errors and makes the exit code 1, so a script can
+// tell. With skipAbsent (for --all), the components the app doesn't have get no note.
 function diff(registry: Registry, names: string[], { skipAbsent }: { skipAbsent: boolean }, appRoot: string): CliResult {
   // The app has a component when it has any of the component's own files.
   const hasComponent = (name: string) => registry.components[name].files.some((file) => appHas(appRoot, file));
   const present = names.filter(hasComponent);
   const absent = skipAbsent ? [] : names.filter((name) => !hasComponent(name));
-  const notes = absent.map((name) => `The app doesn't have ${name}. Run \`fanny-pack add ${name}\` to copy it.\n`);
+  const errors = absent.map((name) => `The app doesn't have ${name}. Run \`fanny-pack add ${name}\` to copy it.\n`).join("");
+  const exitCode = absent.length > 0 ? 1 : 0;
   if (skipAbsent && present.length === 0) {
-    return { exitCode: 0, output: "The app has no Fanny Pack components. Run `fanny-pack add <component>` to copy one.\n" };
+    return {
+      exitCode: 0,
+      output: "The app has no Fanny Pack components. Run `fanny-pack add <component>` to copy one.\n",
+      errors: "",
+    };
   }
 
   // This loop follows `design-engine init --diff` (packages/design-engine/src/init.ts) on purpose, so both CLIs show
@@ -185,17 +195,17 @@ function diff(registry: Registry, names: string[], { skipAbsent }: { skipAbsent:
   }
 
   if (sections.length === 0) {
-    const matching = present.length > 0 ? [`The app's copies of ${present.join(", ")} match the master copy.\n`] : [];
-    return { exitCode: 0, output: [...matching, ...notes].join("") };
+    const matching = present.length > 0 ? `The app's copies of ${present.join(", ")} match the master copy.\n` : "";
+    return { exitCode, output: matching, errors };
   }
   return {
-    exitCode: 0,
+    exitCode,
     output: [
       "Lines starting with \"-\" are in your copy, and lines starting with \"+\" are in the master copy.",
       "Merge the changes you want by hand.",
       "",
       ...sections,
-      ...notes,
     ].join("\n"),
+    errors,
   };
 }
