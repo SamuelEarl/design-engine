@@ -1,12 +1,12 @@
 {
   "components": {
     "buttons": {
-      "files": ["buttons/BUTTONS.md", "buttons/Button.styles.ts", "buttons/Button.test.tsx", "buttons/Button.tsx"],
+      "files": ["buttons/BUTTONS.md", "buttons/Button.styles.ts", "buttons/Button.tsx"],
       "dependencies": [],
       "sharedFiles": ["types.ts"]
     },
     "checkboxes": {
-      "files": ["checkboxes/CHECKBOXES.md", "checkboxes/Checkbox.test.tsx", "checkboxes/Checkbox.tsx"],
+      "files": ["checkboxes/CHECKBOXES.md", "checkboxes/Checkbox.tsx"],
       "dependencies": [],
       "sharedFiles": []
     },
@@ -18,14 +18,12 @@
     "inputs": {
       "files": [
         "inputs/CURRENCY_INPUT.md",
-        "inputs/CurrencyInput.test.tsx",
         "inputs/CurrencyInput.tsx",
         "inputs/TEXT_INPUT.md",
-        "inputs/TextInput.test.tsx",
         "inputs/TextInput.tsx"
       ],
       "dependencies": ["field-wrappers"],
-      "sharedFiles": ["types.ts", "utils.ts", "utils.test.ts"]
+      "sharedFiles": ["types.ts", "utils.ts"]
     },
     "links": {
       "files": ["links/ButtonLink.tsx", "links/LINKS.md", "links/Link.tsx"],
@@ -38,17 +36,15 @@
       "sharedFiles": []
     },
     "radio-buttons": {
-      "files": ["radio-buttons/RADIO_BUTTONS.md", "radio-buttons/RadioButton.test.tsx", "radio-buttons/RadioButton.tsx"],
+      "files": ["radio-buttons/RADIO_BUTTONS.md", "radio-buttons/RadioButton.tsx"],
       "dependencies": [],
       "sharedFiles": []
     },
     "tables": {
       "files": [
-        "tables/DataTable.test.tsx",
         "tables/DataTable.tsx",
         "tables/TABLES.md",
         "tables/Table.styles.ts",
-        "tables/Table.test.tsx",
         "tables/Table.tsx"
       ],
       "dependencies": ["buttons", "checkboxes"],

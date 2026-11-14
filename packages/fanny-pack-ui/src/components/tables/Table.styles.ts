@@ -1,8 +1,9 @@
 import type { StyleObject } from "@/design-engine";
 
-// A style module (see "Style modules" in the design engine README), so the tables and the page cards can share it.
+// A style module (see "Style modules" in the design engine README), so other components can share it.
 
-// The height of the page area below a card's <h1>. CardPage uses it for its body.
+// The height of the page area below the page's <h1>, for height="fill-page". The numbers match the backoffice's
+// layout (screen padding, mobile header and <h1>). Change them to fit your app's layout.
 export const fillPageHeight = {
   // 100vh - (screen padding [top & bottom]) - (mobile header height) - (<h1> + margin top & bottom)
   height: "calc(100vh - 8px - 46px - 56px)",

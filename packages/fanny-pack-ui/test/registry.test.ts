@@ -1,6 +1,7 @@
 // registry.json is what `fanny-pack add` and `diff` read to know what to copy and compare. These tests check it
 // against the master copy on disk, so a component can't gain a file or an import without the registry saying so.
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+// Tests stay in the master copy and are never copied, so the registry leaves them out.
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 import registry from "../registry.json";
@@ -10,10 +11,12 @@ const components = registry.components as Record<string, RegistryEntry>;
 
 const componentsDir = join(import.meta.dirname, "../src/components");
 
-// Every file under a folder, relative to src/components with "/" separators, such as "buttons/Button.tsx".
+const isTest = (file: string) => /\.test\.tsx?$/.test(file);
+
+// Every file under a folder except tests, relative to src/components with "/" separators, such as "buttons/Button.tsx".
 function filesIn(dir: string): string[] {
   return readdirSync(join(componentsDir, dir), { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile())
+    .filter((entry) => entry.isFile() && !isTest(entry.name))
     .map((entry) => relative(componentsDir, join(entry.parentPath, entry.name)).split(sep).join("/"))
     .sort();
 }
@@ -69,14 +72,9 @@ describe("registry.json", () => {
   it.each(Object.entries(components))("lists the components and shared files that %s imports", (name, entry) => {
     const needed = sourceFiles(entry.files).flatMap((file) => importsOf(file).map((spec) => requirementOf(spec, name)));
     const neededComponents = [...new Set(needed.flatMap((n) => (n.component ? [n.component] : [])))].sort();
-    const neededShared = [...new Set(needed.flatMap((n) => (n.shared ? [n.shared] : [])))];
-    // A shared file's own test travels with it, such as utils.test.ts with utils.ts.
-    const sharedWithTests = neededShared.flatMap((file) => {
-      const test = file.replace(/\.(tsx?)$/, ".test.$1");
-      return existsSync(join(componentsDir, test)) ? [file, test] : [file];
-    });
+    const neededShared = [...new Set(needed.flatMap((n) => (n.shared ? [n.shared] : [])))].sort();
     expect([...entry.dependencies].sort()).toEqual(neededComponents);
-    expect([...entry.sharedFiles].sort()).toEqual(sharedWithTests.sort());
+    expect([...entry.sharedFiles].sort()).toEqual(neededShared);
   });
 
   it.each(Object.entries(components))("only imports the app's Design Engine and other Fanny Pack files in %s", (_, entry) => {
@@ -84,6 +82,20 @@ describe("registry.json", () => {
       .flatMap(importsOf)
       .filter((spec) => spec.startsWith("@/") && !spec.startsWith("@/components/") && spec !== "@/design-engine");
     expect(appImports).toEqual([]);
+  });
+
+  // `add` re-exports each component's .tsx files from the app's barrel with `export *`, which breaks the barrel if two
+  // of the files export the same name.
+  it("has no export name in two component files, so the barrel's re-exports don't clash", () => {
+    const names = Object.values(components)
+      .flatMap((entry) => entry.files.filter((file) => file.endsWith(".tsx")))
+      .flatMap((file) => [
+        ...readFileSync(join(componentsDir, file), "utf-8").matchAll(
+          /^export\s+(?:declare\s+)?(?:async\s+)?(?:function\*?|const|let|var|class|type|interface|enum)\s+([A-Za-z_$][\w$]*)/gm,
+        ),
+      ].map((match) => match[1]));
+    expect(names.length).toBeGreaterThan(0);
+    expect(names.filter((name, index) => names.indexOf(name) !== index)).toEqual([]);
   });
 
   it("names only registry components as dependencies", () => {
@@ -95,7 +107,7 @@ describe("registry.json", () => {
 
   it("lists shared files that exist, and every loose file in src/components is used by a component", () => {
     const loose = readdirSync(componentsDir, { withFileTypes: true })
-      .filter((entry) => entry.isFile())
+      .filter((entry) => entry.isFile() && !isTest(entry.name))
       .map((entry) => entry.name)
       .sort();
     const shared = [...new Set(Object.values(components).flatMap((entry) => entry.sharedFiles))].sort();

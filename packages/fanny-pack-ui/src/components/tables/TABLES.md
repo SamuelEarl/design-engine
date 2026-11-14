@@ -15,7 +15,7 @@ A page of orders, sorted in the browser, 25 rows to a page. The page owns the pa
 
 ```tsx
 import { theme } from "@/design-engine";
-import { CardPage, createPagination, DataTable, type Column } from "@/components";
+import { createPagination, DataTable, type Column } from "@/components";
 import { formatIntegerToCurrency } from "@/components/utils";
 import { orders, type Order } from "@/data/orders";
 
@@ -36,7 +36,8 @@ export default function Orders() {
   const pagination = createPagination();
 
   return (
-    <CardPage title="Orders">
+    // height="100%" fills the parent, so the parent needs a height.
+    <div style={{ height: "600px" }}>
       <DataTable
         aria-label="Orders"
         columns={columns}
@@ -46,12 +47,10 @@ export default function Orders() {
         empty="No orders yet"
         pagination={pagination}
       />
-    </CardPage>
+    </div>
   );
 }
 ```
-
-`src/routes/orders/index.tsx` is the complete page.
 
 <br />
 
@@ -202,55 +201,22 @@ Changing the sort or the rows per page goes back to the first page. If the page 
 | Value | Effect |
 |-------|--------|
 | None | The table grows with its rows |
-| `"fill-page"` | Fills the page below a card heading. Uses the same `fillPageHeight` heights as the body of `CardPage`, for mobile and `@xl`. |
+| `"fill-page"` | Fills the page below the page's `<h1>`, using the `fillPageHeight` heights in `Table.styles.ts` for mobile and `@xl`. Those heights match the backoffice's layout, so change them to fit your app's header and padding. |
 | Any CSS height, such as `"400px"` or `"100%"` | That height. It goes through a CSS variable, because `css()` only takes values it can read at build time. |
 
 `stickyHeader` keeps the column headers in view while the rows scroll. It defaults to `true`. Tables wider than their container scroll horizontally.
 
-### In a page card
+### In a container with a height
 
-`CardPage` is the page card. Its body fills the page below its heading, so give the table `height="100%"`:
+`height="100%"` fills the table's parent, so the parent needs a height of its own, such as a fixed height or a flex item that fills the page:
 
 ```tsx
-<CardPage title="Orders">
+<div style={{ height: "600px" }}>
   <DataTable height="100%" /* … */ />
-</CardPage>
+</div>
 ```
 
-The rows then scroll inside the card under a pinned header, the pagination footer stays in view, and the page itself doesn't scroll. Don't use `"fill-page"` here. The card's top border adds 1px, so the page would scroll by 1px.
-
-#### Loading and errors
-
-The card body holds the page's `<Errored>` and `<Loading>` boundaries, so the heading stays while the children load or fail. A page doesn't add its own.
-
-| Prop | Default | Shows |
-|------|---------|-------|
-| `loadingFallback` | `<p>Loading…</p>` | While the children wait for their first data. Later refreshes keep the content on screen. |
-| `errorFallback` | "Something went wrong." with a Retry button | `(error, retry) => JSX.Element`, when the children throw, for example when a fetch fails. `error` is an accessor and `retry` loads the children again. It renders in a `role="alert"` container. |
-
-#### A toolbar above the table
-
-`cards/CardPage.styles.ts` has the styles for a toolbar row between the heading and the table, as on /products and /services:
-
-```tsx
-import {
-  tableAreaStyles, toolbarLayoutStyles, toolbarStyles, toolbarTextStyles,
-} from "@/components/cards/CardPage.styles";
-
-<CardPage title="Services" loadingFallback={<p>Checking services…</p>}>
-  <div class={css(toolbarLayoutStyles)}>
-    <div class={css(toolbarStyles)}>
-      <p class={css(toolbarTextStyles)}>checked {secondsAgo()}s ago</p>
-      <Button size="xs" onClick={refresh}>Refresh</Button>
-    </div>
-    <div class={css(tableAreaStyles)}>
-      <DataTable height="100%" /* … */ />
-    </div>
-  </div>
-</CardPage>
-```
-
-`toolbarLayoutStyles` fills the card body. `tableAreaStyles` gives the table the height left under the toolbar.
+The rows then scroll inside the container under a pinned header, the pagination footer stays in view, and the page itself doesn't scroll. If the parent has no height, `"100%"` has nothing to fill and the table grows with its rows.
 
 <br />
 
@@ -316,7 +282,7 @@ The components don't accept `class`. Pass a style object to `cssOverrides` inste
 <TableCell cssOverrides={{ fontWeight: "600" }}>$20.00</TableCell>
 ```
 
-`src/design-engine/styles/base.ts` has no `table`, `tr`, `th` or `td` rules, so a plain `<table>` gets only the browser's defaults and the reset in `preflight.css`. Build tables from these components, as `/orders` and `/services` do.
+`src/design-engine/styles/base.ts` has no `table`, `tr`, `th` or `td` rules, so a plain `<table>` gets only the browser's defaults and the reset in `preflight.css`. Build tables from these components.
 
 <br />
 

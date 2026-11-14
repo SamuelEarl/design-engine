@@ -3,9 +3,30 @@
   "version": "0.0.0",
   "description": "Copy-paste Solid components styled with the Design Engine. Apps copy them in and own the copies.",
   "type": "module",
+  "engines": {
+    "node": ">=20.12"
+  },
+  "exports": {},
+  "bin": {
+    "fanny-pack": "./bin/fanny-pack.js"
+  },
+  "publishConfig": {
+    "access": "public",
+    "bin": {
+      "fanny-pack": "./cli/dist/cli.js"
+    }
+  },
+  "files": [
+    "cli/dist",
+    "src/components",
+    "registry.json"
+  ],
   "scripts": {
     "dev": "vite --configLoader runner",
     "build": "vite build --configLoader runner",
+    "__BUILD_CLI_COMMENT__": "`build` builds the playground. `build:cli` compiles the CLI into cli/dist, which is what the npm package runs.",
+    "build:cli": "rm -rf cli/dist && tsc -p tsconfig.cli.json",
+    "prepack": "pnpm build:cli",
     "preview": "vite preview --configLoader runner",
     "typecheck": "tsc --noEmit",
     "test:unit": "vitest run --configLoader runner",
@@ -23,6 +44,7 @@
     "jsdom": "catalog:",
     "solid-icons": "catalog:",
     "solid-js": "catalog:",
+    "tsx": "^4",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"

@@ -1,0 +1,13 @@
+{
+  // Compiles the CLI into cli/dist for the npm package. In the workspace, bin/fanny-pack.js runs the source with tsx.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "cli/dist",
+    "rootDir": "cli/src",
+    "types": ["node"],
+    "paths": {}
+  },
+  "include": ["cli/src"],
+  "exclude": ["cli/src/**/*.test.ts"]
+}

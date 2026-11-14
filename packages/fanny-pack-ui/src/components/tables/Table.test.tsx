@@ -306,7 +306,7 @@ describe("Table primitives", () => {
       expect(classesOf(headOf(getByRole("columnheader")))).not.toEqual(expect.arrayContaining(stuck));
     });
 
-    test('height="fill-page" fills the page below the card heading, like CardPage', () => {
+    test('height="fill-page" fills the page below the page heading', () => {
       const { getByTestId } = renderInContainer({ height: "fill-page" });
 
       expect(classesOf(getByTestId("container"))).toEqual(
