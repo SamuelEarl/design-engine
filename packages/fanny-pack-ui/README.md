@@ -63,7 +63,7 @@ To pick up the latest fixes, run `diff` with the newest release, for example `pn
 
 ### In this monorepo
 
-The apps here (`apps/backoffice-frontend`, and the Storefront later) own their copies too. A fix meant for every app goes into the master copy in `packages/fanny-pack-ui/src/components` first, and then into each app by hand, with `diff` showing what changed.
+The apps here (`apps/backoffice-frontend` and `apps/storefront`) own their copies too. A fix meant for every app goes into the master copy in `packages/fanny-pack-ui/src/components` first, and then into each app by hand, with `diff` showing what changed.
 
 In the workspace, `bin/fanny-pack.js` runs the TypeScript source through `tsx`, so it needs no build. Run it from the app's folder:
 

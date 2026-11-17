@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import type { ResolvedConfig, UserConfig } from "vite";
@@ -104,6 +104,27 @@ describe("designEnginePlugin's engine folder", () => {
     expect(generated).toContain("body{margin:9px}");
     expect(generated).toContain("{color:var(--colors-ink)}");
     expect(existsSync(join(root, "src/design-engine"))).toBe(false);
+  });
+
+  // Each app in the monorepo has its own theme and generated.css, so restyling one app can't restyle another.
+  it("writes only the app's own generated.css, leaving another app's unchanged", async () => {
+    const app = (ink: string) => ({
+      ...engineFiles("src/design-engine", { ink }),
+      "src/App.tsx": "import { css, theme } from \"./design-engine\";\nexport const a = css({ color: theme.colors.ink });\n",
+    });
+    const storefront = createApp(app("#111111"));
+    const backoffice = createApp(app("#222222"));
+    await build(backoffice);
+    const backofficeGenerated = join(backoffice, "src/design-engine/css/generated.css");
+    const before = { css: readFileSync(backofficeGenerated, "utf-8"), mtimeMs: statSync(backofficeGenerated).mtimeMs };
+
+    const restyledTheme = engineFiles("src/design-engine", { ink: "#333333" })["src/design-engine/styles/theme.ts"];
+    writeFileSync(join(storefront, "src/design-engine/styles/theme.ts"), restyledTheme);
+    await build(storefront);
+
+    expect(readFileSync(join(storefront, "src/design-engine/css/generated.css"), "utf-8")).toContain("--colors-ink:#333333");
+    expect(before.css).toContain("--colors-ink:#222222");
+    expect({ css: readFileSync(backofficeGenerated, "utf-8"), mtimeMs: statSync(backofficeGenerated).mtimeMs }).toEqual(before);
   });
 
   it("reads a config written with defineConfig", async () => {
