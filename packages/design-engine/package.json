@@ -1,6 +1,7 @@
 {
   "name": "@thega/design-engine",
   "version": "0.0.0",
+  "private": true,
   "description": "An atomic CSS engine: style objects in TypeScript, one generated stylesheet at build time.",
   "type": "module",
   "engines": {
