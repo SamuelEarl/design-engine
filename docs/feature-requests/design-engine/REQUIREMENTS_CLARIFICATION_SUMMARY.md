@@ -4,6 +4,9 @@ Session Date: 14 Oct 2026
 
 Source: `docs/feature-requests/design-engine/FEATURE_REQUEST.md`
 Engine: `apps/admin/src/design-engine`
+
+*Superseded (19 Nov 2026) by reorganize-monorepo D15/D16/D18: the engine code is in `packages/design-engine/src`, and each app has its own copy of the templates (`index.ts`, `css/`, `styles/`) in `src/design-engine`, e.g. `apps/backoffice-frontend/src/design-engine`.*
+
 PRD: [#17](https://github.com/SamuelEarl/backops-solidjs/issues/17)
 
 This file covers four sessions:
@@ -245,6 +248,7 @@ The scanner uses the TypeScript compiler API, which is already a devDependency a
 - ~~An object is a **style** if it has a CSS property key with a string value, or an engine key (`base`, `_`-prefixed pseudo-states, `@`-prefixed breakpoints). Otherwise it's a **group**, and the walk looks inside it. This replaces today's check for a `base` key, which skips `disabledStyles` because it has no `base`.~~ **Replaced in session 4:** the same rule without `base`. An object is a style if it has a CSS property key with a string value, or a `_` or `@` key. #31 moved this rule into today's `element-styles.ts` walk, because the walk can't find styles by `base` any more.
 - Rename `element-styles.ts` to `elements.styles.ts`.
 - `theme.ts` and `global.ts` keep their names. They are config files the plugin loads by name. `theme.ts` holds tokens, and `global.ts` holds selector rules written into the `base` layer.
+  *Superseded (19 Nov 2026) by reorganize-monorepo D16/D17: the files are `styles/theme.ts` and `styles/base.ts` (the base styles). The plugin still loads them by fixed name, from the folder that `designEngineDirectory` in the app's `design-engine.config.ts` names (default `src/design-engine`).*
 
 Prototype from the session, showing how the walk classifies exports:
 
@@ -329,6 +333,8 @@ The plugin validates every value at build time, and in dev on save, so css-tree 
    tokens:         :root and dark-mode variables
    atomic-classes: atomic classes in fixed groups: plain, then pseudo-states, then breakpoints */
 ```
+
+*Superseded (19 Nov 2026) by reorganize-monorepo D16/D17: the `base` layer comes from `styles/base.ts`, not `global.ts`.*
 
 - `@font-face` stays outside the layers.
 - Layers fix global selectors that beat atomic classes. For example, `global.ts`'s `"tbody tr:last-child"` has a specificity of 0,1,2 and beats any single class at 0,1,0.
@@ -419,6 +425,7 @@ None blocking. Smaller points for the PRD or the implementation:
 - Session 1 version of this file: commit `5c568d5`
 - Feature request: `docs/feature-requests/design-engine/FEATURE_REQUEST.md`
 - Engine: `apps/admin/src/design-engine/` (`vite-plugin.ts`, `engine.ts`, `css.ts`, `element-styles.ts`, `theme.ts`, `global.ts`, `README.md`, `TODOS.md`)
+  *Superseded (19 Nov 2026) by reorganize-monorepo D15/D16/D18: the code, `README.md` and `TODOS.md` are in `packages/design-engine` (code in `src/`). The templates are in `packages/design-engine/templates` (`styles/theme.ts`, `styles/base.ts`, `styles/elements.styles.ts`), and the app copies are in `apps/backoffice-frontend/src/design-engine`.*
 - Panda docs on static extraction: https://panda-css.com/llms.txt/styling
 - StyleX docs: https://stylexjs.com/docs/learn/styling-ui/defining-styles/ and https://stylexjs.com/docs/learn/styling-ui/using-styles/
 
