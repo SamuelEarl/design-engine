@@ -496,7 +496,7 @@ The build writes one rule, `width: var(--progress)`. The browser reads the varia
 Use this when the value comes from a fixed set. This helper fails the build, because the scanner doesn't follow calls to helper functions:
 
 ```tsx
-function paddingFor(density: "compact" | "comfortable") {
+function paddingFor(density: "compact" | "spacious") {
   return density === "compact" ? theme.sizes[2] : theme.sizes[4];
 }
 
@@ -508,7 +508,7 @@ Write each choice as a style in an object, and look it up by key. The scanner ge
 ```tsx
 const cellPadding = {
   compact: { padding: theme.sizes[2] },
-  comfortable: { padding: theme.sizes[4] },
+  spacious: { padding: theme.sizes[4] },
 };
 
 <td class={css(cellPadding[props.density])} />
