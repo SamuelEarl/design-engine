@@ -286,6 +286,22 @@ export const mediaQueries = {
   "@xxl": "1536px",
 };
 
+// TODO: Remove the `mediaQueries` object above and replace it with this `atRuleAliases` object.
+export const atRuleAliases = {
+  // Breakpoints
+  "@sm": "@media (width >= 640px)",
+  "@md": "@media (width >= 768px)",
+  "@lg": "@media (width >= 1024px)",
+  "@xl": "@media (width >= 1280px)",
+  "@xxl": "@media (width >= 1536px)",
+  // Reduced Motion
+  "@reducedMotion": "@media (prefers-reduced-motion: reduce)",
+  // Containers
+  "@containerSm": "@container (width >= 400px)",
+  // Supports
+  "@supportGrid": "@supports (display: grid)",
+};
+
 const transitions = {
   // Scales the checkbox mark and the radio button dot in and out.
   transform: "transform 120ms ease-in-out",
@@ -354,6 +370,7 @@ export const theme = {
   fontFamilies,
   boxShadows,
   mediaQueries,
+  atRuleAliases,
   transitions,
   animations,
   keyframes,
