@@ -16,10 +16,10 @@ An **add** marked "covered by #116" needs no follow-up issue of its own: an alia
 
 | | |
 |---|---|
-| Audit date | 20 Nov 2026 (Baseline statuses checked on MDN 21 Nov 2026) |
-| StyleX | `@stylexjs/stylex` 0.19.2 (npm latest on the audit date), docs: <https://stylexjs.com/llms-full.txt> |
-| Panda CSS | `@pandacss/dev` 2.6.0 (npm latest on the audit date), docs: <https://panda-css.com/llms-full.txt> |
-| Design Engine | `packages/design-engine` on branch `feature/issue-111` (base commit `0dc5a98`) |
+| Audit date | At-rules (#111): 20 Nov 2026 (Baseline statuses checked on MDN 21 Nov 2026). Selectors and conditions (#112): 21 Nov 2026 (Baseline statuses checked on MDN the same day) |
+| StyleX | `@stylexjs/stylex` 0.19.2 (npm latest on both audit dates), docs: <https://stylexjs.com/llms-full.txt> |
+| Panda CSS | `@pandacss/dev` 2.6.0 (npm latest on both audit dates), docs: <https://panda-css.com/llms-full.txt> |
+| Design Engine | At-rules: `packages/design-engine` on branch `feature/issue-111` (base commit `0dc5a98`). Selectors and conditions: branch `feature/issue-112` (base commit `9f689eb`) |
 | Baseline source | MDN page Baseline banners (the `baseline` field of each page's `index.json`) |
 
 ## How to read a row
@@ -745,6 +745,450 @@ Panda also keeps `theme.keyframes` for shared animations.
 **API sketch and sort position:** none (not an add).
 
 **Atomic fit:** ⚠️ doesn't fit. `@keyframes` is a named global at-rule, not a style on an element.
+
+---
+
+## Selectors and conditions
+
+Written by #112 (1b). The PRD already settles all four rows: issue 3 (#118) replaces bare `:` keys with native `&` nesting, and the ADR (#117) picks the rule order for chains. The rows still record every column, as evidence for the ADR. "Ordering notes for the ADR" at the end of this group compares how each library orders competing chained conditions.
+
+Specificities below are written as (ids, classes, types). Every atomic rule starts from one class, so a plain atomic rule is (0,1,0).
+
+### Scratchpad builds (#112)
+
+These continue the numbering of the At-rules builds and use the same method and test theme (`buildCSS` from `packages/design-engine/src/builder.ts`, `mediaQueries: { "@md": "768px" }`). The scripts lived in the session scratchpad and aren't committed. Builds 9–19 are atomic styles, and builds 20–22 are base styles. The type column comes from a separate `tsc --noEmit` check of each key against `StyleObject`.
+
+| # | Style object | Type check | Result |
+|---|---|---|---|
+| 9 | `{ ":hover:not(:disabled)": { color: "blue" } }` | ❌ fails | `.hover\:not\(\:disabled\)__color_\[blue\]:hover:not(:disabled){color:blue}` |
+| 10 | `{ ":hover:not(:disabled)::before": { content: '""' } }` | ❌ fails | `.hover\:not\(\:disabled\)\:\:before__content_\[\"\"\]:hover:not(:disabled)::before{content:""}` |
+| 11 | `{ ":checked::before": { content: '"x"' } }` | ✅ passes | `.checked\:\:before__content_\[\"x\"\]:checked::before{content:"x"}` |
+| 12 | `{ ":disabled": …, ":hover": …, ":hover:not(:disabled)": …, ":last-child": … }`, all setting `color` | Fails on the chain key | Order out: `:hover:not(:disabled)`, `:last-child`, `:hover`, `:disabled`. The chain and `:last-child` aren't in the order list, so both sort first. |
+| 13 | `{ "& > li": { color: "blue" } }` | ❌ fails | Throws `design-engine: "& > li" has an object or array value…` |
+| 14 | `{ "label:hover &": { color: "blue" } }` | ❌ fails | Throws the same error for `"label:hover &"` |
+| 15 | `{ ":where(label:hover *)": { boxShadow: "0 0 1px red" } }` | ✅ passes | `.where\(label\:hover-\*\)__boxShadow_\[0-0-1px-red\]:where(label:hover *){box-shadow:0 0 1px red}` |
+| 16 | `{ ":is(.group:hover *)": { color: "blue" } }` | ✅ passes | `.is\(\.group\:hover-\*\)__color_\[blue\]:is(.group:hover *){color:blue}` |
+| 17 | `{ ":has(+ input:checked)": { color: "blue" } }` | ✅ passes | `.has\(\+-input\:checked\)__color_\[blue\]:has(+ input:checked){color:blue}` |
+| 18 | `{ ":hover:focus": … }` and `{ ":focus:hover": … }`, same declaration | ❌ fails | Two classes, `hover:focus__color_[blue]` and `focus:hover__color_[blue]`, for the same condition. |
+| 19 | `{ ":hover garbage{": { color: "blue" } }` | ❌ fails | No error. Emits broken CSS: `.hover-garbage\{__color_\[blue\]:hover garbage{{color:blue}` |
+| 20 | Base style `{ ".card": { "&:hover": { "& > li": … }, "& + &": …, "label:hover &": … } }` | n/a | `.card:hover > li`, `.card + .card`, `label:hover .card`. `&` works at any depth and in any position. |
+| 21 | Base style `{ ".card": { "&:hover": { "&:not(:disabled)": { color: "blue" } } } }` | n/a | `.card:hover:not(:disabled){color:blue}`. The nested form gives the flat selector. |
+| 22 | Base style `{ "h1, h2": { "& span": { color: "red" } } }` | n/a | `h1, h2 span{color:red}`. Wrong: this styles every `h1`, and misses `h1 span`. Native nesting gives `:is(h1, h2) span`. |
+
+So today:
+
+- The engine already emits any `:` key verbatim, chains included. Only the type (`packages/design-engine/src/types.ts:23,30`) limits keys to one pseudo-class plus one pseudo-element.
+- A functional pseudo key (`:where(…)`, `:is(…)`, `:has(…)`) passes the type check with any selector inside, so ancestor and sibling conditions already slip through it (builds 15–17). A chain also passes if it starts with a functional pseudo and ends in `)`, as in `":is(:hover):not(:disabled)"`, because the type is `` `:is(${string})` ``.
+- Atomic `:` keys aren't validated. The builder only passes base-style selectors to the validator (`packages/design-engine/src/builder.ts:202`, `packages/design-engine/src/validator.ts:57`), so a typo that gets past the type check makes broken CSS (build 19). #118's "unknown-pseudo detection" test should cover resolved atomic selectors too.
+- Build 22 is a bug that predates this audit. `collectBaseRules` resolves `&` by replacing it with the parent's text (`packages/design-engine/src/engine.ts:317-320`), so a selector-list parent loses its grouping. No base style in the templates, master copies or app copies nests `&` under a selector list today, so nothing renders wrong yet. The fix for #118 is in the Nesting row's verdict.
+
+### Summary
+
+| Feature | Native Baseline | StyleX | Panda CSS | Design Engine today | Proposed verdict | Atomic fit |
+|---|---|---|---|---|---|---|
+| Chained pseudo-classes | Widely | Not in the docs | Nested conditions, or a raw `'&:hover:not(:active)'` key | Works at runtime, fails the type check, sorts first | Add, covered by #118 | Fits |
+| Pseudo-states inside breakpoints | Widely | Nested conditions in a property value | Nested conditions (no doc example mixes a breakpoint with a pseudo-state) | Throws | Add, covered by #116 + #118 | Fits |
+| Ancestor and sibling conditions | Widely ² | `stylex.when.*` + markers | `_group*`, `_peer*`, raw `&` selectors | `&` keys throw; `:where()`/`:is()`/`:has()` keys work | Add, covered by #118; skip named `group`/`peer`/`when` APIs | `label:hover &`: fits, with a caveat ⚠️ (needs the DOM structure); `& > li`: fits, with a caveat ⚠️ (styles another element) |
+| Nesting (`&`, flat vs nested) | Widely ³ | Nested conditions, no `&` | `&` required; nested conditions | Base styles only; atomic nesting throws | Add, covered by #118 | Fits |
+
+² `:has()` became Widely available on 19 Jun 2026; the other selectors in this row have been Widely available for longer. See its row.
+
+³ Native CSS nesting became Widely available on 11 Jun 2026. See its row.
+
+### Chained pseudo-classes
+
+**Native CSS**
+
+```css
+.save-button:hover:not(:disabled) { background-color: var(--color-primary-hover); }
+.save-button:hover:not(:disabled)::before { opacity: 1; }
+```
+
+Baseline **Widely** available. `:hover` and `::before`: Newly since 29 Jul 2015, Widely since 29 Jan 2018. `:not()`: the MDN page banner gives the same dates, and the web-features entry for `:not()` (which includes selector-list arguments such as `:not(:disabled, [aria-disabled])`) is Newly since 21 Jan 2021, Widely since 21 Jul 2023 (MDN, `:hover`, `::before`, `:not()`).
+
+A chain adds the specificity of each part: `.save-button:hover:not(:disabled)` is (0,3,0), so it beats `.save-button:hover` (0,2,0) wherever it appears in the stylesheet. A pseudo-element must come last.
+
+**StyleX**
+
+Pseudo-classes go inside a property value, and pseudo-elements are top-level keys. "Defining styles > Pseudo-classes" and "> Pseudo-elements" (`/docs/learn/styling-ui/defining-styles`):
+
+```tsx
+const styles = stylex.create({
+  input: {
+    // pseudo-element
+    '::placeholder': {
+      color: '#999',
+    },
+    color: {
+      default: '#333',
+      // pseudo-class
+      ':invalid': 'red',
+    },
+  },
+});
+```
+
+The docs never show a chained pseudo-class key such as `':hover:not(:disabled)'`, or a pseudo-class nested inside another. "Combining conditions" nests a media query inside a pseudo-class only (example in the next row). The docs also don't say how two pseudo-classes on the same property are ordered against each other.
+
+**Panda CSS**
+
+Two ways. A nested condition, from "Conditional Styles > Overview > Nested condition" (`/docs/styling/conditional-styles`):
+
+```jsx
+<button
+  className={css({
+    bg: { base: 'red.500', _hover: { _focus: 'red.700' } }
+  })}
+>
+  Hover me
+</button>
+```
+
+Or a raw `&` selector, from "Migrating from vanilla-extract > Selectors and at-rules" (that page has no path in `llms-full.txt`):
+
+```ts
+css({
+  _hover: { color: 'pink' },
+  '&:hover:not(:active)': { borderColor: 'aquamarine' },
+  'nav li > &': { textDecoration: 'underline' }
+})
+```
+
+The built-in conditions are already compound selectors: the Reference table on "Conditional Styles" maps `_hover` to `&:is(:hover, [data-hover])` and `_disabled` to `&:is(:disabled, [disabled], [data-disabled], [aria-disabled=true])`.
+
+**Design Engine**
+
+- The type allows one pseudo-class (or functional pseudo) followed by one pseudo-element: `CompoundPseudo` (`packages/design-engine/src/types.ts:23`) in the `StyleObjectFor` key union (`types.ts:30`). `:hover:not(:disabled)` and `:hover:not(:disabled)::before` fail the type check, and `:checked::before` passes.
+- At runtime any `:` key works. `isConditionKey` only checks the first character (`packages/design-engine/src/engine.ts:103-106`), and the key is appended verbatim to the class selector (`engine.ts:175-188`). Builds 9 and 10 produce the right selectors.
+- The class prefix is the key with its leading colons removed and whitespace replaced with `-` (`engine.ts:177-179`). `:hover:focus` and `:focus:hover` therefore make two classes for the same condition (build 18).
+- A chain isn't in the pseudo-selector order list (`packages/design-engine/src/mappings.ts:5-12`), so `sortRules` gives it index -1 and it sorts before every listed pseudo (`engine.ts:141-144`, build 12). It still wins over `:hover` in the browser, because its specificity is higher. Two unlisted keys with equal specificity keep the order they were first seen in.
+
+**Proposed verdict: add, covered by #118 (`&` nesting).** The PRD settles it (stories 2–4). No separate issue.
+
+**API sketch and sort position**
+
+```ts
+const styles = css({
+  saveButton: {
+    backgroundColor: theme.colors.primary,
+    "&:hover:not(:disabled)": { backgroundColor: theme.colors.primaryHover },
+    // the same rule, nested
+    "&:hover": { "&:not(:disabled)": { backgroundColor: theme.colors.primaryHover } },
+    "&:hover:not(:disabled)::before": { opacity: "1" },
+  },
+});
+```
+
+Its rules sort in the pseudo group (after plain rules, before at-rule rules), at the rank the ADR picks. See "Ordering notes for the ADR".
+
+**Atomic fit:** fits. One property per class, on the element that has the class.
+
+### Pseudo-states inside breakpoints
+
+**Native CSS**
+
+```css
+@media (width >= 768px) {
+  .product-card:hover { transform: translateY(-2px); }
+}
+/* or nested */
+.product-card {
+  @media (width >= 768px) {
+    &:hover { transform: translateY(-2px); }
+  }
+}
+```
+
+Baseline **Widely** available. `@media`: Newly since 29 Jul 2015, Widely since 29 Jan 2018 (MDN, `@media`). The nested form needs CSS nesting: Newly since 11 Dec 2023, Widely since 11 Jun 2026 (MDN, Nesting selector). The range syntax is covered in the At-rules group ("Range syntax").
+
+**StyleX**
+
+Conditions nest inside a property value, from "Defining styles > Combining conditions" (`/docs/learn/styling-ui/defining-styles`):
+
+```tsx
+const styles = stylex.create({
+  button: {
+    color: {
+      default: 'var(--blue-link)',
+      ':hover': {
+        default: null,
+        '@media (hover: hover)': 'scale(1.1)',
+      },
+      ':active': 'scale(0.9)',
+    },
+  },
+});
+```
+
+"The `default` case is required when authoring contextual styles." The docs show a media query inside a pseudo-class. They don't show the reverse, a pseudo-class inside a media query.
+
+**Panda CSS**
+
+Breakpoints are conditions ("Conditional Styles > Overview > Built-in conditions" lists "Media Query: `sm`, `md`, `lg`, `xl`, `2xl`"), and conditions nest ("Nested condition", `/docs/styling/conditional-styles`):
+
+```jsx
+<button
+  className={css({
+    bg: { base: 'red.500', _hover: { _focus: 'red.700' } }
+  })}
+>
+  Hover me
+</button>
+```
+
+No doc example combines a breakpoint with a pseudo-state. The "Responsive Design" page (`/docs/styling/responsive-design`) shows breakpoints as property values only (`fontWeight: { base: 'medium', lg: 'bold' }`).
+
+**Design Engine**
+
+- No form works. A pseudo-state inside a breakpoint, or a breakpoint inside a pseudo-state, throws `design-engine: "…" has an object or array value…` (`flattenEntries`, `packages/design-engine/src/engine.ts:114-124`; At-rules builds 4 and 5).
+- `@` keys resolve only against `theme.mediaQueries` as `min-width` queries (`engine.ts:66-73`, `engine.ts:190-205`).
+- `mergeStyles` merges only one level deep (see the Nesting row), so nothing deeper would merge anyway.
+
+**Proposed verdict: add, covered by #116 (`atRuleAliases`) and #118 (`&` nesting).** "Alias nesting notes for the ADR" already covers the forms and the class name.
+
+**API sketch and sort position**
+
+```ts
+const styles = css({
+  productCard: {
+    "@md": { "&:hover": { transform: "translateY(-2px)" } },
+    // the same rule
+    "&:hover": { "@md": { transform: "translateY(-2px)" } },
+  },
+});
+```
+
+Its rules sort in the at-rule group, after plain and pseudo rules (PRD story 32), by alias first, then by the chain rank the ADR picks (open question 2 in "Alias nesting notes for the ADR"). The rule is `@media (width >= 768px) { .md__hover__transform_…:hover { … } }`, which is (0,2,0) inside the media query, so it beats the unconditional `&:hover` rule (also (0,2,0)) at that width because it comes later.
+
+**Atomic fit:** fits. One property per class, wrapped in the media query.
+
+### Ancestor and sibling conditions
+
+**Native CSS**
+
+```css
+/* ancestor state */
+label:hover .checkbox { box-shadow: var(--shadow-hover); }
+:where(label:hover) .checkbox { box-shadow: var(--shadow-hover); } /* (0,1,0) */
+/* child, and adjacent sibling */
+.size-list > li { padding-block: 0.25rem; }
+.product-card + .product-card { margin-block-start: 1rem; }
+/* previous-sibling state */
+.size-label:has(+ input:checked) { font-weight: 600; }
+/* nested forms */
+.checkbox { label:hover & { box-shadow: var(--shadow-hover); } }
+.product-card { & + & { margin-block-start: 1rem; } }
+```
+
+Baseline status, all from MDN:
+
+- Descendant, child (`>`), next-sibling (`+`) and subsequent-sibling (`~`) combinators: **Widely**. Newly since 29 Jul 2015, Widely since 29 Jan 2018.
+- `:is()` and `:where()`: **Widely**. Newly since 21 Jan 2021, Widely since 21 Jul 2023.
+- `:has()`: **Widely**. Newly since 19 Dec 2023, Widely since 19 Jun 2026.
+- The nested forms need CSS nesting: **Widely**. Newly since 11 Dec 2023, Widely since 11 Jun 2026.
+
+**StyleX**
+
+Ancestor and sibling conditions need a marker on the observed element. "stylex.when.* > Using markers" (`/docs/api/javascript/when`):
+
+```tsx
+const styles = stylex.create({
+  foo: {
+    backgroundColor: {
+      default: 'blue',
+      [stylex.when.ancestor(':hover')]: 'red',
+    },
+  },
+});
+
+<div {...stylex.props(stylex.defaultMarker())}>
+  <div {...stylex.props(styles.foo)}>Some content</div>
+</div>;
+```
+
+- The five selectors are `ancestor`, `descendant`, `anySibling`, `siblingBefore` and `siblingAfter`. Each takes one pseudo-class or attribute selector, plus an optional named marker (`stylex.defineMarker()`).
+- The page says the lookahead selectors (`siblingAfter`, `anySibling`, `descendant`) "rely on the CSS `:has()` selector, which does not yet have wide browser support". MDN now lists `:has()` as Widely (since 19 Jun 2026), so that note is out of date.
+- There are no child or adjacent-sibling selectors that style *another* element. "Variables for descendant styles" (`/docs/learn/recipes/descendant-styles`): "StyleX doesn't allow arbitrary selectors or "styling at a distance". However, variables can be used to achieve the same results in a safe and composable way."
+
+**Panda CSS**
+
+Marker classes, from "Conditional Styles > Group Selectors" and "> Sibling Selectors" (`/docs/styling/conditional-styles`):
+
+```jsx
+<div className="group">
+  <p className={css({ _groupHover: { bg: 'red.500' } })}>Hover me</p>
+</div>
+
+<div>
+  <p className="peer">Hover me</p>
+  <p className={css({ _peerHover: { bg: 'red.500' } })}>I'll change by bg</p>
+</div>
+```
+
+The Reference table maps `_groupHover` to `.group:is(:hover, [data-hover]) &` and `_peerHover` to `.peer:is(:hover, [data-hover]) ~ &`. "This only works for when the element marked with `peer` is a previous siblings".
+
+Raw `&` selectors also work, from "Conditional Styles > Arbitrary selectors":
+
+```tsx
+css({
+  '&[data-state=closed]': { color: 'red.300' },
+  '& > *': { margin: '2' }
+})
+```
+
+"Writing Styles > Nested Styles > Native CSS Nesting" (`/docs/styling/writing-styles`) warns: "We recommend not using descendant selectors as they can lead to specificity issues when managing style overrides."
+
+**Design Engine**
+
+- `&` keys in atomic styles throw: `"& > li"` and `"label:hover &"` hit the object-value error (builds 13, 14). They also fail the type check.
+- A functional pseudo key already gives ancestor and sibling conditions on the element itself, and passes the type check (builds 15–17). The checkbox uses one: `":where(label:hover *)"` in `checkableStyles` (`packages/design-engine/templates/styles/elements.styles.ts:87`, and the same line in the Fanny Pack UI master copy and both app copies). Its comment explains why `:where()` was used: "`:where()` adds no specificity, so the `:disabled` rule still wins." The rule is (0,1,0), and it sorts in the pseudo group, so it beats the plain `boxShadow` rule and loses to `:disabled` (0,2,0).
+- Base styles accept `&` in any position and at any depth (`collectBaseRules`, `packages/design-engine/src/engine.ts:309-330`; build 20).
+
+**Proposed verdict: add, covered by #118 (`&` nesting); skip a named `group`/`peer`/`stylex.when` API.** The PRD settles both (stories 6 and 7, and "Out of scope"). A plain selector needs no marker class and works for previous siblings, and `:has()` covers next siblings and descendants now that it is Widely.
+
+**Specificity trap for the checkbox migration.** #118 replaces the checkbox's hand-written key. The obvious rewrite, `"label:hover &"`, resolves to `label:hover .cls`, which is (0,2,1). That beats `.cls:disabled` (0,2,0), so a disabled checkbox inside a hovered label would get the hover shadow back. The rewrite has to keep zero added specificity: `":where(label:hover) &"` (0,1,0), or the mechanical `"&:where(label:hover *)"`, which gives the same CSS as today.
+
+**API sketch and sort position**
+
+```ts
+const styles = css({
+  checkbox: {
+    ":where(label:hover) &": { boxShadow: theme.boxShadows.hover },
+  },
+  sizeList: {
+    "& > li": { paddingBlock: theme.sizes[1] },
+  },
+  productCard: {
+    "& + &": { marginBlockStart: theme.sizes[4] },
+  },
+  sizeLabel: {
+    "&:has(+ input:checked)": { fontWeight: "600" },
+  },
+});
+```
+
+These rules sort in the pseudo group, at the rank the ADR picks. Notes for #118:
+
+- In atomic styles, both `&`s in `"& + &"` resolve to the *declaration's* class (`.cls + .cls`), not a component class. It matches when the previous sibling has the same declaration class, which is the case for repeated elements styled by the same `css()` call.
+- An ancestor condition such as `:where(label:hover) &` keeps the class on the styled element. A child selector such as `& > li` puts the class on the parent and styles the children.
+
+**Atomic fit**
+
+- Ancestor and sibling *state* (`label:hover &`, `&:has(…)`): fits, with a caveat. ⚠️ One property per class on the styled element, but it depends on DOM structure the engine can't check.
+- Child and descendant *targets* (`& > li`, `& span`): fits, with a caveat. ⚠️ One property per class, but the class styles a different element. `.cls > li` is (0,1,1), so it beats every plain and breakpoint atomic class on the `li` itself (0,1,0). This is the "specificity issues" Panda warns about, and the "styling at a distance" StyleX forbids. Recommendation for the README in #118: put the class on the child when you can, and keep `& > li` for children you don't render (such as slotted or third-party markup).
+
+### Nesting (`&`, flat vs nested)
+
+**Native CSS**
+
+```css
+.save-button {
+  &:hover:not(:disabled) { color: blue; }       /* flat */
+  &:hover { &:not(:disabled) { color: blue; } } /* nested, same selector */
+  :hover { color: red; }                        /* no &: means .save-button :hover */
+}
+```
+
+Baseline **Widely** available. Newly since 11 Dec 2023, Widely since 11 Jun 2026 (MDN, Nesting selector).
+
+- The flat and nested forms give the same selector.
+- A nested selector without `&` is relative and means a descendant. That is why the PRD makes bare `:` keys an error (story 11).
+- `&` stands for `:is(<parent>)`, so a selector-list parent keeps its grouping (`h1, h2 { & span {} }` is `:is(h1, h2) span`).
+
+**StyleX**
+
+No `&`. Conditions nest inside a property value, any depth, and each level needs `default`. "Defining styles > Combining conditions" (`/docs/learn/styling-ui/defining-styles`):
+
+```tsx
+const styles = stylex.create({
+  button: {
+    color: {
+      default: 'var(--blue-link)',
+      ':hover': {
+        default: null,
+        '@media (hover: hover)': 'scale(1.1)',
+      },
+      ':active': 'scale(0.9)',
+    },
+  },
+});
+```
+
+Pseudo-elements are top-level keys only ("Pseudo-elements").
+
+**Panda CSS**
+
+`&` is required, from "Writing Styles > Nested Styles > Native CSS Nesting" (`/docs/styling/writing-styles`): "**Important:** It is required to use the "&" character when nesting styles."
+
+```jsx
+<div
+  className={css({
+    bg: 'red.400',
+    '&:hover': {
+      bg: 'orange.400'
+    }
+  })}
+/>
+```
+
+Conditions also nest inside each other ("Merging Styles > Spreading `css.raw` objects > Nested conditions", `/docs/styling/merging-styles`):
+
+```js
+const card = css({
+  _hover: {
+    ...interactive,
+    _dark: { ...interactive, color: 'white' }
+  }
+})
+```
+
+"Writing Styles > Overlapping selectors" recommends nesting to break ties: "nesting produces `[data-state][data-state="open"]`, which always wins". "Conditional Styles > Pseudo Elements > Notes" requires the condition before the pseudo-element (quoted in "Alias nesting notes for the ADR").
+
+**Design Engine**
+
+- Base styles: `&` keys nest at any depth, and the nested form gives the flat selector (`collectBaseRules`, `packages/design-engine/src/engine.ts:309-330`; `BaseStyle` type, `packages/design-engine/src/types.ts:36-39`; builds 20, 21). `&` is replaced as text, so a selector-list parent resolves wrong (build 22).
+- Atomic styles: no `&` and no nesting. A nested object under any key throws (`flattenEntries`, `engine.ts:114-124`; builds 13, 14 and At-rules builds 4–7). `mergeStyles` merges one level deep per condition key (`packages/design-engine/src/css.ts:57-75`).
+- A bare `:` key means "on this element" (`engine.ts:175-188`), which is not what it means in native nesting (a descendant).
+
+**Proposed verdict: add, covered by #118.** The PRD settles flat and nested forms, any depth, and the bare-key error (stories 2–5, 11). One addition from this audit: #118 should resolve `&` against a selector-list parent as `:is(…)`, as native nesting does (build 22), because base and atomic styles will share that code.
+
+**API sketch and sort position**
+
+```ts
+const styles = css({
+  saveButton: {
+    "&:hover:not(:disabled)": { color: theme.colors.primaryHover }, // flat
+    "&:hover": { "&:not(:disabled)": { color: theme.colors.primaryHover } }, // nested, same class
+  },
+});
+// ":hover": { … } fails the type check and the build: write "&:hover", or "& :hover" for a descendant.
+```
+
+Both forms resolve to one selector and one class, so they sort as one rule: in the pseudo group, or in the at-rule group when an alias is anywhere in the path.
+
+**Atomic fit:** fits. Each leaf declaration becomes one class with the fully resolved selector.
+
+### Ordering notes for the ADR
+
+#117 picks the rule order for chains. The PRD's options: (a) keep the pseudo-selector order list, ranking a chain by its highest listed pseudo, then by its condition count; (b) rank by computed specificity only.
+
+**What each library does**
+
+| | Order of competing conditions | Source |
+|---|---|---|
+| Native CSS | Specificity first, then the later rule wins. `.x:hover:not(:disabled)` (0,3,0) beats `.y:hover` (0,2,0) wherever it is. | CSS cascade |
+| StyleX | Fixed priority levels per kind of condition, not written order. `stylex.when.*` ranks below "regular pseudo-classes or media queries", and among themselves `ancestor` < `descendant` < `anySibling` < `siblingBefore` < `siblingAfter` ("stylex.when.* > Specificity ranking"). The docs don't give the order between two pseudo-classes, or document chains. Between style objects, `styleResolution: 'application-order'` (the default) means "The last style applied wins" (`/docs/api/configuration/babel-plugin`). | StyleX docs |
+| Panda CSS | Specificity, then selector text. "Upgrading to v2 > Selector ties sort by text, not source order" (`/docs/get-started/upgrading-to-v2`): "When two selector conditions have the same specificity, they sort by selector text", and "If one condition has to win, nest it." The `extraction-diagnostics` lint rule warns when this reverses written order. | Panda docs |
+| Design Engine today | Three groups: plain, pseudo, at-rule (`packages/design-engine/src/engine.ts:246`). Inside the pseudo group, the order list (`mappings.ts:5-12`: hover, focus, focus-visible, active, disabled, placeholder); an unlisted key, including every chain, sorts first, and ties keep first-seen order (`engine.ts:137-144`; build 12). | Source, build 12 |
+
+**Findings**
+
+1. **The order only matters between rules of equal specificity.** The browser compares specificity before order, so no engine sort can make a (0,2,0) rule beat a (0,3,0) one. A chain like `&:hover:not(:disabled)` already beats `&:hover` today, even though it sorts first (build 12). (It never competes with `&:disabled`, because no element matches both.) Both options only decide ties.
+2. **Option (b) still needs a tiebreak, and an alphabetical one breaks disabled-over-hover.** `&:hover`, `&:focus`, `&:active` and `&:disabled` are all (0,2,0), so "specificity only" leaves them tied. A selector-text tiebreak like Panda's would order them active, disabled, focus, focus-visible, hover, which puts `:hover` after `:disabled`: a hovered disabled button would show the hover style. So (b) has to keep a list for ties, or define a different tiebreak. This is an inference: Panda's docs show the text sort only for raw selectors (`&[data-z]` against `&[data-a]`). They don't say whether built-in conditions such as `_hover` (`&:is(:hover, [data-hover])`) and `_disabled` sort the same way, or how a hovered disabled element resolves. The point about (b) holds either way, because any alphabetical tiebreak puts `:disabled` before `:hover`.
+3. **First-seen order isn't stable across apps today.** Two unlisted keys with equal specificity, such as `:hover:not(:disabled)` and `:focus-visible:not(:disabled)` (both (0,3,0)), keep the order the scanner met them in (`engine.ts:137-144`). That order depends on which file is read first, which is the problem Panda v2's text sort was made to fix. Whichever option the ADR picks should leave no tie unresolved.
+4. **Option (a) needs a rule for pseudos inside functional pseudos.** In `&:hover:not(:disabled)`, the "highest listed pseudo" could be `:disabled` (listed last) if `:not()`'s argument counts, or `:hover` if only the top level counts. Counting only top-level pseudos is one option to put to the ADR, because `:not(:disabled)` means "not disabled"; counting every pseudo is the other.
+5. **`:where()` adds no specificity, so the group order still matters.** `&:where(label:hover *)` is (0,1,0), the same as a plain atomic rule. It wins over the plain `boxShadow` rule only because the pseudo group comes after the plain group. Under (b) it would tie with plain rules. Either option must keep pseudo rules after plain rules.
+6. **Same condition written in two orders.** `&:hover:focus` and `&:focus:hover` make two classes (build 18), and they tie in both options. Normalizing the order of the pseudos in the class name isn't safe in general (`::before` must stay last, and `:not()` arguments are selectors). Leaving them as two classes costs only CSS size. The ADR can either accept that or ask #118 to warn on it.
 
 ---
 
