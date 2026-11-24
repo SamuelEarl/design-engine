@@ -5,6 +5,7 @@
 import { classNames, shorthands } from "virtual:design-engine";
 import { missingClassEvent } from "./dev-events.js";
 import type { MissingClassData } from "./dev-events.js";
+import { docsLinks, seeDocs } from "./docs-links.js";
 import { createEngine, isConditionKey } from "./engine.js";
 import type { EngineTheme, ShorthandTable } from "./engine.js";
 import type { ClassNames, StyleObject, StyleObjectFor } from "./types.js";
@@ -87,7 +88,7 @@ export function createCSSFunction({ theme, shorthands, classNames }: CSSFunction
       const message = [
         `design-engine: class "${missing}" has no rule in the generated stylesheet.`,
         `  css(${call})`,
-        "  See \"Dynamic values\" in the @thega/design-engine README.",
+        `  ${seeDocs(docsLinks.devCheck)}`,
       ].join("\n");
       const error = new Error(message);
       // Sent before the throw, so the error shows in Vite's error overlay. See dev-events.ts.

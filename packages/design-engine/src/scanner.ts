@@ -1,4 +1,5 @@
 import ts from "typescript";
+import { docsLinks, seeDocs } from "./docs-links.js";
 import type { StyleObject } from "./types.js";
 
 export type ScanInput = {
@@ -190,6 +191,7 @@ export function scanFile({ source, file, modules, resolveImport, themeFile }: Sc
         node,
         `${node.text} is imported from "${specifier}", which is not a style module.`,
         "The build can only read styles from style modules and theme from the Design Engine.",
+        seeDocs(docsLinks.notStyleModule),
       );
     }
     // A style module's imports from theme.ts were checked where they are written, so this doesn't report twice.
@@ -209,6 +211,7 @@ export function scanFile({ source, file, modules, resolveImport, themeFile }: Sc
       node,
       `${node.text} reads ${read} from "${specifier}", and styles can only read \`theme\` from theme.ts.`,
       "Fix: use a token such as `theme.colors.textColor`, which changes with the color mode.",
+      seeDocs(docsLinks.nonThemeImport),
     );
   }
 
@@ -273,6 +276,7 @@ export function scanFile({ source, file, modules, resolveImport, themeFile }: Sc
           element,
           `The key ${element.name.getText(sourceFile)} is computed, and the build only reads keys that are written out.`,
           "Fix: write the key out, or choose between whole style objects with a lookup object.",
+          seeDocs(docsLinks.computedKey),
         );
       }
       else if (ts.isPropertyAssignment(element)) {
@@ -312,6 +316,7 @@ export function scanFile({ source, file, modules, resolveImport, themeFile }: Sc
       property,
       `The value depends on ${dynamic.node.getText(sourceFile)}, which is only known at runtime.`,
       "Fix: use a CSS variable set in `style`, or a lookup object.",
+      seeDocs(docsLinks.runtimeValue),
     );
     return values.map((value) => value instanceof Dynamic ? reported : value);
   }
@@ -334,6 +339,7 @@ export function scanFile({ source, file, modules, resolveImport, themeFile }: Sc
       reportAt,
       `The style depends on ${dynamic.node.getText(sourceFile)}, which is only known at runtime.`,
       "Fix: write the style object in this file, or take it as a prop such as `cssOverrides`.",
+      seeDocs(docsLinks.runtimeWholeStyle),
     );
     return values.map((value) => value instanceof Dynamic && !value.fromProp ? reported : value);
   }

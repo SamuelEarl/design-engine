@@ -158,6 +158,7 @@ describe("css() dev check", () => {
     expect(() => checked({ color: "red" }, { width: "37%" })).toThrow([
       "design-engine: class \"width_[37%]\" has no rule in the generated stylesheet.",
       "  css({\"color\":\"red\"}, {\"width\":\"37%\"})",
+      "  See \"The dev check\" in the @thega/design-engine README: https://www.npmjs.com/package/@thega/design-engine#the-dev-check",
     ].join("\n"));
   });
 

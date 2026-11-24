@@ -260,7 +260,7 @@ The dark values are not an inversion of the light ones. The canvas is dark gray 
 
 `theme.ts` also exports `colorModes`, which holds `light` and `dark`. It is not in `theme`, so a style can't read a raw color as `theme.colorModes.light.textColor`. `vite-plugin.ts` passes it to `buildCSS({ theme, colorModes, base, styles })`.
 
-A style can only read `theme` from `theme.ts`. Importing `palette`, `light`, `dark`, `colorModes`, or any other export of `theme.ts` into a style fails the build, and so does `import * as` of `theme.ts`. A class built from a raw color would keep that color in dark mode. The error says to use a color token from `theme.colors`. In a style module the import itself fails, even with no `css()` call, because the plugin reads the module's exports directly.
+A style can only read `theme` from `theme.ts`. Importing `palette`, `light`, `dark`, `colorModes`, or any other export of `theme.ts` into a style fails the build, and so does `import * as` of `theme.ts`. A class built from a raw color would keep that color in dark mode. The error says to use a color token from `theme.colors`, and links to this section. In a style module the import itself fails, even with no `css()` call, because the plugin reads the module's exports directly.
 
 To add a token, add a key to `light` and to `dark` with a palette value each, and use `colors.<key>` in a style. The builder checks each token value in both modes as a CSS color, because the validator skips values that use `var()`. A bad value fails the build with an error such as `color token "canvasBackgroundColor": color: oklch(0.9 0`, or `color token "canvasBackgroundColor" (dark): ...` for a dark value. A token name can only use letters, digits, `-`, and `_`, because it goes into the variable name and the class name without escaping.
 
@@ -443,11 +443,11 @@ The scanner works out every value a style can have at build time. A style can us
 The scanner doesn't follow other imports or calls to helper functions. The build fails on:
 
 - A value inside a style that depends on a prop, a signal, or another runtime value. Use a CSS variable set in `style`, or a lookup object. See [Dynamic values](#dynamic-values).
-- A whole style that comes from a call or a signal. A whole style from a prop, such as `props.cssOverrides`, is allowed, and so is one from props passed through Solid's `merge()` or `omit()`. See [How the build finds override values](#how-the-build-finds-override-values).
-- A style imported from a file that isn't a style module. Move it to a `.styles.ts` file.
-- A computed key, such as `[prop]: "red"`. Write the key out.
+- A whole style that comes from a call or a signal. A whole style from a prop, such as `props.cssOverrides`, is allowed, and so is one from props passed through Solid's `merge()` or `omit()`. See [Whole styles and `cssOverrides`](#whole-styles-and-cssoverrides).
+- A style imported from a file that isn't a style module. Move it to a `.styles.ts` file. See [Style modules](#style-modules).
+- A computed key, such as `[prop]: "red"`. Write the key out. See [Fix B uses a lookup object](#fix-b-uses-a-lookup-object).
 
-Each error names the file, line, column, and expression, and says how to fix it:
+Each error names the file, line, column, and expression, says how to fix it, and links to the section of this README that explains the fix. The links go to the package's [npm page](https://www.npmjs.com/package/@thega/design-engine), which doesn't exist until the package is published (#86), so each error also names the section in plain text:
 
 ```
 design-engine: can't resolve a style value at build time
@@ -455,6 +455,7 @@ design-engine: can't resolve a style value at build time
   width: `${pct()}%`
   The value depends on pct(), which is only known at runtime.
   Fix: use a CSS variable set in `style`, or a lookup object.
+  See "Dynamic values" in the @thega/design-engine README: https://www.npmjs.com/package/@thega/design-engine#dynamic-values
 ```
 
 `pnpm build` and `pnpm test` fail on an error. `pnpm dev` shows it in the terminal and in Vite's error overlay.
@@ -479,7 +480,10 @@ design-engine: can't resolve a style value at build time
   width: `${pct()}%`
   The value depends on pct(), which is only known at runtime.
   Fix: use a CSS variable set in `style`, or a lookup object.
+  See "Dynamic values" in the @thega/design-engine README: https://www.npmjs.com/package/@thega/design-engine#dynamic-values
 ```
+
+Fix A and Fix B below handle a value. A whole style object has its own rules, in [Whole styles and `cssOverrides`](#whole-styles-and-cssoverrides). A dynamic style helper is planned in [#24](https://github.com/SamuelEarl/backops-solidjs/issues/24). Until it ships, use one of these fixes.
 
 ### Fix A uses a CSS variable set in `style`
 
@@ -516,6 +520,36 @@ const cellPadding = {
 
 To share the object between files, move it to a style module. `widthStyles` in `elements.styles.ts` is a lookup object that `Button` and `TextInput` share.
 
+### Whole styles and `cssOverrides`
+
+A whole style object passed to `css()`, spread into a style, or passed as `cssOverrides` is only allowed when the build can see where it was written. A whole style from a helper call or a signal fails, because no file writes it out, so nothing generates its classes:
+
+```tsx
+const [style] = createSignal({ color: "red" });
+
+<div class={css(sized(props.w))} />
+<p class={css({ ...style() })} />
+```
+
+```
+design-engine: can't resolve a style at build time
+  src/components/Box.tsx:3:17
+  sized(props.w)
+  The style depends on sized(props.w), which is only known at runtime.
+  Fix: write the style object in this file, or take it as a prop such as `cssOverrides`.
+  See "Whole styles and cssOverrides" in the @thega/design-engine README: https://www.npmjs.com/package/@thega/design-engine#whole-styles-and-cssoverrides
+```
+
+The spread of `style()` fails the same way, with its own error.
+
+A whole style from a prop, such as `props.cssOverrides`, is allowed, and so is one from props passed through Solid's `merge()` or `omit()`. The parent writes the object in its own file, and the scan of that file generates its classes. See [How the build finds override values](#how-the-build-finds-override-values). The values inside the parent's object must still be known at build time, so `cssOverrides={{ width: props.w }}` fails with the runtime value error.
+
+To fix the error, do one of these:
+
+- Write the style object in this file, or in a style module, and pass it to `css()`.
+- Choose between whole styles with a lookup object, as in [Fix B](#fix-b-uses-a-lookup-object): `css(sizeStyles[props.size])`.
+- Take the style as a prop, such as `cssOverrides`, so the parent writes it.
+
 ### Why there's no staticCss list
 
 Panda has a `staticCss` option that lists values to generate whether or not the code uses them. This engine has no such list. With one, a call like `` css({ width: `${pct()}%` }) `` would work for the listed values and render unstyled for the rest, and the call itself wouldn't say which. Fix A and Fix B keep every value next to the code that uses it, and the scanner checks them on every build.
@@ -527,7 +561,7 @@ In `pnpm dev`, `css()` checks each class it returns against `classNames` in the 
 ```
 design-engine: class "width_[37%]" has no rule in the generated stylesheet.
   css({"width":"37%"})
-  See "Dynamic values" in the @thega/design-engine README.
+  See "The dev check" in the @thega/design-engine README: https://www.npmjs.com/package/@thega/design-engine#the-dev-check
 ```
 
 The error shows in the browser console, in the terminal, and in Vite's error overlay. The scanner fails the build on every runtime value it reads, so this error means a style reached `css()` from somewhere the scanner doesn't read, such as a file that matches a `sourceExclude` glob.

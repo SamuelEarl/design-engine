@@ -200,6 +200,7 @@ describe("scanFile", () => {
           "  sharedStyles",
           "  sharedStyles is imported from \"@/components/shared\", which is not a style module.",
           "  The build can only read styles from style modules and theme from the Design Engine.",
+          "  See \"Style modules\" in the @thega/design-engine README: https://www.npmjs.com/package/@thega/design-engine#style-modules",
         ].join("\n")],
       });
     });
@@ -238,6 +239,7 @@ describe("scanFile", () => {
             "  palette",
             "  palette reads `palette` from \"@/design-engine/styles/theme\", and styles can only read `theme` from theme.ts.",
             "  Fix: use a token such as `theme.colors.textColor`, which changes with the color mode.",
+            "  See \"Light and dark mode\" in the @thega/design-engine README: https://www.npmjs.com/package/@thega/design-engine#light-and-dark-mode",
           ].join("\n")],
         });
       });
@@ -291,6 +293,7 @@ describe("scanFile", () => {
             "  palette",
             "  palette reads `palette` from \"@/design-engine/styles/theme\", and styles can only read `theme` from theme.ts.",
             "  Fix: use a token such as `theme.colors.textColor`, which changes with the color mode.",
+            "  See \"Light and dark mode\" in the @thega/design-engine README: https://www.npmjs.com/package/@thega/design-engine#light-and-dark-mode",
           ].join("\n")]);
         });
 
@@ -354,6 +357,7 @@ describe("scanFile", () => {
           "  width: `${pct()}%`",
           "  The value depends on pct(), which is only known at runtime.",
           "  Fix: use a CSS variable set in `style`, or a lookup object.",
+          "  See \"Dynamic values\" in the @thega/design-engine README: https://www.npmjs.com/package/@thega/design-engine#dynamic-values",
         ].join("\n")],
       });
     });
@@ -419,6 +423,7 @@ describe("scanFile", () => {
             "  sized(props.w)",
             "  The style depends on sized(props.w), which is only known at runtime.",
             "  Fix: write the style object in this file, or take it as a prop such as `cssOverrides`.",
+            "  See \"Whole styles and cssOverrides\" in the @thega/design-engine README: https://www.npmjs.com/package/@thega/design-engine#whole-styles-and-cssoverrides",
           ].join("\n"),
           [
             "design-engine: can't resolve a style at build time",
@@ -426,6 +431,7 @@ describe("scanFile", () => {
             "  ...style()",
             "  The style depends on style(), which is only known at runtime.",
             "  Fix: write the style object in this file, or take it as a prop such as `cssOverrides`.",
+            "  See \"Whole styles and cssOverrides\" in the @thega/design-engine README: https://www.npmjs.com/package/@thega/design-engine#whole-styles-and-cssoverrides",
           ].join("\n"),
         ],
       });
@@ -497,6 +503,7 @@ describe("scanFile", () => {
           "  [prop]: \"red\"",
           "  The key [prop] is computed, and the build only reads keys that are written out.",
           "  Fix: write the key out, or choose between whole style objects with a lookup object.",
+          "  See \"Fix B uses a lookup object\" in the @thega/design-engine README: https://www.npmjs.com/package/@thega/design-engine#fix-b-uses-a-lookup-object",
         ].join("\n")],
       });
     });

@@ -400,6 +400,7 @@ describe("designEnginePlugin", () => {
           "  width: `${pct()}%`",
           "  The value depends on pct(), which is only known at runtime.",
           "  Fix: use a CSS variable set in `style`, or a lookup object.",
+          "  See \"Dynamic values\" in the @thega/design-engine README: https://www.npmjs.com/package/@thega/design-engine#dynamic-values",
         ].join("\n"));
     });
 
