@@ -16,10 +16,10 @@ An **add** marked "covered by #116" needs no follow-up issue of its own: an alia
 
 | | |
 |---|---|
-| Audit date | At-rules (#111): 20 Nov 2026 (Baseline statuses checked on MDN 21 Nov 2026). Selectors and conditions (#112): 21 Nov 2026 (Baseline statuses checked on MDN the same day) |
-| StyleX | `@stylexjs/stylex` 0.19.2 (npm latest on both audit dates), docs: <https://stylexjs.com/llms-full.txt> |
-| Panda CSS | `@pandacss/dev` 2.6.0 (npm latest on both audit dates), docs: <https://panda-css.com/llms-full.txt> |
-| Design Engine | At-rules: `packages/design-engine` on branch `feature/issue-111` (base commit `0dc5a98`). Selectors and conditions: branch `feature/issue-112` (base commit `9f689eb`) |
+| Audit date | At-rules (#111): 20 Nov 2026 (Baseline statuses checked on MDN 21 Nov 2026). Selectors and conditions (#112): 21 Nov 2026 (Baseline statuses checked on MDN the same day). Values, theme and API (#113): 23 Nov 2026 (Baseline statuses checked on MDN the same day) |
+| StyleX | `@stylexjs/stylex` 0.19.2 (npm latest on all three audit dates), docs: <https://stylexjs.com/llms-full.txt> |
+| Panda CSS | `@pandacss/dev` 2.6.0 (npm latest on all three audit dates), docs: <https://panda-css.com/llms-full.txt> |
+| Design Engine | At-rules: `packages/design-engine` on branch `feature/issue-111` (base commit `0dc5a98`). Selectors and conditions: branch `feature/issue-112` (base commit `9f689eb`). Values, theme and API: branch `feature/issue-113` (base commit `0b270b7`) |
 | Baseline source | MDN page Baseline banners (the `baseline` field of each page's `index.json`) |
 
 ## How to read a row
@@ -72,7 +72,7 @@ So today the engine reads only `theme.mediaQueries`, wraps each value in `@media
 | `@supports` | Widely | Raw `@supports` condition | Raw `@supports` key | None | Add, covered by #116 | Fits |
 | `@starting-style` | Newly | Not in the docs | `_starting` | None | Add, covered by #116 (an alias is enough) | Fits with a caveat ⚠️ needs a transition |
 | `@scope` | Newly | Not in the docs | Not in the docs | None | Handle in global CSS | ⚠️ doesn't fit |
-| `@property` | Newly | `stylex.types.*` | `globalVars` | None | Handle in global CSS (revisit with 1c) | ⚠️ doesn't fit |
+| `@property` | Newly | `stylex.types.*` | `globalVars` | None | Handle in global CSS | ⚠️ doesn't fit |
 | Keyframes next to a component | Widely (`@keyframes`) | `stylex.keyframes()` in the same file | `keyframes()` (inline) | `theme.keyframes` only | Skip | ⚠️ doesn't fit |
 
 ¹ Range syntax has no MDN page of its own. The status comes from web-features (`media-query-range-syntax`), which MDN's compatibility data links to. See its row.
@@ -298,8 +298,8 @@ export const atRuleAliases = {
   "@hoverable": "@media (hover: hover) and (pointer: fine)",
   "@coarse": "@media (pointer: coarse)",
 };
-// css({ row: { "@hoverable": { "&:hover": { backgroundColor: "var(--hover)" } } } })
-// css({ button: { minHeight: "32px", "@coarse": { minHeight: "44px" } } })
+// css({ "@hoverable": { "&:hover": { backgroundColor: "var(--hover)" } } })
+// css({ minHeight: "32px", "@coarse": { minHeight: "44px" } })
 ```
 
 Rules sort in the at-rule group at the alias's position. How an alias that holds a `&:hover` key sorts against a plain `&:hover` rule is decided in the ADR (PRD "Merge, order and class names").
@@ -666,11 +666,11 @@ export default defineConfig({
 - No `@property` support. Theme colors become plain custom properties in the `tokens` layer (`builder.ts:124-131`).
 - Base styles can't emit at-rules (`engine.ts:309-340`).
 
-**Proposed verdict: handle in global CSS for now; revisit with 1c.**
+**Proposed verdict: handle in global CSS.**
 
 - `@property` is a document-wide registration, not a style on an element. A style object has nowhere to put it.
 - The real use (animating a gradient angle or a color stop) is rare in the BackOps dashboard, and a hand-written `@property` block in the app's CSS works today.
-- 1c audits custom property keys and `defineVars`/`createTheme`. If that adds typed theme variables, a `syntax` field on a theme variable could emit `@property` the way StyleX's `types.*` does. Decide there, not here.
+- 1c checked whether typed theme variables would give `@property` a home. The `defineVars` / `createTheme` row adds none, so `@property` stays in global CSS. Revisit only if a component needs to animate a variable.
 
 **API sketch and sort position:** none (not an add).
 
@@ -1189,6 +1189,557 @@ Both forms resolve to one selector and one class, so they sort as one rule: in t
 4. **Option (a) needs a rule for pseudos inside functional pseudos.** In `&:hover:not(:disabled)`, the "highest listed pseudo" could be `:disabled` (listed last) if `:not()`'s argument counts, or `:hover` if only the top level counts. Counting only top-level pseudos is one option to put to the ADR, because `:not(:disabled)` means "not disabled"; counting every pseudo is the other.
 5. **`:where()` adds no specificity, so the group order still matters.** `&:where(label:hover *)` is (0,1,0), the same as a plain atomic rule. It wins over the plain `boxShadow` rule only because the pseudo group comes after the plain group. Under (b) it would tie with plain rules. Either option must keep pseudo rules after plain rules.
 6. **Same condition written in two orders.** `&:hover:focus` and `&:focus:hover` make two classes (build 18), and they tie in both options. Normalizing the order of the pseudos in the class name isn't safe in general (`::before` must stay last, and `:not()` arguments are selectors). Leaving them as two classes costs only CSS size. The ADR can either accept that or ask #118 to warn on it.
+
+---
+
+## Values, theme and API
+
+Written by #113 (1c). These rows cover values (custom properties, fallbacks, `!important`), theme variables, and two API questions with their own issues: recipes (#20) and dynamic values (#24). The last row covers the gaps listed in the Design Engine TODOS, mainly how class names come from values.
+
+### Scratchpad builds (#113)
+
+These continue the numbering of the earlier builds and use the same method (`buildCSS` from `packages/design-engine/src/builder.ts`). The test theme adds one color token (`ink`) and one shadow, `boxShadows: { card: "0px 2px 4px 0px var(--colors-ink)" }`. The scripts lived in the session scratchpad and aren't committed. The type column comes from a separate `tsc --noEmit` check against `CSSProperties` (`packages/design-engine/src/types.ts:5-7`).
+
+| # | Style object | Type check | Result |
+|---|---|---|---|
+| 23 | `{ "--progress": "40%" }` | ❌ fails | `.--progress_\[40\%\]{--progress:40%}` |
+| 24 | `{ "--myVar": "1px" }` | ❌ fails | `.--myVar_\[1px\]{--my-var:1px}`. Wrong: the property is renamed, so `var(--myVar)` never sees it. |
+| 25 | `{ ":hover": { "--childColor": "blue" } }` | ❌ fails | `.hover__--childColor_\[blue\]:hover{--child-color:blue}`. Renamed the same way. |
+| 26 | `{ width: "var(--progress)" }` (Fix A) | ✅ passes | `.width_\[var\(--progress\)\]{width:var(--progress)}` |
+| 27 | `{ minHeight: ["100vh", "100dvh"] }` | ❌ fails | Throws `design-engine: "minHeight" has an object or array value…` |
+| 28 | `{ color: "red !important" }` | ✅ passes | Build fails: `` `!important` is not supported `` |
+| 29 | `{ boxShadow: theme.boxShadows.card }` | ✅ passes | `.boxShadow_boxShadows-card{box-shadow:0px 2px 4px 0px var(--colors-ink)}` |
+| 30 | `{ boxShadow: "var(--colors-ink) 0px 2px 4px 0px" }` (color first) | ✅ passes | `.boxShadow_\[var\(--colors-ink\)-0px-2px-4px-0px\]{…}`. Valid CSS, but no token name. |
+| 31 | `{ boxShadow: "0px  2px 4px 0px var(--colors-ink)" }` (two spaces) | ✅ passes | `.boxShadow_\[0px-2px-4px-0px-var\(--colors-ink\)\]{…}`. Valid CSS, but no token name. |
+| 32 | Two styles: `{ fontFamily: "Open Sans" }` and `{ fontFamily: "Open-Sans" }` | ✅ passes | One class, `.fontFamily_\[Open-Sans\]{font-family:Open Sans}`, and no error. The second style gets the first style's value. |
+| 33 | `{ color: "light-dark(black, white)" }` | ✅ passes | `.color_\[light-dark\(black\,-white\)\]{color:light-dark(black, white)}` |
+
+So today:
+
+- A custom property key works at build time but fails the type check, and any capital letter in its name is turned into `-` plus the lowercase letter (builds 24–25). `toCSSProperty` (`packages/design-engine/src/engine.ts:108-110`) kebab-cases every key, and custom property names are case-sensitive. No template or app style sets a `--` key today, so nothing renders wrong yet.
+- Two values that differ only in whitespace, or in a space against a `-`, make the same class (build 32). The first rule wins and the second is dropped with no error (`engine.ts:229-238`). The check there only fails the build when two *pseudo-states* collide. Identical values written with different spacing (build 31 against the canonical string) are harmless, because both mean the same CSS. Build 32 is a bug that predates this audit.
+
+### Summary
+
+| Feature | Native Baseline | StyleX | Panda CSS | Design Engine today | Proposed verdict | Atomic fit |
+|---|---|---|---|---|---|---|
+| Custom property keys | Widely | `[vars.x]` keys; `--` keys in `defineVars` | `'--x'` keys, `globalVars` | Builds, fails the type check, camelCase renamed | Add (own issue) | Fits |
+| Value fallbacks (arrays) | n/a ⁴ | `stylex.firstThatWorks()` | `firstThatWorks()`; arrays mean breakpoints | Throws | Skip; use a `@supports` alias (#116) | Fits |
+| `!important` | n/a ⁴ | Lint rule rejects it by default | `'red !important'` or `'red!'` | Rejected by the validator | Skip | Fits with a caveat ⚠️ reverses layer order |
+| `defineVars` / `createTheme` | Widely (custom properties), Widely (`light-dark()`) ⁵ | `defineVars`, `createTheme`, `types.*` | `semanticTokens`, `themes`, `globalVars` | Color tokens as variables, light and dark modes | Skip a new API; keep `colorModes` | ⚠️ doesn't fit (theme-level, not a class) |
+| Recipes (#20) | n/a | No API; the "Variants" lookup pattern | `cva`, `sva`, config recipes | Lookup objects + `css()` merge (Fix B) | Skip | Fits |
+| Dynamic values (#24) | Widely (custom properties) | Function styles set a variable at runtime | Not supported; `staticCss` or `token()` + `style` | Build error + Fix A / Fix B | Skip; close #24 | Fits |
+| Class names from values (README and TODOS gaps) | Widely (`box-shadow`) | Not in the docs | Value in the class name | Exact token match, whitespace collapsed | Skip `boxShadow` reordering; add a value collision check (own issue) | Fits |
+
+⁴ No Baseline banner on MDN: `!important`'s page has an empty `baseline` field, and repeated declarations (the native fallback) have no page of their own. Both are part of CSS 1 and work in every browser.
+
+⁵ `light-dark()` became Widely available on 13 Nov 2026. See its row.
+
+### Custom property keys
+
+**Native CSS**
+
+```css
+.sidebar { --child-color: black; }
+.sidebar:hover { --child-color: blue; }
+.sidebar a { color: var(--child-color); }
+```
+
+Baseline **Widely** available. Newly since 5 Apr 2017, Widely since 5 Oct 2019 (MDN, `--*` and `var()`, web-features `custom-properties`). Names are case-sensitive, so `--myVar` and `--my-var` are two properties.
+
+**StyleX**
+
+A variable from `defineVars` is used as a key in `create`. "Variables for descendant styles > Step 2" (`/docs/learn/recipes/descendant-styles`):
+
+```tsx
+const styles = stylex.create({
+  parent: {
+    [vars.childColor]: {
+      default: 'black',
+      ':hover': 'blue',
+    },
+  },
+});
+```
+
+A `--` key in `defineVars` keeps its name instead of being hashed. "stylex.defineVars" (`/docs/api/javascript/defineVars`):
+
+```tsx
+export const colors = stylex.defineVars({
+  accent: 'blue',
+  line: 'gray',
+  '--background': 'black',
+});
+```
+
+The docs show no raw `'--x'` string key inside `create`.
+
+**Panda CSS**
+
+A `'--x'` key goes straight into `css()`, and `globalVars` lists the names so the editor suggests them. "Writing Styles > Global vars" (`/docs/styling/writing-styles`):
+
+```ts
+const className = css({
+  '--button-color': 'colors.red.300',
+  // ^^^^^^^^^^^^  will be suggested
+
+  backgroundColor: 'var(--button-color)'
+  //                ^^^^^^^^^^^^^^^^^^  will be suggested
+})
+```
+
+**Design Engine**
+
+- `CSSProperties` comes from `csstype` and has no `--` keys, so a `--` key fails the type check (`packages/design-engine/src/types.ts:5-7`, builds 23–25).
+- At build time a `--` key is treated like any property: `isConditionKey` only reserves `:` and `@` keys (`engine.ts:104-106`). The validator accepts any value for it (`packages/design-engine/src/validator.ts:27`).
+- `toCSSProperty` kebab-cases the name (`engine.ts:108-110`), so `--myVar` becomes `--my-var` (build 24). The class name keeps `--myVar`, so the class and its rule disagree.
+- Today a component sets a variable only in `style` (README "Dynamic values > Fix A uses a CSS variable set in `style`").
+
+**Proposed verdict: add, as its own issue after the checkpoint.**
+
+- A `--` key is the clean way to write the StyleX descendant pattern (set a variable on `:hover`, read it in a child) without `&` selectors that style another element.
+- It also lets a component set a default for a variable that Fix A overrides in `style`.
+- The fix is small: type `` `--${string}` `` keys with string values, and leave a name that starts with `--` as written in `toCSSProperty`. The camelCase bug should be fixed in the same issue even if the type part is dropped. 1d (the key-typing spike) can check the type next to the alias and `&` keys.
+
+**API sketch and sort position**
+
+```ts
+export const sidebarStyles = {
+  "--childColor": colors.textColor,
+  "&:hover": { "--childColor": colors.primaryFillColor },
+} satisfies StyleObject;
+// child: css({ color: "var(--childColor)" })
+// .--childColor_textColor{--childColor:var(--colors-textColor)}
+```
+
+A `--` key sorts like a longhand with no shorthand: in the plain group (or the pseudo or at-rule group under a condition), in first-seen order. A custom property covers no other property, so the shorthand-to-longhand order doesn't apply.
+
+**Atomic fit:** fits. One custom property per class.
+
+### Value fallbacks (arrays)
+
+**Native CSS**
+
+```css
+.hero {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+```
+
+Repeating a declaration is core CSS parsing: the browser drops a value it can't parse and keeps the last one it can. It has no Baseline banner (see ⁴).
+
+**StyleX**
+
+"Defining styles > Fallback styles" (`/docs/learn/styling-ui/defining-styles`) and "stylex.firstThatWorks" (`/docs/api/javascript/firstThatWorks`):
+
+```tsx
+const styles = stylex.create({
+  header: {
+    position: stylex.firstThatWorks('sticky', '-webkit-sticky', 'fixed'),
+  },
+});
+```
+
+**Panda CSS**
+
+`firstThatWorks()`, with the wanted value first. "Value Fallbacks > Usage" (`/docs/styling/first-that-works`):
+
+```ts
+css({
+  minHeight: firstThatWorks('100dvh', '100vh'),
+})
+```
+
+```css
+.min-h_firstThatWorks\(100dvh\,_100vh\) {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+```
+
+An array means something else in Panda: one value per breakpoint. "Responsive Design > The Array syntax" (`/docs/styling/responsive-design`):
+
+```jsx
+css({
+  fontWeight: ['medium', undefined, undefined, 'bold']
+})
+```
+
+**Design Engine**
+
+- An array value throws `design-engine: "minHeight" has an object or array value…` (`engine.ts:114-124`, build 27), and fails the type check.
+- Vendor prefixes don't need fallbacks. Both apps set `css.transformer: "lightningcss"` (`apps/backoffice-frontend/vite.config.ts:43`, `apps/storefront/vite.config.ts:48`), and LightningCSS adds vendor prefixes for the configured browser targets.
+
+**Proposed verdict: skip.**
+
+- A fallback is only needed for a value some target browsers lack, so the case is rare.
+- A `@supports` alias from #116 covers it, and says what it's for: `{ minHeight: "100vh", "@supportsDvh": { minHeight: "100dvh" } }` with `"@supportsDvh": "@supports (height: 100dvh)"`. That is two classes instead of one, but no new API.
+- An array would clash with Panda's meaning (breakpoints), which could confuse people coming from Panda.
+
+**API sketch and sort position:** none (not an add).
+
+**Atomic fit:** fits. One property with two declarations in one rule would still be one atomic class.
+
+### `!important`
+
+**Native CSS**
+
+```css
+.x { color: red !important; }
+```
+
+Supported in every browser since CSS 1. MDN's page has no Baseline banner (see ⁴). In cascade layers the order is reversed for important declarations: an `!important` in an earlier layer beats one in a later layer.
+
+**StyleX**
+
+No style API. The `@stylexjs/valid-shorthands` lint rule rejects it unless `allowImportant` is set. "@stylexjs/eslint-plugin > `@stylexjs/valid-shorthands` rule" (`/docs/api/configuration/eslint-plugin`):
+
+```ts
+type Options = {
+  // Whether `!important` is allowed
+  //
+  // Default: false
+  allowImportant: boolean;
+};
+```
+
+**Panda CSS**
+
+Written like CSS, or with `!`. "Writing Styles > Important styles" (`/docs/styling/writing-styles`):
+
+```js
+css({
+  color: 'red !important'
+})
+
+css({
+  color: 'red!'
+})
+```
+
+**Design Engine**
+
+- The validator rejects it with `` `!important` is not supported `` (`validator.ts:24-25`, build 28). The type check lets it through, because the value is a string.
+- The README says the same (`packages/design-engine/README.md:146`).
+- The engine already decides which rule wins without it: the `atomic-classes` layer comes last (`packages/design-engine/src/builder.ts:157`), and `css()` keeps one class per property, with the last argument winning (README "Merging and overrides").
+
+**Proposed verdict: skip.**
+
+- `css()` merging already makes the last argument win, so there is nothing to force.
+- Because important declarations reverse layer order, an `!important` atomic class would *lose* to an `!important` rule in `reset` or `base`. That is the opposite of what a developer expects. The preflight reduced-motion rule is one such rule (see the Reduced motion row and "Alias nesting notes for the ADR", open question 6).
+- Keep the validator error. It could also say why ("`css()` already makes the last argument win").
+
+**API sketch and sort position:** none (not an add).
+
+**Atomic fit:** fits with a caveat ⚠️. It would be one class, but its win depends on the reversed layer order, which the engine can't check.
+
+### `defineVars` / `createTheme`
+
+**Native CSS**
+
+```css
+:root { --accent: blue; }
+.brand { --accent: purple; }
+:root { color-scheme: light dark; --surface: light-dark(white, black); }
+```
+
+Custom properties: Baseline **Widely** available (see the Custom property keys row). `light-dark()`: Baseline **Widely** available. Newly since 13 May 2024, Widely since 13 Nov 2026 (MDN, `color_value/light-dark`; the banner has an asterisk for partial support). `@property`: Baseline **Newly** available since 9 Jul 2024 (see its At-rules row).
+
+**StyleX**
+
+`defineVars` makes a set of variables, and `createTheme` overrides them on a subtree. "stylex.createTheme" (`/docs/api/javascript/createTheme`):
+
+```ts
+const theme = stylex.createTheme(colors, {
+  accentColor: 'red',
+  backgroundColor: 'gray',
+  lineColor: 'purple',
+  textPrimaryColor: 'black',
+  textSecondaryColor: 'brown',
+});
+
+function App() {
+  return (
+    <div {...stylex.props(theme /* , ... */)}>
+      <ContentToBeThemed />
+    </div>
+  );
+}
+```
+
+For light and dark, the docs suggest `light-dark()` over three themes. "Light and Dark Themes > Using the `light-dark()` CSS function" (`/docs/learn/recipes/light-dark-themes`):
+
+```tsx
+export const vars = stylex.defineVars({
+  primaryColor: 'light-dark(black, white)',
+  ...
+});
+```
+
+`stylex.types.*` adds `@property` rules (see the `@property` row).
+
+**Panda CSS**
+
+Semantic tokens carry both modes, and `themes` overrides them behind an attribute. "Multiple Themes > Semantic tokens" and "> Themes" (`/docs/theming/multiple-themes`):
+
+```ts
+semanticTokens: {
+  colors: {
+    canvas: { value: { base: '{colors.gray.50}', _dark: '{colors.gray.900}' } },
+    accent: { value: { base: '{colors.blue.600}', _dark: '{colors.blue.300}' } }
+  }
+}
+
+themes: {
+  matcha: {
+    semanticTokens: {
+      colors: { accent: { value: { base: '{colors.green.700}', _dark: '{colors.green.300}' } } },
+    }
+  }
+}
+```
+
+```html
+<html data-panda-theme="gothic"></html>
+```
+
+`globalVars` adds plain variables or `@property` rules (see the `@property` row).
+
+**Design Engine**
+
+- `colorModes` holds each color token's light and dark value. The builder writes them as `--colors-<name>` variables in the `tokens` layer: light on `:root`, dark under `[data-theme="dark"]` and under the OS dark setting unless `data-theme="light"` is set, each with its `color-scheme` (`builder.ts:114-132`).
+- `colorVariables` turns each token into `var(--colors-<name>)` for styles (`packages/design-engine/src/utils.ts:10-14`), and the class takes the token's name (`engine.ts:52`).
+- Other theme groups (sizes, fonts, shadows) are inlined as raw values, not variables. They only name classes (`engine.ts:37-64`).
+- There is no subtree theme like `createTheme`, and no typed variables.
+
+**Proposed verdict: skip a `defineVars`/`createTheme` API; keep `colorModes`.**
+
+- BackOps needs light and dark, and `colorModes` already gives both, with a toggle and the OS setting. There is no plan for brand or per-customer themes.
+- A subtree theme can already be written in global CSS: a selector that sets `--colors-*` variables, such as `[data-theme="dark"]` today.
+- `light-dark()` is now Widely available, so `colorModes` could later emit one `:root` block with `light-dark(light, dark)` values and let `color-scheme` pick the mode. That is a simplification, not a feature, and it only works for colors. Not proposed here.
+- **The `@property` revisit from 1a:** no typed theme variables are added, so `@property` stays "handle in global CSS". Revisit only if a component needs to animate a variable.
+
+**API sketch and sort position:** none (not an add).
+
+**Atomic fit:** ⚠️ doesn't fit. Theme variables are declared on `:root` or a theme selector, not on an atomic class.
+
+### Recipes (#20)
+
+**Native CSS**
+
+No native equivalent. A recipe is an API that picks styles from props.
+
+**StyleX**
+
+No recipe API. The docs use lookup objects. "Variants > Example: Button Variants" (`/docs/learn/recipes/variants`): "Some other styling solutions provide an explicit API for defining variants. In StyleX, you can define variants with a simple pattern instead."
+
+```tsx
+const colorVariants = stylex.create({
+  primary: {
+    backgroundColor: {
+      default: 'blue',
+      ':hover': 'darkblue',
+    },
+    color: 'white',
+  },
+  secondary: {
+    backgroundColor: {
+      default: 'gray',
+      ':hover': 'darkgray',
+    },
+    color: 'white',
+  },
+});
+```
+
+**Panda CSS**
+
+`cva` (atomic recipes), `sva` (slot recipes) and config recipes. "Thinking in Panda > Step 2: Promote to a recipe when variants appear" (`/docs/get-started/thinking-in-panda`):
+
+```tsx
+const button = cva({
+  base: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    rounded: 'md',
+    fontWeight: 'semibold'
+  },
+  variants: {
+    size: {
+      sm: { px: '3', py: '1.5', fontSize: 'sm' },
+      lg: { px: '5', py: '3', fontSize: 'md' }
+    },
+    visual: {
+      solid: { bg: 'blue.500', color: 'white', _hover: { bg: 'blue.600' } },
+      outline: { borderWidth: '1px', borderColor: 'blue.500', color: 'blue.500' }
+    }
+  },
+  defaultVariants: {
+    size: 'sm',
+    visual: 'solid'
+  }
+})
+```
+
+**Design Engine**
+
+- `Button` already uses the StyleX pattern. `btnVariantStyles` is a lookup object keyed by variant (`packages/fanny-pack-ui/src/components/buttons/Button.styles.ts:26`), and sizes come from the shared `elementStyles.buttonSizes` (`packages/fanny-pack-ui/src/design-engine/styles/elements.styles.ts:93`).
+- `css()` merges them in order, so a later argument wins, and `cssOverrides` goes last (`packages/fanny-pack-ui/src/components/buttons/Button.tsx:38-47`, README "Merging and overrides").
+- The scanner generates every key of a lookup object (README "Dynamic values > Fix B uses a lookup object"; `packages/design-engine/src/scanner.ts:156`).
+- A compound variant is a conditional argument, such as `props.hollow && hollowBtnStyles[variant()]`.
+
+**Proposed verdict: skip.**
+
+- The lookup pattern already gives typed variants (`keyof typeof btnVariantStyles`), default values in the component, compound variants, and full scanner coverage. StyleX, which the engine follows for merging, made the same choice.
+- A `cva()` API would add a second way to write the same thing, and its `variants` object would pull styles like `buttonSizes` out of the shared `elementStyles`, which the maintainer wants to keep (#20).
+- What `cva` adds is mostly bookkeeping: `defaultVariants` and a generated props type. Both are one line each with lookup objects.
+- If #20 stays open, it could become a README section, "Variants", that documents the lookup pattern with `Button` as the example.
+
+**API sketch and sort position:** none (not an add).
+
+**Atomic fit:** fits. A variant is a group of atomic styles, and each one is still a one-property class.
+
+### Dynamic values (#24)
+
+**Native CSS**
+
+```html
+<div class="bar" style="--progress: 37%"></div>
+<style>.bar { width: var(--progress); }</style>
+```
+
+Custom properties: Baseline **Widely** available (see the Custom property keys row).
+
+**StyleX**
+
+A style can be a function. The compiler writes one static rule that reads a variable, and `stylex.props()` sets the variable in `style`. "Defining styles > Dynamic styles" (`/docs/learn/styling-ui/defining-styles`), under a "Use sparingly" warning:
+
+```tsx
+const styles = stylex.create({
+  // Function arguments must be simple identifiers
+  // -- No destructuring or default values
+  bar: (height) => ({
+    height,
+    // The function body must be an object literal
+    // -- { return {} } is not allowed
+  }),
+});
+
+function MyComponent() {
+  // The value of `height` cannot be known at compile time.
+  const [height, setHeight] = useState(10);
+
+  return <div {...stylex.props(styles.bar(height))} />;
+}
+```
+
+**Panda CSS**
+
+Runtime values don't work, and the `no-dynamic-styling` lint rule flags them. The fixes are `staticCss` or a variable set in `style`. "Dynamic styling > Runtime values > Using `token()`" (`/docs/styling/dynamic-styling`):
+
+```tsx
+<div
+  className={css({
+    // ✅ Good: Store the value in a CSS custom property
+    color: 'var(--color)'
+  })}
+  style={{
+    // ✅ Good: Handle the runtime value in the style attribute
+    '--color': token(`colors.${props.color}`)
+  }}
+>
+```
+
+**Design Engine**
+
+- The scanner fails the build on a runtime value. The error names the file, the line and both fixes: "Fix: use a CSS variable set in `style`, or a lookup object." (`scanner.ts:314`, README "Dynamic values").
+- Fix A is the same as Panda's `token()` example and what StyleX compiles to (build 26). Fix B is the lookup object from the Recipes row.
+- In `pnpm dev`, a class with no rule makes `css()` throw, and the message ends with `See "Dynamic values" in the @thega/design-engine README.` (`packages/design-engine/src/css.ts:85-90`).
+- The README explains why there is no `staticCss` list ("Dynamic values > Why there's no staticCss list").
+
+**Proposed verdict: skip, and close #24.**
+
+#24 asks whether the error and the docs are enough. They are:
+
+- The build error says what is wrong, where, and both fixes. The dev check points to the right README section.
+- Fix A is one class plus one `style` entry. StyleX's helper saves writing the variable name twice, and nothing else.
+- The helper's cost is large: `css()` would return a class *and* a style, so every call site changes, and `cssOverrides` merging would have to merge styles too. StyleX itself says to use it sparingly.
+- Fix A works with SSR, because the server renders the `style` attribute (README "Fix A").
+- Fix A has one rough edge: the variable name is a plain string in two places. The Custom property keys add would let the type check catch a `--` key in `css()`, but not a typo between `css()` and `style`. That is not enough to justify the helper.
+
+**API sketch and sort position:** none (not an add).
+
+**Atomic fit:** fits. Fix A is one static class that reads a variable.
+
+### Class names from values (README and TODOS gaps)
+
+The Design Engine TODOS list one value gap: "Should I update the logic for class name generation so `boxShadow` classes are generated correctly no matter what order the values are passed in the string format?" The shorthand and longhand item there is already handled (README "Shorthands and longhands"): a later shorthand drops the earlier longhands it covers, and a later longhand keeps the earlier shorthand but wins because longhand rules sort after shorthands within each condition (`sortRules`, `engine.ts:137-144`).
+
+The Design Engine README lists no other value gaps. Its stated limits are design choices or are covered by other rows:
+
+- `css()` takes only style objects, not a class string, because a class name doesn't say which property it sets (`packages/design-engine/README.md:179`). A design choice that the merge depends on.
+- `!important` isn't supported (`README.md:146`). See the `!important` row.
+- A value known only at runtime fails the build (README "Dynamic values"). See the Dynamic values (#24) row.
+- A style can't read a raw color from `palette` or `colorModes` (`README.md:263`). A design choice, so that dark mode can change every class; see the `defineVars` / `createTheme` row.
+- A style object can't nest one pseudo-state inside another (`README.md:582`). Covered by `&` nesting (#118) in the Selectors and conditions group.
+- A style object declared in a `const` skips TypeScript's unknown-key check unless it uses `satisfies` (`README.md:647`). That belongs to 1d, the key-typing spike.
+- The build doesn't check that a font's `src` file exists (`README.md:728`). A build check, not a CSS feature, so it's outside this audit.
+
+Keys already have the check this row proposes for values: two keys that differ only in whitespace and dashes fail the build (`README.md:616`).
+
+**Native CSS**
+
+```css
+.card { box-shadow: 0 2px 4px 0 rgb(0 0 0 / 0.1); }
+.card { box-shadow: rgb(0 0 0 / 0.1) 0 2px 4px 0; } /* same shadow */
+```
+
+`box-shadow`: Baseline **Widely** available. Newly since 29 Jul 2015, Widely since 29 Jan 2018 (MDN, `box-shadow`). The color can come first or last, and spacing doesn't matter.
+
+**StyleX**
+
+Not in the docs. The StyleX docs don't show the class names the compiler writes, so there is no example to quote.
+
+**Panda CSS**
+
+The value goes into the class name, escaped. "Value Fallbacks > Usage" (`/docs/styling/first-that-works`) shows one:
+
+```css
+.min-h_firstThatWorks\(100dvh\,_100vh\) {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+```
+
+**Design Engine**
+
+- `toClassName` uses the theme's token name when the value matches a theme value exactly, and otherwise the value in brackets with each run of whitespace turned into `-` (`engine.ts:146-150`).
+- So a `boxShadow` written out by hand in another order or spacing gets a bracket class instead of the token name (builds 30–31). The CSS is still right. Using `theme.boxShadows.surface` always gives the token name (build 29), and every template style that uses a theme shadow reads it from `theme.boxShadows` (for example `Button.styles.ts:33`). The hand-written shadows in `Checkbox.tsx:42` and `RadioButton.tsx:44` aren't copies of a theme value, so they aren't affected.
+- The comment above `boxShadows` in the theme template (`packages/design-engine/templates/styles/theme.ts:244-248`) says the string must follow "h-offset v-offset blur spread color" "to ensure that the class names are generated correctly". That overstates it: the order only affects whether a hand-written copy of the string matches the token. `serializeBoxShadow` (`utils.ts:19-23`) always writes that order.
+- Values that differ only in spacing or dashes share one class, and the second is dropped silently (build 32, `engine.ts:229-238`).
+
+**Proposed verdict:**
+
+- **Skip reordering `boxShadow` values.** Normalizing would mean parsing every shadow layer, and it only helps a hand-written copy of a theme value, which should use the theme value instead. Reword the template comment to say that, as part of the follow-up below (a template change, so it also gets a #86 comment).
+- **Add a value collision check (own issue after the checkpoint).** When two different values for the same property and condition make one class, fail the build the way the pseudo-state check does: `design-engine: the values "Open Sans" and "Open-Sans" both make the class "fontFamily_[Open-Sans]".` This is a bug fix, not a feature.
+
+**API sketch and sort position**
+
+No new API. The check runs in `generateAtomicCSS` before grouping, so sort order doesn't change:
+
+```ts
+// engine.ts, next to the pseudo-state collision check
+if (seen.has(rule.cls)) {
+  const first = seenValue.get(rule.cls);
+  if (first !== rule.value && normalize(first) !== normalize(rule.value)) throw new Error(/* values collide */);
+  continue;
+}
+```
+
+`normalize` trims and collapses whitespace the way `toClassName` does, so `"0px  2px"` and `"0px 2px"` still share a class without an error.
+
+**Atomic fit:** fits.
 
 ---
 
