@@ -5,8 +5,9 @@ This file compares native CSS, StyleX, Panda CSS and the Design Engine, one feat
 - **At-rules**: #111 (1a)
 - **Selectors and conditions**: #112 (1b)
 - **Values, theme and API**: #113 (1c)
+- **Key-typing measurements**: #114 (1d). These are measurements, not rows, so they have no verdict.
 
-Other issues this file refers to by their PRD names: 1d is the key-typing spike, 1e is the ADR checkpoint (#117), issue 2 is `atRuleAliases` replacing `mediaQueries` (#116), and issue 3 is `&` nesting (#118).
+Other issues this file refers to by their PRD names: 1d is the key-typing spike (#114), 1e is the ADR checkpoint (#117), issue 2 is `atRuleAliases` replacing `mediaQueries` (#116), and issue 3 is `&` nesting (#118).
 
 Every verdict here is a **proposal**. The maintainer approves or changes the verdicts at the ADR checkpoint (1e), and no "add" issue is created before then.
 
@@ -16,10 +17,10 @@ An **add** marked "covered by #116" needs no follow-up issue of its own: an alia
 
 | | |
 |---|---|
-| Audit date | At-rules (#111): 20 Nov 2026 (Baseline statuses checked on MDN 21 Nov 2026). Selectors and conditions (#112): 21 Nov 2026 (Baseline statuses checked on MDN the same day). Values, theme and API (#113): 23 Nov 2026 (Baseline statuses checked on MDN the same day) |
-| StyleX | `@stylexjs/stylex` 0.19.2 (npm latest on all three audit dates), docs: <https://stylexjs.com/llms-full.txt> |
-| Panda CSS | `@pandacss/dev` 2.6.0 (npm latest on all three audit dates), docs: <https://panda-css.com/llms-full.txt> |
-| Design Engine | At-rules: `packages/design-engine` on branch `feature/issue-111` (base commit `0dc5a98`). Selectors and conditions: branch `feature/issue-112` (base commit `9f689eb`). Values, theme and API: branch `feature/issue-113` (base commit `0b270b7`) |
+| Audit date | At-rules (#111): 20 Nov 2026 (Baseline statuses checked on MDN 21 Nov 2026). Selectors and conditions (#112): 21 Nov 2026 (Baseline statuses checked on MDN the same day). Values, theme and API (#113): 23 Nov 2026 (Baseline statuses checked on MDN the same day). Key-typing measurements (#114): 24 Nov 2026 |
+| StyleX | `@stylexjs/stylex` 0.19.2 (npm latest on the #111–#113 audit dates; #114 doesn't use it), docs: <https://stylexjs.com/llms-full.txt> |
+| Panda CSS | `@pandacss/dev` 2.6.0 (npm latest on the #111–#113 audit dates; #114 doesn't use it), docs: <https://panda-css.com/llms-full.txt> |
+| Design Engine | At-rules: `packages/design-engine` on branch `feature/issue-111` (base commit `0dc5a98`). Selectors and conditions: branch `feature/issue-112` (base commit `9f689eb`). Values, theme and API: branch `feature/issue-113` (base commit `0b270b7`). Key-typing measurements: branch `feature/issue-114` (base commit `dc5f99b`), TypeScript 5.9.3 |
 | Baseline source | MDN page Baseline banners (the `baseline` field of each page's `index.json`) |
 
 ## How to read a row
@@ -1740,6 +1741,181 @@ if (seen.has(rule.cls)) {
 `normalize` trims and collapses whitespace the way `toClassName` does, so `"0px  2px"` and `"0px 2px"` still share a class without an error.
 
 **Atomic fit:** fits.
+
+---
+
+## Key-typing measurements
+
+Written by #114 (1d). The ADR (#117, 1e) reads this section to pick the key typing. The numbers are recorded with no verdict: the maintainer decides at the checkpoint.
+
+### Setup
+
+| | |
+|---|---|
+| Date | 24 Nov 2026 |
+| Branch | `feature/issue-114` (base commit `dc5f99b`) |
+| Machine | Linux 7.0.14 sandbox, Intel Xeon (12 vCPUs), 15 GB RAM |
+| Node | v22.22.1 |
+| TypeScript | 5.9.3 (the workspace `typescript`, `tsc` and `tsserver`) |
+| Project | `apps/backoffice-frontend` with its own `tsconfig.json`: 567 files, about 10,750 lines of TypeScript |
+
+**Method.** Each variant is a scratchpad copy of `apps/backoffice-frontend` and `packages/design-engine/src`, with the frontend's `node_modules` symlinked in and `tsconfig.json` `paths` pointing `@thega/design-engine` at the copied engine. Only `types.ts` differs between variants. The copies aren't committed. The baseline copy gives the same counts as `tsc --noEmit --extendedDiagnostics` on the real app (567 files, 116,861 types, 2,544,630 instantiations), so the copy adds no cost of its own.
+
+In the Option 1 and Option 2 copies, every bare `:` / `::` style key in the frontend (63 keys, plus 3 `fieldStyles[":…"]` reads in `elements.styles.ts`) is rewritten to `&:` / `&::`, so each variant type-checks with **0 errors**. The `@ts-expect-error` tests in `types.test-d.ts` keep their bare keys and still fail as expected.
+
+### The key types measured
+
+**Baseline** (today, `packages/design-engine/src/types.ts:20-31`): single pseudos, functional pseudos and the compound pseudo key, one level deep.
+
+```ts
+type CompoundPseudo = `${PseudoClass | FunctionalPseudo}${PseudoElement}`;
+export type StyleObjectFor<Theme> = CSSProperties & {
+  [K in SimplePseudos | FunctionalPseudo | CompoundPseudo | Breakpoint<Theme>]?: CSSProperties;
+};
+```
+
+**Option 1**: the `&` pattern plus alias keys, recursive so nesting works at any depth. The build-time unknown-pseudo check this option relies on is runtime code. It doesn't change the `tsc` numbers, so it wasn't prototyped.
+
+```ts
+type ConditionKey = `${string}&${string}`;
+export type StyleObjectFor<Theme> = CSSProperties & {
+  [K in ConditionKey | Breakpoint<Theme>]?: StyleObjectFor<Theme>;
+};
+```
+
+**Option 2**: Option 1 plus generated csstype keys. The generated keys **must be in their own mapped type**. In one union with `` `${string}&${string}` ``, TypeScript drops every string literal that the pattern already matches, so `"&:hover"` disappears and autocomplete shows nothing ("Option 2, naive" below).
+
+```ts
+type GeneratedPseudoKey = `&${SimplePseudos}` | `&${FunctionalPseudo}`;
+export type StyleObjectFor<Theme> = CSSProperties & {
+  [K in GeneratedPseudoKey]?: StyleObjectFor<Theme>;
+} & {
+  [K in ConditionKey | Breakpoint<Theme>]?: StyleObjectFor<Theme>;
+};
+```
+
+**Key union sizes** (counted with the TypeScript checker on csstype as installed):
+
+| Type | Members |
+|---|---|
+| `SimplePseudos` | 130 literals (80 pseudo-classes, 50 pseudo-elements) |
+| `FunctionalPseudo` | 28 patterns |
+| `CompoundPseudo` | 5,400 (4,000 literals, 1,400 patterns): 108 pseudo-classes × 50 pseudo-elements |
+| Baseline pseudo keys | **5,558**. The PRD estimated about 3,000. |
+| Option 1 pseudo keys | 1 pattern |
+| Option 2 pseudo keys | 1 pattern + 130 literals + 28 patterns |
+
+### `tsc --noEmit --extendedDiagnostics` (median of 3)
+
+| Variant | Instantiations | Types | Check time | Memory used | Total time | Errors |
+|---|---|---|---|---|---|---|
+| Baseline | 2,544,630 | 116,861 | 30.72 s | 1,051,298K | 33.35 s | 0 |
+| Option 1 | 491,721 | 110,996 | 4.81 s | 404,902K | 7.31 s | 0 |
+| Option 2 | 494,660 | 111,493 | 5.14 s | 409,330K | 7.61 s | 0 |
+| *Option 2, naive (one union; no autocomplete)* | *493,432* | *111,483* | *4.42 s* | *411,174K* | *6.65 s* | *0* |
+| *Baseline without `CompoundPseudo` (1 run)* | *493,630* | *116,875* | *5.01 s* | | | *4* ⁶ |
+
+⁶ The 4 errors are the compound keys in use (`":checked::before"` ×3, `":is([data-closing])::backdrop"`), which fail as expected.
+
+Each column's median is taken on its own, so one row can mix values from different runs. The two italic rows are extra variants run for context: they show why Option 2 needs its own mapped type, and how much of the baseline's cost the compound key causes.
+
+<details>
+<summary>All runs</summary>
+
+| Variant | Run | Instantiations | Types | Check time | Memory used | Total time |
+|---|---|---|---|---|---|---|
+| Baseline | 1 | 2,544,630 | 116,861 | 30.45 s | 1,052,849K | 32.85 s |
+| Baseline | 2 | 2,544,630 | 116,861 | 30.72 s | 1,051,298K | 33.35 s |
+| Baseline | 3 | 2,544,630 | 116,861 | 31.13 s | 1,046,361K | 33.48 s |
+| Option 1 | 1 | 491,721 | 110,996 | 4.65 s | 404,902K | 7.31 s |
+| Option 1 | 2 | 491,721 | 110,996 | 4.81 s | 409,153K | 7.16 s |
+| Option 1 | 3 | 491,721 | 110,996 | 5.20 s | 403,986K | 7.65 s |
+| Option 2 | 1 | 494,660 | 111,493 | 5.27 s | 410,020K | 7.74 s |
+| Option 2 | 2 | 494,660 | 111,493 | 5.14 s | 409,263K | 7.61 s |
+| Option 2 | 3 | 494,660 | 111,493 | 5.00 s | 409,330K | 7.53 s |
+| Option 2, naive | 1 | 493,432 | 111,483 | 4.42 s | 411,489K | 6.65 s |
+| Option 2, naive | 2 | 493,432 | 111,483 | 4.42 s | 402,903K | 6.58 s |
+| Option 2, naive | 3 | 493,432 | 111,483 | 4.49 s | 411,174K | 6.67 s |
+
+The real app (not the copy) measured 29.24 s and 29.59 s check time on two runs, with the same counts.
+</details>
+
+Notes:
+
+- **The compound pseudo key causes about 80% of today's instantiations and about 26 s of check time.** Removing only `CompoundPseudo` from the baseline brings it to Option 1's level. Both options remove it (PRD story 38).
+- **Option 1 and Option 2 differ by 0.6% in instantiations (2,939).** Their check times overlap within run-to-run noise (4.65–5.20 s against 5.00–5.27 s).
+- Both options are recursive (nesting at any depth) and still cost about a fifth of the baseline's flat type.
+
+### Editor completion latency (tsserver)
+
+A scratchpad Node script starts `tsserver`, opens a probe file in each copy and sends `completionInfo` at three positions:
+
+- **A**: an empty key, `css({ "|" })`
+- **B**: after the condition prefix, `css({ "&:|" })` (baseline: `":|"`)
+- **C**: a property key inside a condition, `css({ "&:hover": { col| } })` (baseline: `":hover"`)
+
+The first request includes loading the project. Each later request follows an edit (insert and remove a space), as when typing. tsserver is already running, but the edit makes it check the file's types again, so these are not cached ("warm") answers: they are what a developer waits for while typing. A request with no edit before it is fast in every variant (baseline: 116–127 ms), because tsserver keeps the checked types. Each position got 1 first request + 5 after-edit requests, and the whole script ran 3 times. The table gives the median of the 3 rounds' after-edit medians.
+
+| Variant | First request (project load) | A: empty key | B: after `&:` | C: property in a condition | Entries offered |
+|---|---|---|---|---|---|
+| Baseline | 9,973 ms | 5,077 ms | 5,125 ms | 4,986 ms | 4,992 at A/B (every pseudo and compound key, plus properties); 857 at C |
+| Option 1 | 5,088 ms | 81 ms | 52 ms | 55 ms | 862 (CSS properties and alias keys) |
+| Option 2 | 5,277 ms | 94 ms | 69 ms | 68 ms | 992 (Option 1's 862 plus 130 `&:`/`&::` keys) |
+
+<details>
+<summary>All rounds (after-edit median per round, ms)</summary>
+
+| Variant | Round | First | A | B | C |
+|---|---|---|---|---|---|
+| Baseline | 1 | 9,973 | 4,951 | 4,951 | 4,910 |
+| Baseline | 2 | 10,197 | 5,551 | 5,132 | 5,058 |
+| Baseline | 3 | 9,479 | 5,077 | 5,125 | 4,986 |
+| Option 1 | 1 | 4,799 | 80 | 51 | 54 |
+| Option 1 | 2 | 5,131 | 82 | 63 | 55 |
+| Option 1 | 3 | 5,088 | 81 | 52 | 55 |
+| Option 2 | 1 | 5,347 | 94 | 59 | 65 |
+| Option 2 | 2 | 4,998 | 81 | 69 | 69 |
+| Option 2 | 3 | 5,277 | 98 | 71 | 68 |
+</details>
+
+These are rough numbers from a script, not from an editor. VS Code adds its own overhead and also asks for diagnostics after each edit.
+
+### Autocomplete behavior
+
+| Variant | After `"` / `"&:` | Typo `"&:hovr"` | Bare `":hover"` |
+|---|---|---|---|
+| Baseline | Offers `:hover`, `:focus-visible` and every compound such as `:-khtml-any-link::-moz-placeholder` (4,992 entries) | n/a (`&` keys don't exist yet) | Accepted |
+| Option 1 | **No pseudo keys offered.** Only properties and alias keys | **Accepted by the types**; only the build check catches it | Rejected |
+| Option 2 | Offers all 130 `&:`/`&::` keys (`&:hover`, `&:focus-visible`, `&::before`, …), also inside nested objects. Functional pseudos (`&:not(…)`, `&:nth-child(…)`) are patterns and aren't listed. No chains (`&:hover:not(:disabled)`) are listed | **Accepted by the types** (it matches the pattern); only the build check catches it | Rejected |
+| Option 2, naive | Same as Option 1: the pattern absorbs the literals | Accepted | Rejected |
+
+In both options, the types also accept nested keys at any depth (`"&:hover": { "&:not(:disabled)": { "@md": … } }`) and `"label:hover &"`. They reject an unknown alias (`"@tablet"`) and an unknown property inside a nested key (`"&:hover": { colr: … }`). So in either option the build-time unknown-pseudo check (PRD story 13) is the only guard against typos. Option 2 only adds discovery.
+
+### Sample class-name lengths
+
+The PRD format: the alias, then the resolved selector with an `&` marker and whitespace collapsed to dashes, then `prop_token` (`toClassName`, `packages/design-engine/src/engine.ts:146`). The PRD's own example, `md__hover-not(disabled)__…`, has no marker for a leading `&`. So these samples read the spec as: a leading `&` (the common case, `"&:hover"`) is dropped, and an `&` anywhere else stays in the class name as the marker (the long sample). #118 decides the exact escaping, so two candidates are shown for the selector part:
+
+- **Format 1**: drop a leading `&` together with the `:` or `::` right after it, collapse whitespace to `-`, and keep the rest as written (today's rule for `:` keys, `engine.ts:178`). A leading `&` followed by anything other than a colon, such as the space in `"& :hover"`, is kept.
+- **Format 2**: drop any leading `&`, turn every `:` / `::` into `-`, collapse whitespace and repeated dashes to one `-`, drop a `-` right after `(`, and trim a leading `-`. This matches the PRD example.
+
+The tokens are the app theme's: `primaryFillColor`, and `boxShadows-surface` for `theme.boxShadows.surface`. "Selector" is the escaped rule selector in the stylesheet (`cssEscape`, `engine.ts:28`).
+
+| Sample | Style key path | Format | Class name | Class length | Selector length |
+|---|---|---|---|---|---|
+| Short | `"&:hover"` → `color` | 1, 2 | `hover__color_primaryFillColor` | 29 | 36 |
+| Typical | `"@md"` → `"&:hover:not(:disabled)"` → `boxShadow` | 1 | `md__hover:not(:disabled)__boxShadow_boxShadows-surface` | 54 | 80 |
+| | | 2 | `md__hover-not(disabled)__boxShadow_boxShadows-surface` | 53 | 77 |
+| Real (checkbox) | `"&:where(label:hover *)"` → `boxShadow` | 1 | `where(label:hover-*)__boxShadow_boxShadows-surface` | 50 | 76 |
+| | | 2 | `where(label-hover-*)__boxShadow_boxShadows-surface` | 50 | 75 |
+| Long | `"@md"` → `"@reducedMotion"` → `"label:hover &:not(:disabled)::before"` → `transform: "scale(1)"` | 1 | `md__reducedMotion__label:hover-&:not(:disabled)::before__transform_[scale(1)]` | 77 | 125 |
+| | | 2 | `md__reducedMotion__label-hover-&-not(disabled)-before__transform_[scale(1)]` | 75 | 118 |
+
+For comparison, today's `":hover"` → `color` class is 29 characters (selector 36), and the checkbox's `":where(label:hover *)"` class is 50 (selector 76). The short sample matches today's format in both formats. The real sample matches it in Format 1 only: Format 2 turns `label:hover` into `label-hover`, so its selector is 75 characters, not 76.
+
+Notes for #118:
+
+- **Format 2 can collide.** `"& :hover"` (descendant) and `"&:hover"` both become `hover`: the `&` is dropped, the space and the colon both become `-`, and the leading `-` is trimmed. Format 1 keeps them apart (`&-:hover` vs `hover`), because it drops the `&` only when a colon follows it. The duplicate-class build error would catch a collision, but format 2 would make it reachable from ordinary keys.
+- A raw value (not a token) adds its own length: `[scale(1)]` is 10 characters here, and a raw `boxShadow` value would add far more. Class names grow with every nesting level and alias, and there's no depth limit (open question 5 in "Alias nesting notes for the ADR").
 
 ---
 
