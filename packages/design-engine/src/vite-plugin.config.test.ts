@@ -40,7 +40,7 @@ function engineFiles(dir: string, { ink = "#123456", bodyMargin = "7px" } = {}):
       "export const theme = {",
       "  colors: colorVariables(light),",
       "  sizes: { 3: \"13px\" },",
-      "  mediaQueries: { \"@md\": \"768px\" },",
+      "  atRuleAliases: { \"@md\": \"@media (width >= 768px)\" },",
       "  keyframes: {},",
       "};",
       "",

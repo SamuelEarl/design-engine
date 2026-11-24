@@ -6,9 +6,9 @@ export type CSSProperties = {
   [K in keyof Properties<string>]?: Extract<Properties<string>[K], string>;
 };
 
-// The "@" keys a theme's media queries allow. A theme typed only as Record<string, string> allows any "@" key.
-type Breakpoint<Theme> = Theme extends { mediaQueries: infer Queries }
-  ? string extends keyof Queries ? `@${string}` : Extract<keyof Queries, string>
+// The "@" keys a theme's atRuleAliases allow. A theme typed only as Record<string, string> allows any "@" key.
+type AtRuleAlias<Theme> = Theme extends { atRuleAliases: infer Aliases }
+  ? string extends keyof Aliases ? `@${string}` : Extract<keyof Aliases, string>
   : `@${string}`;
 
 // csstype names most pseudo-classes that take an argument without their parentheses, such as ":nth-child", and a
@@ -24,10 +24,11 @@ type CompoundPseudo = `${PseudoClass | FunctionalPseudo}${PseudoElement}`;
 
 // The style object that css(), cssOverrides, and the element styles accept, for an app's theme.
 // Default-state styles are top-level keys. `:` keys are standard pseudo-classes and pseudo-elements, such as
-// ":last-child", "::before", ":nth-child(2n + 1)", and ":checked::before". `@` keys come from the theme's media
-// queries. An app's barrel exports `StyleObject = StyleObjectFor<typeof theme>`.
+// ":last-child", "::before", ":nth-child(2n + 1)", and ":checked::before". `@` keys are the aliases in
+// the theme's atRuleAliases, and their values hold only CSS properties, so one alias can't nest inside another.
+// An app's barrel exports `StyleObject = StyleObjectFor<typeof theme>`.
 export type StyleObjectFor<Theme> = CSSProperties & {
-  [K in SimplePseudos | FunctionalPseudo | CompoundPseudo | Breakpoint<Theme>]?: CSSProperties;
+  [K in SimplePseudos | FunctionalPseudo | CompoundPseudo | AtRuleAlias<Theme>]?: CSSProperties;
 };
 
 // A style object for any theme. The build uses it, because it reads styles from every app.

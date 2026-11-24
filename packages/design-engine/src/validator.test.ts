@@ -123,79 +123,93 @@ describe("validate", () => {
     expect(error).toMatchObject({ selector, reason: `"${badStop}" is not a keyframe stop. Use from, to, or a percentage from 0% to 100%` });
   });
 
-  it.each(["900px", "40rem", "0"])("accepts %j as a breakpoint", (value) => {
-    const errors = validate({
-      declarations: [],
-      selectors: [],
-      mediaQueries: [{ property: "min-width", value, source: "media query \"@md\"" }],
-    });
-
-    expect(errors).toEqual([]);
-  });
-
-  // The min-width property accepts auto and 50%, but a media query doesn't.
-  it.each(["auto", "50%", "900pxx", "var(--md)"])("reports %j as a breakpoint", (value) => {
-    const errors = validate({
-      declarations: [],
-      selectors: [],
-      mediaQueries: [{ property: "min-width", value, source: "media query \"@md\"" }],
-    });
-
-    expect(errors).toEqual([
-      { source: "media query \"@md\"", property: "min-width", value, reason: "A breakpoint must be a length, such as 900px or 40rem" },
-    ]);
-  });
-
-  describe("breakpoint order", () => {
-    function breakpoints(values: string[]) {
-      return values.map((value, index) => ({ property: "min-width", value, source: `media query "@bp${index + 1}"` }));
+  describe("at-rule aliases", () => {
+    function aliasErrors(values: string[]) {
+      const atRuleAliases = values.map((value, index) => ({ name: `@a${index + 1}`, value, source: `at-rule alias "@a${index + 1}"` }));
+      return validate({ declarations: [], selectors: [], atRuleAliases });
     }
 
-    function orderErrors(values: string[]) {
-      return validate({ declarations: [], selectors: [], mediaQueries: breakpoints(values) });
-    }
-
-    it("accepts breakpoints from narrowest to widest in one unit", () => {
-      expect(orderErrors(["0", "640px", "768px", "1024px"])).toEqual([]);
-      expect(orderErrors(["40rem", "48rem", "64rem"])).toEqual([]);
+    it.each(["900px", "40rem", "0"])("accepts %j as the width of a width alias", (width) => {
+      expect(aliasErrors([`@media (min-width: ${width})`])).toEqual([]);
+      expect(aliasErrors([`@media (width >= ${width})`])).toEqual([]);
     });
 
-    it.each([["a narrower", ["768px", "640px"]], ["an equal", ["768px", "768px"]]])("reports %s breakpoint after a wider one", (_, values) => {
-      expect(orderErrors(values)).toEqual([{
-        source: "media query \"@bp2\"",
-        property: "min-width",
-        value: values[1],
-        reason: `Breakpoints must go from narrowest to widest, and this one is not wider than media query "@bp1" (${values[0]})`,
-      }]);
+    // The min-width property accepts auto and 50%, but a media query doesn't.
+    it.each(["auto", "900pxx", "var(--md)"])("reports %j as the width of a width alias", (width) => {
+      const value = `@media (min-width: ${width})`;
+      expect(aliasErrors([value])).toEqual([
+        { source: "at-rule alias \"@a1\"", value, reason: "A width must be a length, such as 900px or 40rem" },
+      ]);
     });
 
-    // Compares against the last breakpoint in order, so one bad breakpoint gives one error.
-    it("compares the next breakpoint with the last one in order", () => {
-      expect(orderErrors(["640px", "500px", "1024px"])).toHaveLength(1);
+    // css-tree's media query parser rejects a percentage, so its message is the reason.
+    it("reports an at-rule that css-tree can't parse, with css-tree's message", () => {
+      expect(aliasErrors(["@media (min-width: 50%)", "@media screen and"])).toEqual([
+        { source: "at-rule alias \"@a1\"", value: "@media (min-width: 50%)", reason: "Number, dimension, ratio or identifier is expected" },
+        { source: "at-rule alias \"@a2\"", value: "@media screen and", reason: "Condition is expected" },
+      ]);
     });
 
-    // A rem breakpoint moves with the browser's font size setting, so it can't be ordered against px.
-    it("reports a breakpoint in a different unit", () => {
-      expect(orderErrors(["640px", "48rem"])).toEqual([{
-        source: "media query \"@bp2\"",
-        property: "min-width",
-        value: "48rem",
-        reason: "Every breakpoint must use the same unit, and media query \"@bp1\" uses px",
-      }]);
+    it("reports a block or a second at-rule after the alias", () => {
+      expect(aliasErrors(["@media (width >= 5px){}"])).toEqual([
+        { source: "at-rule alias \"@a1\"", value: "@media (width >= 5px){}", reason: "An alias must be one at-rule with no block, such as \"@media (width >= 768px)\"" },
+      ]);
     });
 
-    it("reports a calc() breakpoint, which the build can't order", () => {
-      expect(orderErrors(["calc(40rem + 1px)"])).toEqual([{
-        source: "media query \"@bp1\"",
-        property: "min-width",
-        value: "calc(40rem + 1px)",
-        reason: "A breakpoint must be a number and a unit, such as 900px, so the build can check the breakpoint order",
-      }]);
-    });
+    describe("width order", () => {
+      const widthAliases = (widths: string[]) => widths.map(width => `@media (width >= ${width})`);
 
-    // The length check already reports these, so the order check skips them.
-    it("reports a breakpoint that isn't a length only once", () => {
-      expect(orderErrors(["640px", "auto", "1024px"])).toHaveLength(1);
+      it("accepts width aliases from narrowest to widest in one unit, in either syntax", () => {
+        expect(aliasErrors(widthAliases(["0", "640px", "768px", "1024px"]))).toEqual([]);
+        expect(aliasErrors(["@media (min-width: 40rem)", "@media (width >= 48rem)", "@media (min-width: 64rem)"])).toEqual([]);
+      });
+
+      it.each([["a narrower", ["768px", "640px"]], ["an equal", ["768px", "768px"]]])("reports %s width after a wider one", (_, widths) => {
+        expect(aliasErrors(widthAliases(widths))).toEqual([{
+          source: "at-rule alias \"@a2\"",
+          value: `@media (width >= ${widths[1]})`,
+          reason: `Width aliases must go from narrowest to widest, and this one is not wider than at-rule alias "@a1" (${widths[0]})`,
+        }]);
+      });
+
+      // Compares against the last width alias in order, so one bad alias gives one error.
+      it("compares the next width with the last one in order", () => {
+        expect(aliasErrors(widthAliases(["640px", "500px", "1024px"]))).toHaveLength(1);
+      });
+
+      // A rem width moves with the browser's font size setting, so it can't be ordered against px.
+      it("reports a width in a different unit", () => {
+        expect(aliasErrors(widthAliases(["640px", "48rem"]))).toEqual([{
+          source: "at-rule alias \"@a2\"",
+          value: "@media (width >= 48rem)",
+          reason: "Every width alias must use the same unit, and at-rule alias \"@a1\" uses px",
+        }]);
+      });
+
+      it("reports a calc() width, which the build can't order", () => {
+        expect(aliasErrors(widthAliases(["calc(40rem + 1px)"]))).toEqual([{
+          source: "at-rule alias \"@a1\"",
+          value: "@media (width >= calc(40rem + 1px))",
+          reason: "A width must be a number and a unit, such as 900px, so the build can check the width order",
+        }]);
+      });
+
+      it("reports a width that isn't a length only once", () => {
+        expect(aliasErrors(widthAliases(["640px", "auto", "1024px"]))).toHaveLength(1);
+      });
+
+      it("skips aliases that aren't one min-width or width >= condition, wherever they are", () => {
+        expect(aliasErrors([
+          "@media (width >= 1024px)",
+          "@media (max-width: 100px)",
+          "@media (100px <= width)",
+          "@media screen and (min-width: 100px)",
+          "@media (min-width: 100px), print",
+          "@container (width >= 100px)",
+          "@supports (display: grid)",
+          "@media (width >= 1280px)",
+        ])).toEqual([]);
+      });
     });
   });
 

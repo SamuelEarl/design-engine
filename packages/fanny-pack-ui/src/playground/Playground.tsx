@@ -317,6 +317,30 @@ function TablesSection() {
   );
 }
 
+// The badge switches to the primary colors when the OS asks for reduced motion, so you can check that an
+// "@reducedMotion" style reaches the page. Turn it on in the OS settings, or in Chrome DevTools under Rendering >
+// "Emulate CSS media feature prefers-reduced-motion". Its rule comes after the breakpoint rules, so it wins at every
+// screen size.
+const motionBadgeStyles = {
+  alignSelf: "flex-start",
+  padding: `${sizes[1]} ${sizes[3]}`,
+  border: theme.borders.secondaryBorder,
+  borderRadius: theme.borders.borderRadius,
+  backgroundColor: colors.tertiaryFillColor,
+  color: colors.tertiaryTextColor,
+  "@md": { backgroundColor: colors.secondaryFillColor, color: colors.secondaryTextColor },
+  "@reducedMotion": { backgroundColor: colors.primaryFillColor, color: colors.primaryTextColor },
+} satisfies StyleObject;
+
+// Not a registry component. It shows the theme's atRuleAliases at work.
+function AtRuleAliasesSection() {
+  return (
+    <Section name="at-rule aliases">
+      <p class={css(motionBadgeStyles)}>Trail Running Shoes: this badge has the primary button colors when reduced motion is on</p>
+    </Section>
+  );
+}
+
 export default function Playground() {
   return (
     <main class={css(pageStyles)}>
@@ -332,6 +356,7 @@ export default function Playground() {
       <ModalsSection />
       <RadioButtonsSection />
       <TablesSection />
+      <AtRuleAliasesSection />
     </main>
   );
 }

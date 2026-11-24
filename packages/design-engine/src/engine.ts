@@ -6,7 +6,8 @@ import { pseudoSelectors } from "./mappings.js";
 export type EngineTheme = {
   colors: Record<string, unknown>;
   sizes: Record<string, string>;
-  mediaQueries: Record<string, string>;
+  // Alias → full at-rule, such as "@md": "@media (width >= 768px)". The "@" keys of a style object are aliases.
+  atRuleAliases: Record<string, string>;
   [group: string]: unknown;
 };
 
@@ -19,7 +20,8 @@ export type CSSRule = {
   selector: string;
   property: string;
   value: string;
-  mediaQuery?: string;
+  // The at-rule that wraps the rule, such as "@media (width >= 768px)". Only alias rules have one.
+  atRule?: string;
   // The ":" or "@" key the rule came from. Plain rules have none.
   condition?: string;
 };
@@ -63,20 +65,11 @@ function buildTokenMap(theme: EngineTheme): Map<string, string> {
   return map;
 }
 
-// "@md" → "@media (min-width: 768px)", etc. Every breakpoint is a min-width query.
-function buildMediaQueryMap(theme: EngineTheme): Map<string, string> {
-  const map = new Map<string, string>();
-  for (const [key, value] of Object.entries(theme.mediaQueries)) {
-    map.set(key, `@media (min-width: ${value})`);
-  }
-  return map;
-}
-
-// ":" keys in pseudo-selector list order, then "@" keys in theme order, which runs from narrowest to widest.
-// generateAtomicCSS sorts each group by this, so a later breakpoint or pseudo-state wins
-// no matter which style used its class first. A ":" key that isn't in the list isn't in the map.
+// ":" keys in pseudo-selector list order, then "@" keys in atRuleAliases order. generateAtomicCSS sorts each
+// group by this, so a later alias or pseudo-state wins no matter which style used its class first. A ":" key
+// that isn't in the list isn't in the map.
 function buildConditionOrder(theme: EngineTheme): Map<string, number> {
-  const keys = [...pseudoSelectors, ...Object.keys(theme.mediaQueries)];
+  const keys = [...pseudoSelectors, ...Object.keys(theme.atRuleAliases)];
   return new Map(keys.map((key, index) => [key, index]));
 }
 
@@ -97,10 +90,10 @@ function buildDepthMap(shorthands: ShorthandTable): Map<string, number> {
 
 function serializeRule(rule: CSSRule): string {
   const decl = `${rule.selector}{${rule.property}:${rule.value}}`;
-  return rule.mediaQuery ? `${rule.mediaQuery}{${decl}}` : decl;
+  return rule.atRule ? `${rule.atRule}{${decl}}` : decl;
 }
 
-// ":" keys are pseudo-states and "@" keys are breakpoints. Every other key in a style object is a CSS property.
+// ":" keys are pseudo-states and "@" keys are at-rule aliases. Every other key in a style object is a CSS property.
 export function isConditionKey(key: string): boolean {
   return key.startsWith(":") || key.startsWith("@");
 }
@@ -124,11 +117,10 @@ export function flattenEntries(obj: Record<string, unknown>): [string, string][]
 }
 
 // Builds the theme-dependent engine functions. Class names take their token names
-// from this theme, and "@" keys resolve against its media queries. The shorthand table sets the rule order
+// from this theme, and "@" keys resolve against its atRuleAliases. The shorthand table sets the rule order
 // within each group.
 export function createEngine(theme: EngineTheme, shorthands: ShorthandTable) {
   const tokenMap = buildTokenMap(theme);
-  const mediaQueryMap = buildMediaQueryMap(theme);
   const conditionOrder = buildConditionOrder(theme);
   const depthMap = buildDepthMap(shorthands);
 
@@ -143,10 +135,10 @@ export function createEngine(theme: EngineTheme, shorthands: ShorthandTable) {
     return rules.sort((a, b) => conditionIndex(a) - conditionIndex(b) || byDepth(a, b));
   }
 
-  function toClassName(prop: string, value: string, pseudoName?: string): string {
+  function toClassName(prop: string, value: string, prefix?: string): string {
     const tokenName = tokenMap.get(value) ?? `[${value.trim().replace(/\s+/g, "-")}]`;
     const base = `${prop}_${tokenName}`;
-    return pseudoName ? `${pseudoName}__${base}` : base;
+    return prefix ? `${prefix}__${base}` : base;
   }
 
   function generateAtomicRules(styleObjs: Record<string, unknown>[]): CSSRule[] {
@@ -161,7 +153,7 @@ export function createEngine(theme: EngineTheme, shorthands: ShorthandTable) {
         );
       }
 
-      // Every key that isn't a ":" pseudo-state or an "@" breakpoint is a default-state CSS property.
+      // Every key that isn't a ":" pseudo-state or an "@" alias is a default-state CSS property.
       const plainProps = Object.fromEntries(
         Object.entries(obj).filter(([k]) => !isConditionKey(k)),
       );
@@ -173,9 +165,10 @@ export function createEngine(theme: EngineTheme, shorthands: ShorthandTable) {
 
       for (const [key, val] of Object.entries(obj)) {
         if (key.startsWith(":")) {
-          // ":focus-visible" → "focus-visible", "::placeholder" → "placeholder". A class name can't hold
-          // whitespace, so ":nth-child(2n + 1)" → "nth-child(2n-+-1)", the same as in a value.
-          const pseudoName = key.replace(/^:+/, "").trim().replace(/\s+/g, "-");
+          // The class prefix is the key with its colons, so ":before" and "::before" make different classes
+          // and none of them can match an "@" alias prefix. A class name can't hold whitespace, so
+          // ":nth-child(2n + 1)" → ":nth-child(2n-+-1)", the same as in a value.
+          const pseudoName = key.trim().replace(/\s+/g, "-");
           for (const [prop, value] of flattenEntries(val as Record<string, unknown>)) {
             const cls = toClassName(prop, value, pseudoName);
             rules.push({
@@ -188,17 +181,19 @@ export function createEngine(theme: EngineTheme, shorthands: ShorthandTable) {
           }
         }
         else if (key.startsWith("@")) {
-          const mediaCSS = mediaQueryMap.get(key);
-          if (!mediaCSS) continue;
-          const breakpointName = key.slice(1);
+          // The build reports a key that isn't an alias, so it is skipped here. Object.hasOwn keeps a key such
+          // as "@toString" from reading the prototype.
+          if (!Object.hasOwn(theme.atRuleAliases, key)) continue;
+          const atRule = theme.atRuleAliases[key];
           for (const [prop, value] of flattenEntries(val as Record<string, unknown>)) {
-            const cls = `${breakpointName}__${toClassName(prop, value)}`;
+            // The class prefix keeps the "@", so "@hover" and ":hover" make different classes.
+            const cls = toClassName(prop, value, key);
             rules.push({
               cls,
               selector: `.${cssEscape(cls)}`,
               property: toCSSProperty(prop),
               value,
-              mediaQuery: mediaCSS,
+              atRule,
               condition: key,
             });
           }
@@ -210,11 +205,11 @@ export function createEngine(theme: EngineTheme, shorthands: ShorthandTable) {
   }
 
   // Serialises atomic rules to CSS text, deduplicating by class name.
-  // Rules come out in fixed groups: plain rules, then pseudo-states, then breakpoints.
-  // A pseudo-state selector has higher specificity than a breakpoint selector, so hover and focus
-  // styles still win at every screen size, and a breakpoint value beats a plain value when its media query matches.
+  // Rules come out in fixed groups: plain rules, then pseudo-states, then at-rule aliases.
+  // A pseudo-state selector has higher specificity than an alias rule's selector, so hover and focus
+  // styles still win in every at-rule, and an alias value beats a plain value when its at-rule matches.
   // Inside a group the rules have equal specificity, so the later rule wins. Pseudo-states follow the
-  // pseudo-selector list (disabled after hover), and breakpoints go from narrowest to widest. Within one
+  // pseudo-selector list (disabled after hover), and alias rules follow atRuleAliases order. Within one
   // condition, a shorthand comes before the longhands it covers (margin, then margin-inline, then
   // margin-inline-start), so a longhand that a later css() argument sets beats an earlier shorthand.
   // Other rules keep the order they were first seen in.
@@ -223,7 +218,7 @@ export function createEngine(theme: EngineTheme, shorthands: ShorthandTable) {
     const seen = new Map<string, string | undefined>();
     const plain: CSSRule[] = [];
     const pseudoStates: CSSRule[] = [];
-    const breakpoints: CSSRule[] = [];
+    const atRules: CSSRule[] = [];
 
     for (const rule of generateAtomicRules(styleObjs)) {
       if (seen.has(rule.cls)) {
@@ -238,12 +233,12 @@ export function createEngine(theme: EngineTheme, shorthands: ShorthandTable) {
         continue;
       }
       seen.set(rule.cls, rule.condition);
-      if (rule.mediaQuery) breakpoints.push(rule);
+      if (rule.atRule) atRules.push(rule);
       else if (rule.condition) pseudoStates.push(rule);
       else plain.push(rule);
     }
 
-    return [...sortRules(plain), ...sortRules(pseudoStates), ...sortRules(breakpoints)].map(serializeRule).join("\n");
+    return [...sortRules(plain), ...sortRules(pseudoStates), ...sortRules(atRules)].map(serializeRule).join("\n");
   }
 
   return { generateAtomicRules, generateAtomicCSS, sortRules };

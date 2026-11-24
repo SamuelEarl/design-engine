@@ -278,15 +278,9 @@ const boxShadows = {
   ]),
 };
 
-export const mediaQueries = {
-  "@sm": "640px",
-  "@md": "768px",
-  "@lg": "1024px",
-  "@xl": "1280px",
-  "@xxl": "1536px",
-};
-
-// TODO: Remove the `mediaQueries` object above and replace it with this `atRuleAliases` object.
+// The "@" keys a style can use, each mapped to a full @media, @container, or @supports rule. Rules come out in
+// this order, so a later alias wins over an earlier one for the same property. Width aliases go from narrowest to
+// widest in one unit. See "Editing `atRuleAliases`" in the Design Engine README.
 export const atRuleAliases = {
   // Breakpoints
   "@sm": "@media (width >= 640px)",
@@ -369,7 +363,6 @@ export const theme = {
   fontFaces,
   fontFamilies,
   boxShadows,
-  mediaQueries,
   atRuleAliases,
   transitions,
   animations,

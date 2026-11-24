@@ -1,6 +1,7 @@
 // Checks resolved CSS against the CSS grammar with css-tree. It knows nothing about the theme,
 // the builder, or the plugin. css-tree runs only in Node, so nothing in the browser imports this file.
-import { lexer, parse } from "css-tree";
+import { generate, lexer, parse } from "css-tree";
+import type { Atrule } from "css-tree";
 
 // `property` is the CSS name (kebab-case). `source` says where the declaration came from.
 export type Declaration = { property: string; value: string; source: string };
@@ -83,42 +84,109 @@ function checkKeyframeStop({ selector, source }: SelectorInput): ValidationError
   return { source, selector, reason: `"${badStop}" is not a keyframe stop. Use from, to, or a percentage from 0% to 100%` };
 }
 
-// A breakpoint value goes into "@media (min-width: <value>)", which takes only a length.
-// The min-width property also accepts auto and percentages, so it is checked as <length> instead.
-// var() doesn't work in a media query, so it fails here too.
-function checkMediaQuery({ property, value, source }: Declaration): ValidationError | undefined {
-  const { error } = lexer.matchType("length", value);
-  if (!error) return undefined;
-  return { source, property, value, reason: "A breakpoint must be a length, such as 900px or 40rem" };
+// A theme.atRuleAliases entry, such as name "@md" and value "@media (width >= 768px)".
+export type AtRuleAliasInput = { name: string; value: string; source: string };
+
+// The at-rules an alias can be. They are the conditional at-rules that wrap style rules.
+const aliasAtRules = new Set(["media", "container", "supports"]);
+
+// @starting-style is left out until the ADR in #117 decides how it sorts.
+const startingStyleIssue = "https://github.com/SamuelEarl/backops-solidjs/issues/117";
+
+// The name, "@" included, is the class-name prefix. A class name can't hold whitespace, and "_" would blur the
+// "__" separator, so the name is letters and digits.
+const aliasNamePattern = /^@[A-Za-z0-9]+$/;
+
+type ParsedAlias = { atRule: Atrule; error?: undefined } | { atRule?: undefined; error: string };
+// An alias with its value parsed once, for both the alias check and the width order check.
+type ParsedAliasInput = AtRuleAliasInput & ParsedAlias;
+
+// Parses an alias value as one at-rule followed by an empty block, which the engine adds when it writes a rule.
+// The error is css-tree's first message, or ours when the value is something other than one at-rule.
+function parseAlias(value: string): ParsedAlias {
+  const example = "@media (width >= 768px)";
+  // An old breakpoint value such as "900px" gets the at-rule it should become as the example.
+  if (!value.trimStart().startsWith("@")) {
+    const suggestion = lexer.matchType("length", value).error ? example : `@media (width >= ${value.trim()})`;
+    return { error: `An alias must be a full at-rule, such as "${suggestion}"` };
+  }
+  const oneAtRule = `An alias must be one at-rule with no block, such as "${example}"`;
+  // css-tree's message for a block after the alias would be "Selector is expected", which doesn't say what's wrong.
+  if (/[{};]/.test(value)) return { error: oneAtRule };
+  const parseErrors: string[] = [];
+  const stylesheet = parse(`${value}{}`, { context: "stylesheet", onParseError: error => parseErrors.push(error.message) });
+  if (parseErrors.length > 0) return { error: parseErrors[0] };
+  const nodes = stylesheet.type === "StyleSheet" ? stylesheet.children.toArray() : [];
+  const [atRule] = nodes;
+  if (nodes.length !== 1 || atRule.type !== "Atrule") return { error: oneAtRule };
+  if (atRule.name.toLowerCase() === "starting-style") return { error: `@starting-style aliases aren't supported yet. See ${startingStyleIssue}` };
+  if (!aliasAtRules.has(atRule.name.toLowerCase())) return { error: "An alias must be an @media, @container or @supports at-rule" };
+  if (!atRule.prelude) return { error: `An alias needs a condition, such as "${example}"` };
+  return { atRule };
 }
 
-// The engine writes breakpoint rules in theme order, and a later rule wins, so each breakpoint must be wider
-// than the one before it. Widths in different units can't be compared, because a rem or em breakpoint moves
-// with the browser's font size setting. So every breakpoint must be a number and one shared unit. 0 needs no unit.
-// Values that aren't lengths are already reported by checkMediaQuery and are skipped here.
-function checkMediaQueryOrder(mediaQueries: Declaration[]): ValidationError[] {
+// The engine writes the alias value as is, around each rule, so it must be one whole at-rule.
+function checkAtRuleAlias({ name, value, source, error }: ParsedAliasInput): ValidationError[] {
   const errors: ValidationError[] = [];
-  let previous: { width: number; unit: string; source: string; value: string } | undefined;
+  if (!aliasNamePattern.test(name)) errors.push({ source, reason: "An alias name must be \"@\" followed by letters and digits, such as \"@md\"" });
+  if (error) errors.push({ source, value, reason: error });
+  return errors;
+}
 
-  for (const mediaQuery of mediaQueries) {
-    if (checkMediaQuery(mediaQuery)) continue;
-    const { property, value, source } = mediaQuery;
-    const match = /^(\d*\.?\d+)([a-z]*)$/i.exec(value);
+// The width of a width alias: an @media alias whose whole condition is (min-width: X) or (width >= X).
+// Returns undefined for every other alias, so @container, max-width, width <, and combined queries skip the
+// width checks.
+function aliasWidth(atRule: Atrule): string | undefined {
+  if (atRule.name.toLowerCase() !== "media" || !atRule.prelude || atRule.prelude.type !== "AtrulePrelude") return undefined;
+  const [queryList, ...restOfPrelude] = atRule.prelude.children.toArray();
+  if (restOfPrelude.length > 0 || queryList?.type !== "MediaQueryList") return undefined;
+  const [query, ...otherQueries] = queryList.children.toArray();
+  if (otherQueries.length > 0 || query?.type !== "MediaQuery" || query.modifier || query.mediaType) return undefined;
+  const [feature, ...rest] = query.condition?.children.toArray() ?? [];
+  if (rest.length > 0) return undefined;
+  if (feature?.type === "Feature" && feature.name.toLowerCase() === "min-width" && feature.value) return generate(feature.value);
+  if (
+    feature?.type === "FeatureRange"
+    && feature.left.type === "Identifier" && feature.left.name.toLowerCase() === "width"
+    && feature.leftComparison === ">=" && feature.right === null
+  ) {
+    return generate(feature.middle);
+  }
+  return undefined;
+}
+
+// The engine writes alias rules in theme order, and a later rule wins, so each width alias must be wider than
+// the one before it. Widths in different units can't be compared, because a rem or em width moves with the
+// browser's font size setting. So every width must be a number and one shared unit. 0 needs no unit. var()
+// doesn't work in a media query, so it fails the length check. Aliases that aren't widths skip these checks.
+function checkAliasWidths(aliases: ParsedAliasInput[]): ValidationError[] {
+  const errors: ValidationError[] = [];
+  let previous: { width: number; unit: string; source: string; widthText: string } | undefined;
+
+  for (const { value, source, atRule } of aliases) {
+    const widthText = atRule && aliasWidth(atRule);
+    if (widthText === undefined) continue;
+    const fail = (reason: string) => errors.push({ source, value, reason });
+    if (lexer.matchType("length", widthText).error) {
+      fail("A width must be a length, such as 900px or 40rem");
+      continue;
+    }
+    const match = /^(\d*\.?\d+)([a-z]*)$/i.exec(widthText);
     if (!match) {
-      errors.push({ source, property, value, reason: "A breakpoint must be a number and a unit, such as 900px, so the build can check the breakpoint order" });
+      fail("A width must be a number and a unit, such as 900px, so the build can check the width order");
       continue;
     }
     const width = Number(match[1]);
     const unit = width === 0 ? "" : match[2].toLowerCase();
     if (previous?.unit && unit && unit !== previous.unit) {
-      errors.push({ source, property, value, reason: `Every breakpoint must use the same unit, and ${previous.source} uses ${previous.unit}` });
+      fail(`Every width alias must use the same unit, and ${previous.source} uses ${previous.unit}`);
       continue;
     }
     if (previous && width <= previous.width) {
-      errors.push({ source, property, value, reason: `Breakpoints must go from narrowest to widest, and this one is not wider than ${previous.source} (${previous.value})` });
+      fail(`Width aliases must go from narrowest to widest, and this one is not wider than ${previous.source} (${previous.widthText})`);
       continue;
     }
-    previous = { width, unit: unit || (previous?.unit ?? ""), source, value };
+    previous = { width, unit: unit || (previous?.unit ?? ""), source, widthText };
   }
 
   return errors;
@@ -196,26 +264,25 @@ function declaredFamilies(fontFaces: FontFaceInput[]): Set<string> {
   ));
 }
 
-// Returns every error: declarations, then selectors, then keyframe stops, then media queries, then
-// breakpoint order, then font faces, then font stacks, each group in input order. Media queries must be in
-// theme order.
+// Returns every error: declarations, then selectors, then keyframe stops, then at-rule aliases, then font
+// faces, then font stacks, each group in input order. Aliases must be in theme order.
 export function validate(input: {
   declarations: Declaration[];
   selectors: SelectorInput[];
   keyframeStops?: SelectorInput[];
-  mediaQueries?: Declaration[];
+  atRuleAliases?: AtRuleAliasInput[];
   fontFaces?: FontFaceInput[];
   fontStacks?: Declaration[];
 }): ValidationError[] {
-  const mediaQueries = input.mediaQueries ?? [];
+  const atRuleAliases = (input.atRuleAliases ?? []).map((alias): ParsedAliasInput => ({ ...alias, ...parseAlias(alias.value) }));
   const fontFaces = input.fontFaces ?? [];
   const declared = declaredFamilies(fontFaces);
   return [
     ...input.declarations.map(checkDeclaration),
     ...input.selectors.map(checkSelector),
     ...(input.keyframeStops ?? []).map(checkKeyframeStop),
-    ...mediaQueries.map(checkMediaQuery),
-    ...checkMediaQueryOrder(mediaQueries),
+    ...atRuleAliases.flatMap(checkAtRuleAlias),
+    ...checkAliasWidths(atRuleAliases),
     ...fontFaces.flatMap(checkFontFace),
     ...(input.fontStacks ?? []).map(stack => checkFontStack(declared, stack)),
   ].filter((error): error is ValidationError => error !== undefined);

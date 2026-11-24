@@ -5,7 +5,7 @@ import type { BaseStyles, Keyframes, StyleObject } from "./types.js";
 import { buildShorthandTable, pickShorthands } from "./shorthands.js";
 import { colorVariableName } from "./utils.js";
 import { validate } from "./validator.js";
-import type { Declaration, FontFaceInput, SelectorInput, ValidationError } from "./validator.js";
+import type { AtRuleAliasInput, Declaration, FontFaceInput, SelectorInput, ValidationError } from "./validator.js";
 
 export type BuildInput = {
   // fontFaces become @font-face rules. The first name in each fontFamilies stack must be one of their
@@ -27,7 +27,7 @@ export type BuildInput = {
 // The table doesn't depend on the theme, so every engine shares one.
 const shorthandTable = buildShorthandTable();
 
-// One engine per theme object, so dev rebuilds don't rebuild the token and media query maps.
+// One engine per theme object, so dev rebuilds don't rebuild the token map and condition order.
 const engines = new WeakMap<EngineTheme, ReturnType<typeof createEngine>>();
 
 function engineFor(theme: EngineTheme): ReturnType<typeof createEngine> {
@@ -131,15 +131,41 @@ function serializeColorModes(colorModes: ColorModes | undefined): string {
   ]);
 }
 
-// Each breakpoint value becomes "@media (min-width: <value>)", as in buildMediaQueryMap in engine.ts.
-// The property name only labels the error message. They stay in theme order, so the validator can check
-// that they go from narrowest to widest.
-function mediaQueryDeclarations(mediaQueries: Record<string, string>): Declaration[] {
-  return Object.entries(mediaQueries).map(([key, value]) => ({
-    property: "min-width",
-    value,
-    source: `media query "${key}"`,
-  }));
+// The aliases stay in theme order, so the validator can check that the width aliases go from narrowest to widest.
+function atRuleAliasInputs(atRuleAliases: Record<string, string>): AtRuleAliasInput[] {
+  return Object.entries(atRuleAliases).map(([name, value]) => ({ name, value, source: `at-rule alias "${name}"` }));
+}
+
+// A key such as "@media (width >= 900px)" or "@media(width>=900px)": an at-rule name followed by its condition.
+const rawAtRuleKey = /^@[a-z-]+[\s(]/i;
+
+// Until the ADR in #117 decides how a nested alias sorts and names its class, nesting is an error.
+const nestedAliasesIssue = "https://github.com/SamuelEarl/backops-solidjs/issues/117";
+
+// The engine skips an "@" key that isn't an alias, so the build reports it here. The engine would throw on an
+// alias nested inside another alias, so that is reported here too, with both aliases.
+function styleKeyErrors(name: string, style: StyleObject, atRuleAliases: Record<string, string>): ValidationError[] {
+  const errors: ValidationError[] = [];
+  for (const [key, value] of Object.entries(style)) {
+    if (!key.startsWith("@")) continue;
+    if (!Object.hasOwn(atRuleAliases, key)) {
+      const source = `style "${name}"`;
+      const reason = rawAtRuleKey.test(key)
+        ? `A style can't use an at-rule as a key. Add an alias for it to atRuleAliases in theme.ts, such as "@md": "${key}", and use the alias`
+        : `"${key}" is not in atRuleAliases. Use one of ${Object.keys(atRuleAliases).join(", ")}, or add it to atRuleAliases in theme.ts`;
+      errors.push({ source, property: key, reason });
+      continue;
+    }
+    if (typeof value !== "object" || value === null) continue;
+    for (const nestedKey of Object.keys(value).filter(nested => nested.startsWith("@"))) {
+      errors.push({
+        source: `style "${name}" (${key})`,
+        property: nestedKey,
+        reason: `Nesting one alias inside another ("${key}" > "${nestedKey}") isn't supported yet. See ${nestedAliasesIssue}`,
+      });
+    }
+  }
+  return errors;
 }
 
 function styleDeclarations(styles: Record<string, StyleObject>, engine: ReturnType<typeof createEngine>): Declaration[] {
@@ -181,8 +207,9 @@ function formatErrors(errors: ValidationError[]): string {
 
 // Turns the theme, color modes, base styles, and style objects into the full stylesheet text.
 // It reads no files and imports no config, so tests can pass in a small theme.
-// It validates every declaration, base selector, keyframe stop, breakpoint value, font face descriptor, font
-// stack, and color token name and value after theme values resolve, and throws one error that lists every failure.
+// It validates every declaration, base selector, keyframe stop, at-rule alias, style "@" key, font face
+// descriptor, font stack, and color token name and value after theme values resolve, and throws one error that
+// lists every failure.
 // The @font-face rules come first, outside the layers. It writes each src url() as declared, and Vite resolves
 // package paths and the @ and ~ aliases when it processes the stylesheet.
 export function buildCSS({ theme, colorModes, base, styles }: BuildInput): string {
@@ -192,16 +219,23 @@ export function buildCSS({ theme, colorModes, base, styles }: BuildInput): strin
   const fontFaces = collectFontFaces(theme.fontFaces ?? []);
   const colorTokens = colorModeEntries(colorModes);
 
-  const errors = [...colorTokens.flatMap(([mode, tokens]) => colorTokenNameErrors(tokens, mode)), ...validate({
+  // A style with a bad "@" key is left out of the value checks, which would throw on a nested alias.
+  const styleEntries = Object.entries(styles).map(([name, style]) => ({ name, style, keyErrors: styleKeyErrors(name, style, theme.atRuleAliases) }));
+  const keyErrors = styleEntries.flatMap(entry => entry.keyErrors);
+  const checkedStyles = Object.fromEntries(
+    styleEntries.filter(entry => entry.keyErrors.length === 0).map(({ name, style }) => [name, style]),
+  );
+
+  const errors = [...colorTokens.flatMap(([mode, tokens]) => colorTokenNameErrors(tokens, mode)), ...keyErrors, ...validate({
     declarations: [
       ...colorTokens.flatMap(([mode, tokens]) => colorTokenDeclarations(tokens, mode)),
       ...baseDeclarations(baseRules),
       ...keyframeDeclarations(keyframes),
-      ...styleDeclarations(styles, engine),
+      ...styleDeclarations(checkedStyles, engine),
     ],
     selectors: baseRules.map(({ selector }) => ({ selector, source: baseSource(selector) })),
     keyframeStops: keyframeStops(keyframes),
-    mediaQueries: mediaQueryDeclarations(theme.mediaQueries),
+    atRuleAliases: atRuleAliasInputs(theme.atRuleAliases),
     fontFaces: fontFaceInputs(fontFaces),
     fontStacks: fontStackDeclarations(theme.fontFamilies ?? {}),
   })];

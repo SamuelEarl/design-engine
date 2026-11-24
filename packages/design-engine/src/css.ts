@@ -13,11 +13,11 @@ import type { ClassNames, StyleObject, StyleObjectFor } from "./types.js";
 // css() skips a falsy argument, so `condition && styles` works.
 type CSSArgument<Style = StyleObject> = Style | false | null | undefined;
 
-// The css() an app's barrel exports. Its style objects allow the "@" keys from the theme's media queries.
+// The css() an app's barrel exports. Its style objects allow the "@" keys from the theme's atRuleAliases.
 export type CSSFunction<Theme> = (...args: CSSArgument<StyleObjectFor<Theme>>[]) => ClassNames;
 
 export type CSSFunctionOptions = {
-  // The app's theme. Its media queries name the "@" keys.
+  // The app's theme. Its atRuleAliases name the "@" keys.
   theme: EngineTheme;
   // The shorthand table entries the merge uses to drop the longhands a shorthand covers.
   shorthands: ShorthandTable;

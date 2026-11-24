@@ -127,7 +127,7 @@ Each component's folder has a Markdown file with usage examples and its props:
 
 ## Styling with the Design Engine
 
-Components are styled with the app's own Design Engine, in `src/design-engine/`. See the [Design Engine README](../design-engine/README.md) for the full rules, including cascade layers and the order of pseudo-state and breakpoint rules.
+Components are styled with the app's own Design Engine, in `src/design-engine/`. See the [Design Engine README](../design-engine/README.md) for the full rules, including cascade layers and the order of pseudo-state and at-rule rules.
 
 Import `css` and the theme from `@/design-engine`. Since this is Solid, the attribute is `class`, not `className`.
 
@@ -160,15 +160,17 @@ css({
   ":disabled": elementStyles.disabledStyles,
 })
 
-// --------------------------------------------
-// Breakpoints (min-width, narrowest to widest):
-// --------------------------------------------
-// "@" keys come from mediaQueries in src/design-engine/styles/theme.ts: @sm, @md, @lg, @xl, @xxl.
+// ------------------------------------------------------------------
+// At-rule aliases (breakpoints go narrowest to widest, then the rest):
+// ------------------------------------------------------------------
+// "@" keys come from atRuleAliases in src/design-engine/styles/theme.ts: @sm, @md, @lg, @xl, @xxl,
+// @reducedMotion, @containerSm, @supportGrid. A later alias wins over an earlier one.
 // Write the small-screen value as a plain value, then override it at wider breakpoints.
 css({
   paddingInline: sizes[2],
   "@md": { paddingInline: sizes[4] },
   "@lg": { paddingInline: sizes[6] },
+  "@reducedMotion": { transition: "none" },
 })
 
 // ----------------

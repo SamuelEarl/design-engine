@@ -9,7 +9,12 @@ import { base as appBase } from "../templates/styles/base.js";
 const theme = {
   colors: { ink: "oklch(0.2 0 0)", paper: "oklch(0.98 0 0)" },
   sizes: { 1: "0.25rem", 2: "0.5rem" },
-  mediaQueries: { "@sm": "600px", "@md": "900px", "@lg": "1200px" },
+  atRuleAliases: {
+    "@sm": "@media (width >= 600px)",
+    "@md": "@media (width >= 900px)",
+    "@lg": "@media (width >= 1200px)",
+    "@reducedMotion": "@media (prefers-reduced-motion: reduce)",
+  },
   keyframes: {},
 };
 
@@ -45,17 +50,17 @@ describe("buildCSS", () => {
 
     expect(css).toContain(".color_ink{color:oklch(0.2 0 0)}");
     expect(css).toContain(".paddingInline_size-1{padding-inline:0.25rem}");
-    expect(css).toContain(".hover__color_paper:hover{color:oklch(0.98 0 0)}");
+    expect(css).toContain(".\\:hover__color_paper:hover{color:oklch(0.98 0 0)}");
   });
 
-  it("resolves breakpoint keys against the given theme's media queries", () => {
+  it("resolves alias keys to the at-rule the given theme's atRuleAliases maps them to", () => {
     const css = buildCSS({
       theme,
       base: {},
       styles: { card: { "@md": { paddingInline: theme.sizes[2] } } },
     });
 
-    expect(css).toContain("@media (min-width: 900px){.md__paddingInline_size-2{padding-inline:0.5rem}}");
+    expect(css).toContain("@media (width >= 900px){.\\@md__paddingInline_size-2{padding-inline:0.5rem}}");
   });
 
   describe("layers", () => {
@@ -100,10 +105,10 @@ describe("buildCSS", () => {
         "@layer atomic-classes{",
         ".color_paper{color:oklch(0.98 0 0)}",
         ".paddingInline_size-1{padding-inline:0.25rem}",
-        ".hover__color_ink:hover{color:oklch(0.2 0 0)}",
-        ".focus__color_paper:focus{color:oklch(0.98 0 0)}",
-        "@media (min-width: 900px){.md__paddingInline_size-2{padding-inline:0.5rem}}",
-        "@media (min-width: 900px){.md__paddingInline_size-1{padding-inline:0.25rem}}",
+        ".\\:hover__color_ink:hover{color:oklch(0.2 0 0)}",
+        ".\\:focus__color_paper:focus{color:oklch(0.98 0 0)}",
+        "@media (width >= 900px){.\\@md__paddingInline_size-2{padding-inline:0.5rem}}",
+        "@media (width >= 900px){.\\@md__paddingInline_size-1{padding-inline:0.25rem}}",
         "}",
       ].join("\n"));
     });
@@ -123,9 +128,29 @@ describe("buildCSS", () => {
       expect(css).toBe([
         "@layer reset, base, tokens, atomic-classes;",
         "@layer atomic-classes{",
-        "@media (min-width: 600px){.sm__color_ink{color:oklch(0.2 0 0)}}",
-        "@media (min-width: 900px){.md__paddingInline_size-1{padding-inline:0.25rem}}",
-        "@media (min-width: 1200px){.lg__color_paper{color:oklch(0.98 0 0)}}",
+        "@media (width >= 600px){.\\@sm__color_ink{color:oklch(0.2 0 0)}}",
+        "@media (width >= 900px){.\\@md__paddingInline_size-1{padding-inline:0.25rem}}",
+        "@media (width >= 1200px){.\\@lg__color_paper{color:oklch(0.98 0 0)}}",
+        "}",
+      ].join("\n"));
+    });
+
+    // A reduced-motion value must beat a breakpoint value, so it is listed after the breakpoints.
+    it("orders alias rules in atRuleAliases order, for aliases that aren't widths too", () => {
+      const css = buildCSS({
+        theme,
+        base: {},
+        styles: {
+          mark: { "@reducedMotion": { transform: "none" }, "@lg": { transform: "scale(1.2)" }, "@sm": { color: theme.colors.ink } },
+        },
+      });
+
+      expect(css).toBe([
+        "@layer reset, base, tokens, atomic-classes;",
+        "@layer atomic-classes{",
+        "@media (width >= 600px){.\\@sm__color_ink{color:oklch(0.2 0 0)}}",
+        String.raw`@media (width >= 1200px){.\@lg__transform_\[scale\(1\.2\)\]{transform:scale(1.2)}}`,
+        String.raw`@media (prefers-reduced-motion: reduce){.\@reducedMotion__transform_\[none\]{transform:none}}`,
         "}",
       ].join("\n"));
     });
@@ -143,9 +168,9 @@ describe("buildCSS", () => {
       expect(css).toBe([
         "@layer reset, base, tokens, atomic-classes;",
         "@layer atomic-classes{",
-        ".hover__color_paper:hover{color:oklch(0.98 0 0)}",
-        ".focus__color_ink:focus{color:oklch(0.2 0 0)}",
-        ".disabled__color_ink:disabled{color:oklch(0.2 0 0)}",
+        ".\\:hover__color_paper:hover{color:oklch(0.98 0 0)}",
+        ".\\:focus__color_ink:focus{color:oklch(0.2 0 0)}",
+        ".\\:disabled__color_ink:disabled{color:oklch(0.2 0 0)}",
         "}",
       ].join("\n"));
     });
@@ -192,11 +217,11 @@ describe("buildCSS", () => {
         expect(css).toBe([
           "@layer reset, base, tokens, atomic-classes;",
           "@layer atomic-classes{",
-          ".hover__margin_size-1:hover{margin:0.25rem}",
-          ".hover__marginInline_size-2:hover{margin-inline:0.5rem}",
-          ".disabled__marginTop_size-2:disabled{margin-top:0.5rem}",
-          "@media (min-width: 900px){.md__margin_size-1{margin:0.25rem}}",
-          "@media (min-width: 900px){.md__marginTop_size-2{margin-top:0.5rem}}",
+          ".\\:hover__margin_size-1:hover{margin:0.25rem}",
+          ".\\:hover__marginInline_size-2:hover{margin-inline:0.5rem}",
+          ".\\:disabled__marginTop_size-2:disabled{margin-top:0.5rem}",
+          "@media (width >= 900px){.\\@md__margin_size-1{margin:0.25rem}}",
+          "@media (width >= 900px){.\\@md__marginTop_size-2{margin-top:0.5rem}}",
           "}",
         ].join("\n"));
       });
@@ -215,8 +240,8 @@ describe("buildCSS", () => {
         expect(css).toBe([
           "@layer reset, base, tokens, atomic-classes;",
           "@layer atomic-classes{",
-          "@media (min-width: 600px){.sm__marginInlineStart_size-2{margin-inline-start:0.5rem}}",
-          String.raw`@media (min-width: 900px){.md__margin_\[0\]{margin:0}}`,
+          "@media (width >= 600px){.\\@sm__marginInlineStart_size-2{margin-inline-start:0.5rem}}",
+          String.raw`@media (width >= 900px){.\@md__margin_\[0\]{margin:0}}`,
           "}",
         ].join("\n"));
       });
@@ -234,8 +259,8 @@ describe("buildCSS", () => {
       expect(css).toBe([
         "@layer reset, base, tokens, atomic-classes;",
         "@layer atomic-classes{",
-        ".hover__color_ink:hover{color:oklch(0.2 0 0)}",
-        "@media (min-width: 900px){.md__color_paper{color:oklch(0.98 0 0)}}",
+        ".\\:hover__color_ink:hover{color:oklch(0.2 0 0)}",
+        "@media (width >= 900px){.\\@md__color_paper{color:oklch(0.98 0 0)}}",
         "}",
       ].join("\n"));
       expect(css.match(/@layer/g)).toHaveLength(2);
@@ -323,39 +348,115 @@ describe("buildCSS", () => {
       expect(message).toContain("\"150%\" is not a keyframe stop");
     });
 
-    it("fails on a malformed breakpoint value and names the breakpoint", () => {
+    // Before atRuleAliases, a breakpoint was only a width, and the engine wrapped it in a min-width query.
+    it("fails on an alias that is a width instead of a full at-rule, and suggests the at-rule", () => {
       const message = buildError({
-        theme: { ...theme, mediaQueries: { "@md": "900pxx", "@lg": "1200pxx" } },
+        theme: { ...theme, atRuleAliases: { ...theme.atRuleAliases, "@md": "900px" } },
+        base: {},
+        styles: {},
+      });
+
+      expect(message).toContain("design-engine: 1 CSS validation error");
+      expect(message).toContain("at-rule alias \"@md\": 900px");
+      expect(message).toContain("An alias must be a full at-rule, such as \"@media (width >= 900px)\"");
+    });
+
+    // Without this check the engine would drop the key and its styles with no error.
+    it("fails on an \"@\" key that isn't an alias, and names the style and the aliases", () => {
+      const message = buildError({ theme, base: {}, styles: { card: { "@tablet": { color: theme.colors.ink } } } });
+
+      expect(message).toContain("design-engine: 1 CSS validation error");
+      expect(message).toContain("style \"card\": @tablet\n    \"@tablet\" is not in atRuleAliases. Use one of @sm, @md, @lg, @reducedMotion, or add it to atRuleAliases in theme.ts");
+    });
+
+    it.each(["@media (width >= 900px)", "@media(width>=900px)"])("fails on the raw at-rule key %j, and says to add an alias", (key) => {
+      const message = buildError({ theme, base: {}, styles: { card: { [key]: { color: theme.colors.ink } } } });
+
+      expect(message).toContain(`style "card": ${key}\n    A style can't use an at-rule as a key. Add an alias for it to atRuleAliases in theme.ts, such as "@md": "${key}", and use the alias`);
+    });
+
+    it("fails on an alias nested inside another alias, names both aliases, and points to #117", () => {
+      const message = buildError({
+        theme,
+        base: {},
+        // @ts-expect-error The types reject a nested alias too. This checks the build error an untyped caller gets.
+        styles: { mark: { "@md": { color: theme.colors.ink, "@reducedMotion": { transform: "none" } } } },
+      });
+
+      expect(message).toContain("design-engine: 1 CSS validation error");
+      expect(message).toContain("style \"mark\" (@md): @reducedMotion\n    Nesting one alias inside another (\"@md\" > \"@reducedMotion\") isn't supported yet. See https://github.com/SamuelEarl/backops-solidjs/issues/117");
+    });
+
+    // @starting-style waits for the ADR (#117).
+    it("fails on an @starting-style alias, and points to #117", () => {
+      const message = buildError({ theme: { ...theme, atRuleAliases: { "@starting": "@starting-style" } }, base: {}, styles: {} });
+
+      expect(message).toContain("design-engine: 1 CSS validation error");
+      expect(message).toContain("at-rule alias \"@starting\": @starting-style\n    @starting-style aliases aren't supported yet. See https://github.com/SamuelEarl/backops-solidjs/issues/117");
+    });
+
+    it("fails on an alias that isn't an @media, @container or @supports at-rule, or has no condition", () => {
+      const message = buildError({
+        theme: { ...theme, atRuleAliases: { "@print": "@layer print", "@any": "@media" } },
         base: {},
         styles: {},
       });
 
       expect(message).toContain("design-engine: 2 CSS validation errors");
-      expect(message).toContain("media query \"@md\": min-width: 900pxx");
-      expect(message).toContain("media query \"@lg\": min-width: 1200pxx");
+      expect(message).toContain("at-rule alias \"@print\": @layer print\n    An alias must be an @media, @container or @supports at-rule");
+      expect(message).toContain("at-rule alias \"@any\": @media\n    An alias needs a condition, such as \"@media (width >= 768px)\"");
     });
 
-    it("fails on a breakpoint that isn't a length", () => {
+    // The name, "@" included, is the class-name prefix. A class name can't hold whitespace, and "_" would blur
+    // the "__" separator, so the name is letters and digits.
+    it.each(["md", "@my-alias", "@", "@md lg"])("fails on the alias name %j", (name) => {
       const message = buildError({
-        theme: { ...theme, mediaQueries: { "@md": "auto", "@lg": "50%" } },
+        theme: { ...theme, atRuleAliases: { [name]: "@media (width >= 900px)" } },
         base: {},
         styles: {},
       });
 
-      expect(message).toContain("media query \"@md\": min-width: auto");
-      expect(message).toContain("media query \"@lg\": min-width: 50%");
-      expect(message).toContain("A breakpoint must be a length");
+      expect(message).toContain(`at-rule alias "${name}"\n    An alias name must be "@" followed by letters and digits, such as "@md"`);
     });
 
-    it("fails on breakpoints that don't go from narrowest to widest and names the breakpoint", () => {
+    it("fails on width aliases that don't go from narrowest to widest, in min-width or range syntax", () => {
       const message = buildError({
-        theme: { ...theme, mediaQueries: { "@sm": "600px", "@md": "1200px", "@lg": "900px" } },
+        theme: {
+          ...theme,
+          atRuleAliases: { "@sm": "@media (min-width: 600px)", "@md": "@media (width >= 1200px)", "@lg": "@media (min-width: 900px)" },
+        },
         base: {},
         styles: {},
       });
 
-      expect(message).toContain("media query \"@lg\": min-width: 900px");
-      expect(message).toContain("not wider than media query \"@md\" (1200px)");
+      expect(message).toContain("design-engine: 1 CSS validation error");
+      expect(message).toContain("at-rule alias \"@lg\": @media (min-width: 900px)");
+      expect(message).toContain("not wider than at-rule alias \"@md\" (1200px)");
+    });
+
+    it("fails on a width alias whose width isn't a length", () => {
+      const message = buildError({
+        theme: { ...theme, atRuleAliases: { "@md": "@media (min-width: auto)" } },
+        base: {},
+        styles: {},
+      });
+
+      expect(message).toContain("at-rule alias \"@md\": @media (min-width: auto)");
+      expect(message).toContain("A width must be a length, such as 900px or 40rem");
+    });
+
+    // These aliases can go anywhere in atRuleAliases, because the build can't order them against the widths.
+    it("skips the width check for aliases that aren't one min-width or width >= condition", () => {
+      const aliases = {
+        ...theme.atRuleAliases,
+        "@narrow": "@media (max-width: 100px)",
+        "@narrowRange": "@media (width < 100px)",
+        "@hoverSm": "@media (width >= 100px) and (hover: hover)",
+        "@cardSm": "@container (width >= 100px)",
+        "@grid": "@supports (display: grid)",
+      };
+
+      expect(() => buildCSS({ theme: { ...theme, atRuleAliases: aliases }, base: {}, styles: {} })).not.toThrow();
     });
 
     it("catches a bad token value where a style uses it", () => {
@@ -536,7 +637,7 @@ describe("buildCSS", () => {
       });
 
       expect(css).toContain(".backgroundColor_canvasColor{background-color:var(--colors-canvasColor)}");
-      expect(css).toContain(".hover__color_inkColor:hover{color:var(--colors-inkColor)}");
+      expect(css).toContain(".\\:hover__color_inkColor:hover{color:var(--colors-inkColor)}");
     });
 
     it("writes no tokens block when no color modes are passed", () => {

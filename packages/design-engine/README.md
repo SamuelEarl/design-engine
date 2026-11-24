@@ -140,10 +140,10 @@ export default defineConfig({ designEngineDirectory: "src/design-engine" });
 ## Files
 
 - `css.ts` holds the `css()` function, which is the public API. It returns class names and writes no CSS. `createCSS(theme)` builds the app's `css()`, which reads the shorthand entries and, for the dev check, the class list from the `virtual:design-engine` module. The app's `index.ts` exports it as `css`
-- `engine.ts` — core class name and CSS generation logic; `createEngine(theme, shorthands)` binds class names and media queries to a theme, and uses the shorthand table to order rules
+- `engine.ts` — core class name and CSS generation logic; `createEngine(theme, shorthands)` binds class names and the at-rule aliases to a theme, and uses the shorthand table to order rules
 - `shorthands.ts` builds the shorthand table from the `computed` lists in `mdn-data`, plus hand-written entries for the logical longhands (`margin` covers `marginInline`) and reset-only longhands (`border` covers `borderImage`, and `font` covers `fontKerning`). It also fixes mdn-data's wrong entries for the logical border sides, and adds the longhands of `fontVariant`, `fontSynthesis`, and `whiteSpace`, which mdn-data doesn't list. `pickShorthands` keeps the entries for the shorthands the generated rules use. It runs only in Node, so mdn-data never reaches the browser bundle
-- `builder.ts` has `buildCSS({ theme, colorModes, base, styles })`, which returns the full generated CSS text and reads no files. `styles` is keyed by where each style came from, such as `src/design-engine/styles/elements.styles.ts#elementSizes.md`. It validates every declaration and base selector after theme values resolve, and every font face descriptor, font stack, and color token name and value. It writes the `@font-face` rules first, outside the layers. On failure it throws one error that lists every problem. `pnpm build` then fails, and `pnpm dev` shows the error in the terminal and in Vite's error overlay. `buildRuntimeData({ theme, styles })` returns the class list and the shorthand entries for the `virtual:design-engine` module
-- `validator.ts` — checks declarations with the css-tree lexer and selectors with the css-tree parser. It skips custom properties and values that use `var()`, which css-tree can't match. It also catches what css-tree lets through: `!important` (not supported), `var()` not written in lowercase, a selector list ending in a comma, a combinator with no selector on one side (`a > > b`), and keyframe stops other than `from`, `to`, or 0% to 100%. It checks `@font-face` descriptors with the css-tree lexer, requires `font-family` and `src`, and checks that the first name in each font stack is a declared font face or a generic family. Each theme breakpoint value must be a length, such as `900px` or `40rem`, because a media query rejects `auto` and percentages. The breakpoints must also use one unit and go from narrowest to widest, because breakpoint rules come out in theme order (see "Layers"). It runs only in Node, so css-tree never reaches the browser bundle
+- `builder.ts` has `buildCSS({ theme, colorModes, base, styles })`, which returns the full generated CSS text and reads no files. `styles` is keyed by where each style came from, such as `src/design-engine/styles/elements.styles.ts#elementSizes.md`. It validates every declaration and base selector after theme values resolve, every alias in `theme.atRuleAliases` and every `@` key in a style, and every font face descriptor, font stack, and color token name and value. It writes the `@font-face` rules first, outside the layers. On failure it throws one error that lists every problem. `pnpm build` then fails, and `pnpm dev` shows the error in the terminal and in Vite's error overlay. `buildRuntimeData({ theme, styles })` returns the class list and the shorthand entries for the `virtual:design-engine` module
+- `validator.ts` — checks declarations with the css-tree lexer and selectors with the css-tree parser. It skips custom properties and values that use `var()`, which css-tree can't match. It also catches what css-tree lets through: `!important` (not supported), `var()` not written in lowercase, a selector list ending in a comma, a combinator with no selector on one side (`a > > b`), and keyframe stops other than `from`, `to`, or 0% to 100%. It checks `@font-face` descriptors with the css-tree lexer, requires `font-family` and `src`, and checks that the first name in each font stack is a declared font face or a generic family. It checks each alias in `theme.atRuleAliases`: the name is `@` followed by letters and digits, and the value is one `@media`, `@container`, or `@supports` rule with a condition and no block, which css-tree parses. A width alias, an `@media` alias whose whole condition is `(min-width: X)` or `(width >= X)`, must use a length such as `900px` or `40rem`, because a media query rejects `auto` and percentages. The width aliases must also use one unit and go from narrowest to widest, because at-rule rules come out in alias order (see "Layers"). Other aliases skip the width check. It runs only in Node, so css-tree never reaches the browser bundle
 - `scanner.ts` reads every `css()` call and `cssOverrides` attribute in a source file with the TypeScript compiler, and returns the styles they can pass with their line and column, or errors. It runs only in Node (see [Inline styles](#inline-styles))
 - `styles/elements.styles.ts` holds the shared element styles: `disabledStyles`, `fieldStyles`, `checkableStyles`, `buttonSizes`, `fieldSizes`, and `widthStyles`. It is a style module (see [Style modules](#style-modules))
 - `styles/base.ts` exports `base`, the selector styles for elements such as `body`, headings, lists, and tables
@@ -202,12 +202,12 @@ css({ backgroundColor: colors.canvasBackgroundColor, paddingInline: sizes[3] })
 
 A rule in a later layer beats a rule in an earlier layer, whatever their specificity. So a base selector such as `tbody tr:last-child` can't beat an atomic class. Unlayered CSS beats all layered CSS, so every stylesheet the app loads must go in a layer.
 
-Inside `atomic-classes` the rules come in three fixed groups: plain rules, then pseudo-state rules, then breakpoint rules. The groups are not sub-layers. Inside one layer the browser compares specificity before source order. `.hover__color_blue:hover` has higher specificity than `.md__color_green`, so a hover style still wins at every screen size. A breakpoint rule and a plain rule have the same specificity, so the breakpoint rule wins when its media query matches because it comes later.
+Inside `atomic-classes` the rules come in three fixed groups: plain rules, then pseudo-state rules, then at-rule rules (the `@` keys from `theme.atRuleAliases`). The groups are not sub-layers. Inside one layer the browser compares specificity before source order. `.\:hover__color_blue:hover` has higher specificity than `.\@md__color_green`, so a hover style still wins at every screen size. An at-rule rule and a plain rule have the same specificity, so the at-rule rule wins when its condition matches because it comes later.
 
 Rules inside one group also have the same specificity, so the engine sorts each group by condition. It doesn't use the order in which styles first used a class, because that depends on files unrelated to the element.
 
 - Pseudo-state rules for the keys in `pseudoSelectors` in `mappings.ts` come last, in its order: hover, focus, focus-visible, active, disabled, placeholder. A disabled button still matches `:hover`, so the disabled rule comes after the hover rule and wins. Rules for any other pseudo-state, such as `:last-child`, come before them in the order they were first seen, so a hover style still wins over a `:last-child` style.
-- Breakpoint rules follow the order of `theme.mediaQueries`. Every breakpoint is a `min-width` query, so a wider breakpoint comes later and wins on wide screens. The build fails if the theme's breakpoints don't go from narrowest to widest, or if they mix units. A `rem` breakpoint moves with the browser's font size setting, so it can't be ordered against a `px` one.
+- At-rule rules follow the order of `theme.atRuleAliases`, so a later alias wins over an earlier one for the same property. The breakpoints are `width >=` queries, so a wider breakpoint comes later and wins on wide screens. The build fails if the width aliases don't go from narrowest to widest, or if they mix units. A `rem` breakpoint moves with the browser's font size setting, so it can't be ordered against a `px` one. `@reducedMotion` comes after the breakpoints, so a reduced-motion value wins at every screen size. See [Editing `atRuleAliases`](#editing-atrulealiases).
 - Within one condition, a shorthand comes before the shorthands and longhands it covers: `margin`, then `marginInline`, then `marginInlineStart`, and `border` before `borderColor`. See [Shorthands and longhands](#shorthands-and-longhands).
 - Other rules with the same condition keep the order in which they were first seen.
 
@@ -291,8 +291,8 @@ This table shows the merge for `<Button variant="primary" hollow cssOverrides={{
 | `backgroundColor` | | primaryFillColor | transparent | | `backgroundColor_[transparent]` |
 | `color` | | primaryTextColor | primaryFillColor | tertiaryFillColor | `color_tertiaryFillColor` |
 | `outlineColor` | transparent | | | | `outlineColor_[transparent]` |
-| `hover:outlineColor` | | primaryFillColor | | tertiaryFillColor | `hover__outlineColor_tertiaryFillColor` |
-| `focus-visible:outlineColor` | | primaryFillColor | | | `focus-visible__outlineColor_primaryFillColor` |
+| `hover:outlineColor` | | primaryFillColor | | tertiaryFillColor | `:hover__outlineColor_tertiaryFillColor` |
+| `focus-visible:outlineColor` | | primaryFillColor | | | `:focus-visible__outlineColor_primaryFillColor` |
 
 The class names use the color token names, because `theme.colors.tertiaryFillColor` is `var(--colors-tertiaryFillColor)`. `transparent` is not a token, so its class name wraps the raw value in brackets.
 
@@ -345,11 +345,11 @@ css({ borderTop: "1px solid red" }, { borderColor: "blue" })
 
 Don't set two of these shorthands on one element. Set a longhand instead, such as `borderTopColor: "blue"`, which comes after `borderTop` in the stylesheet and always wins.
 
-The loading button is the real case. `btnBaseStyles` sets `":disabled"` to the disabled styles, which include `backgroundColor`. `loadingStyles` comes later and sets `background` under `":disabled"` to a gradient. The `background` shorthand drops the `":disabled"` `backgroundColor`, so a loading button gets `disabled__background_[...]` and no `disabled__backgroundColor_*` class. The gradient doesn't depend on which rule comes first.
+The loading button is the real case. `btnBaseStyles` sets `":disabled"` to the disabled styles, which include `backgroundColor`. `loadingStyles` comes later and sets `background` under `":disabled"` to a gradient. The `background` shorthand drops the `":disabled"` `backgroundColor`, so a loading button gets `:disabled__background_[...]` and no `:disabled__backgroundColor_*` class. The gradient doesn't depend on which rule comes first.
 
 ### Breakpoints beat plain overrides
 
-Atomic classes are in the `atomic-classes` layer, above the base styles, so a base selector such as `tbody tr:last-child` can't beat a class. Breakpoint rules always come after plain rules (see [Layers](#layers)). So a parent's plain `width` in `cssOverrides` doesn't beat a component's `@md` width on screens where `@md` matches. To override it, the parent sets `@md` too:
+Atomic classes are in the `atomic-classes` layer, above the base styles, so a base selector such as `tbody tr:last-child` can't beat a class. Breakpoint rules, like every at-rule rule, always come after plain rules (see [Layers](#layers)). So a parent's plain `width` in `cssOverrides` doesn't beat a component's `@md` width on screens where `@md` matches. To override it, the parent sets `@md` too:
 
 ```tsx
 <Button variant="primary" cssOverrides={{ width: "auto", "@md": { width: "auto" } }}>Save</Button>
@@ -589,9 +589,9 @@ A nested object as a value, such as `padding: { v: "1rem", h: "2rem" }`, is not 
 
 `paddingInline` and `marginInline` follow writing direction. In left-to-right text, inline start is the left side and inline end is the right side. In right-to-left text they swap.
 
-### With pseudo-states and breakpoints
+### With pseudo-states and at-rule aliases
 
-Default-state styles are top-level keys of the object. The engine reads any `:`-prefixed key as a pseudo-state and any `@`-prefixed key as a breakpoint. Every other key is a CSS property.
+Default-state styles are top-level keys of the object. The engine reads any `:`-prefixed key as a pseudo-state and any `@`-prefixed key as an alias from `theme.atRuleAliases`, such as a breakpoint. Every other key is a CSS property.
 
 ```ts
 import { fieldStyles } from "@/design-engine/styles/elements.styles";
@@ -635,16 +635,16 @@ A compound key isn't in `pseudoSelectors`, so its rules come out with the other 
 "::placeholder"
 ```
 
-The class name for a pseudo-state property gets the key without its colons as a prefix, separated by `__`:
+The class name for a pseudo-state property gets the key, colons included, as a prefix, separated by `__`:
 
 ```
-":hover": { outlineWidth: "1px" }  →  hover__outlineWidth_1px
+":hover": { outlineWidth: "4px" }  →  :hover__outlineWidth_[4px]
 ```
 
 A class name can't contain whitespace, so the engine replaces each run of whitespace in the key with a dash, as it does in a value:
 
 ```
-":nth-child(2n + 1)": { color: "red" }  →  nth-child(2n-+-1)__color_[red]
+":nth-child(2n + 1)": { color: "red" }  →  :nth-child(2n-+-1)__color_[red]
 ```
 
 Two keys that differ only in whitespace and dashes, such as `":has(.a .b)"` and `":has(.a-.b)"`, would make the same class name for the same property and value. The build fails in that case and names both keys.
@@ -652,7 +652,99 @@ Two keys that differ only in whitespace and dashes, such as `":has(.a .b)"` and 
 The injected CSS rule:
 
 ```css
-.hover__outlineWidth_1px:hover { outline-width: 1px }
+.\:hover__outlineWidth_\[4px\]:hover { outline-width: 4px }
+```
+
+## Editing `atRuleAliases`
+
+`theme.atRuleAliases` in your app's `styles/theme.ts` maps each `@` key a style can use to a full at-rule:
+
+```ts
+export const atRuleAliases = {
+  // Breakpoints
+  "@sm": "@media (width >= 640px)",
+  "@md": "@media (width >= 768px)",
+  "@lg": "@media (width >= 1024px)",
+  "@xl": "@media (width >= 1280px)",
+  "@xxl": "@media (width >= 1536px)",
+  // Reduced Motion
+  "@reducedMotion": "@media (prefers-reduced-motion: reduce)",
+  // Containers
+  "@containerSm": "@container (width >= 400px)",
+  // Supports
+  "@supportGrid": "@supports (display: grid)",
+};
+```
+
+```ts
+css({
+  transition: theme.transitions.transform,
+  "@md": { paddingInline: sizes[6] },
+  "@reducedMotion": { transition: "none" },
+})
+// → @media (width >= 768px) { .\@md__paddingInline_size-6 { padding-inline: 1.5rem } }
+// → @media (prefers-reduced-motion: reduce) { .\@reducedMotion__transition_\[none\] { transition: none } }
+```
+
+- **You can change the aliases any time.** Add, rename, reorder or remove one, and `css()` and `cssOverrides` follow without engine changes. The allowed `@` keys come from `typeof theme`, and saving `theme.ts` rebuilds the generated CSS in dev.
+- **Aliases are fixed at build time.** All CSS is generated at build time, so aliases can't be added or computed while the app runs.
+- **Edit your app's own copy** of `theme.ts`, not the template in the package. The template is only what `design-engine init` copies into a new app.
+- **Don't annotate the object** as `Record<string, string>`. The types read alias names from the object's literal keys. With that annotation, every `@` key passes the type check, and only the build catches an unknown one.
+- **Order matters.** Rules sort in alias order, so a later alias wins over an earlier one for the same property. Moving any alias, not just a breakpoint, can change which style wins. See [Layers](#layers).
+- **Width aliases must go from narrow to wide in one unit**, or the build fails. A width alias is an `@media` alias whose whole condition is `(min-width: X)` or `(width >= X)`. Other aliases (reduced motion, `@container`, `@supports`, `max-width`, combined queries, …) skip this check and can go anywhere.
+- **Renaming or removing an alias breaks every style that uses it.** You get a type error and a build error at each use. Renaming also changes class names, because the alias, `@` included, is the class-name prefix.
+
+An alias name is `@` followed by letters and digits, such as `@md` or `@reducedMotion`. Its value is one `@media`, `@container`, or `@supports` rule with a condition and no block. The build fails on anything else, such as an old breakpoint value like `"768px"`, and suggests the at-rule to write instead. `@starting-style` aliases aren't supported yet (see [#117](https://github.com/SamuelEarl/backops-solidjs/issues/117)).
+
+A style uses one alias per key. A raw at-rule key such as `"@media (width >= 768px)"` fails the types and the build: add an alias for it instead. An alias nested inside another alias, such as `"@md": { "@reducedMotion": { … } }`, also fails both, because how nested aliases sort isn't decided yet (see [#117](https://github.com/SamuelEarl/backops-solidjs/issues/117)).
+
+### Using a `@container` alias
+
+A `@container` alias such as `"@containerSm": "@container (width >= 400px)"` checks the width of a container, not the width of the screen. A container is an ancestor element that has `container-type` set. The browser finds the nearest ancestor that is a container and checks its width. An element can't be its own container, so the `container-type` goes on a parent or another ancestor, never on the element that uses `"@containerSm"`.
+
+**If no ancestor has `container-type`, the `"@containerSm"` styles never apply.** Nothing tells you about it: the types and the build pass, the rule is in the generated CSS, and the browser shows no error. The build can't check this, because it can't know which elements will be ancestors of which on the page.
+
+To use a `@container` alias:
+
+1. Pick the element whose width should decide the layout, such as a product card's wrapper or a sidebar.
+2. Give that element `containerType: "inline-size"` in its style. `inline-size` measures the width (in a left-to-right or right-to-left language) and leaves the height to the content, which is what you want almost every time. Don't use `"size"` unless the element has a fixed height: it also contains the height, so an element with no set height collapses to zero height.
+3. Use the alias in the style of an element inside it.
+
+```ts
+// The wrapper is the container. Its width, not the screen's, decides the card's layout.
+const productGridItemStyles = {
+  containerType: "inline-size",
+} satisfies StyleObject;
+
+// The card is inside the wrapper, so "@containerSm" checks the wrapper's width.
+const productCardStyles = {
+  display: "flex",
+  flexDirection: "column",
+  gap: sizes[2],
+  "@containerSm": { flexDirection: "row", gap: sizes[4] },
+} satisfies StyleObject;
+```
+
+```tsx
+<li class={css(productGridItemStyles)}>
+  <article class={css(productCardStyles)}>Trail Running Shoes</article>
+</li>
+```
+
+When the `<li>` is 400px wide or wider, the card puts its image and text side by side, even on a narrow screen with a wide grid column. When the `<li>` is narrower, the card stacks, even on a wide screen with a narrow column.
+
+To check that it works, open the browser's dev tools, select the element that uses the alias, and widen and narrow its container. If the `@container` styles never apply at any width, no ancestor is a container. In Chrome, an element with `container-type` has a `container` badge in the Elements panel, so you can see which ancestor (if any) is the container.
+
+A container alias can also name a container, such as `"@sidebarWide": "@container sidebar (width >= 400px)"`. It then checks only the nearest ancestor with `containerName: "sidebar"` (and a `containerType`), and skips other containers in between. Use a name when containers are nested and the nearest one isn't the one you mean.
+
+Width aliases must go from narrow to wide (see the list above), but `@container` aliases skip that check. If you add more than one `@container` alias, put them from narrowest to widest yourself, because a later alias wins over an earlier one.
+
+### Checking an alias in JavaScript
+
+A JavaScript check of the same condition, such as `window.matchMedia`, takes the query without `@media`:
+
+```ts
+const isDesktop = window.matchMedia(theme.atRuleAliases["@xl"].replace(/^@media\s+/, "")).matches;
 ```
 
 ## Style types
@@ -662,7 +754,7 @@ The injected CSS rule:
 | Type | Used by | Accepts |
 | ---- | ------- | ------- |
 | `CSSProperties` | every type below | standard CSS properties with string values |
-| `StyleObject` | `css()`, `cssOverrides`, style modules | `CSSProperties`, plus standard `:` pseudo-state keys, a pseudo-class followed by a pseudo-element, and the `@` keys in `theme.mediaQueries` |
+| `StyleObject` | `css()`, `cssOverrides`, style modules | `CSSProperties`, plus standard `:` pseudo-state keys, a pseudo-class followed by a pseudo-element, and the `@` keys in `theme.atRuleAliases` |
 | `BaseStyles` | `base.ts` | CSS selectors mapped to `CSSProperties`, plus nested selector keys that contain `&` |
 | `Keyframes` | `theme.keyframes` | animation names mapped to stops (`from`, `to`, `50%`, `0%, 100%`), and each stop to `CSSProperties`. Other stop names fail the typecheck. |
 | `ClassNames` | the return value of `css()` | a branded string. A plain string isn't assignable to it. |
@@ -675,8 +767,12 @@ css({ backgroundColor: theme.borders })                 // object value
 css({ backgroundColor: colors.zinc[100] })              // raw palette color; use a color token
 css({ fontWeight: 600 })                                // number value; write "600"
 css({ ":hovr": { color: colors.textColor } })           // unknown pseudo-state
-css({ "@tablet": { color: colors.textColor } })         // unknown breakpoint
+css({ "@tablet": { color: colors.textColor } })         // not in atRuleAliases
+css({ "@media (width >= 768px)": { color: colors.textColor } }) // raw at-rule; use an alias
+css({ "@md": { "@reducedMotion": { color: colors.textColor } } }) // alias nested inside an alias
 ```
+
+The build fails on the same three mistakes and names the style, so a style the types don't check is still caught.
 
 TypeScript checks unknown keys only in an object literal written where the type is expected. A style object declared in a `const` and passed to `css()` later can skip that check. TypeScript still rejects the object if none of its keys are CSS properties, but `{ color, backgroundColr }` passes. Add `satisfies` to the declaration:
 
@@ -826,8 +922,10 @@ The property key and value are separated by a single underscore.
 
 **Variants**
 
-- Pseudo-state classes are prefixed with the key without its colons and a double underscore: `hover__`, `focus-visible__`, `placeholder__`.
-- Responsive classes (media queries) are prefixed with the breakpoint name and a double underscore: `md__`, `lg__`.
+- Pseudo-state classes are prefixed with the key, colons included, and a double underscore: `:hover__`, `:focus-visible__`, `::placeholder__`, `:checked::before__`.
+- At-rule classes are prefixed with the alias name, `@` included, and a double underscore: `@md__`, `@lg__`, `@reducedMotion__`.
+- The prefix keeps the `:` or `@` so that no two keys can make the same class. `":hover"` and an alias named `"@hover"` make `:hover__…` and `@hover__…`, and `":before"` and `"::before"` make `:before__…` and `::before__…`. The prefix also matches the key you wrote, so a class in dev tools shows which key it came from.
+- `:`, `@`, `(`, `[` and the like are valid in an HTML `class` attribute. In the generated CSS the engine escapes them with a backslash, so the selector for `:hover__outlineWidth_[4px]` is `.\:hover__outlineWidth_\[4px\]:hover`: the escaped `\:`, `\[` and `\]` are part of the class name, and the plain `:hover` at the end is the pseudo-class. If your own JavaScript looks up one of these classes with `querySelector`, escape it with `CSS.escape()` first.
 
 Examples from the project:
 
@@ -840,8 +938,9 @@ Examples from the project:
 | `paddingBlock: theme.sizes[1], paddingInline: theme.sizes[3]` | `paddingBlock_size-1 paddingInline_size-3` |
 | `paddingTop: sizes[1], paddingLeft: sizes[3]` | `paddingTop_size-1 paddingLeft_size-3` |
 | `` padding: `${theme.sizes[1]} ${theme.sizes[3]}` `` | `padding_[0.25rem-0.75rem]` |
-| `":hover": { outlineWidth: "1px" }` | `hover__outlineWidth_borders-borderWidth` |
-| `":focus-visible": { backgroundColor: "transparent" }` | `focus-visible__backgroundColor_[transparent]` |
+| `":hover": { outlineWidth: "1px" }` | `:hover__outlineWidth_borders-borderWidth` |
+| `":focus-visible": { backgroundColor: "transparent" }` | `:focus-visible__backgroundColor_[transparent]` |
+| `"@md": { paddingInline: sizes[6] }` | `@md__paddingInline_size-6` |
 
 *NOTE: The `tokenMap` uses first-write-wins, so `"1px"` enters the map via `borders.borderWidth` before `outlines.outlineWidth` is processed. Writing `outlineWidth: "1px"` and `outlineWidth: theme.outlines.outlineWidth` both produce `outlineWidth_borders-borderWidth` — same value, same class name.* 
 

@@ -50,7 +50,7 @@ const appFiles = {
     "export const theme = {",
     "  colors: colorVariables(light),",
     "  sizes: { 3: \"13px\" },",
-    "  mediaQueries: { \"@md\": \"768px\" },",
+    "  atRuleAliases: { \"@md\": \"@media (width >= 768px)\" },",
     "  keyframes: {},",
     "};",
     "",
