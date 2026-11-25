@@ -2,11 +2,15 @@
 
 ## Status
 
-proposed (verdict checkpoint, #117). Every decision below is a draft with a recommendation. The maintainer approves or changes each one, and the status becomes `accepted` once they have.
+accepted (verdict checkpoint, #117). The maintainer approved or changed every draft decision. Each section below states the decision. Where it differs from the draft recommendation, the section says so. The verdict tables in section 12 record each answer.
 
 ## Context and decision
 
-The Design Engine (`packages/design-engine`) writes one atomic class per property and condition. Its condition keys were bare (`":hover"`, `":checked::before"`) and one level deep, and its breakpoints were plain widths in `theme.mediaQueries`. PRD #110 plans three changes: `atRuleAliases` in place of `mediaQueries` (#116, done), native `&` nesting (#118), and one issue per approved "add" from an audit against native CSS, StyleX and Panda CSS.
+The Design Engine (`packages/design-engine`) writes one atomic class per property and condition. Its condition keys were bare (`":hover"`, `":checked::before"`) and one level deep, and its breakpoints were plain widths in `theme.mediaQueries`. PRD #110 plans three changes:
+
+- `atRuleAliases` in place of `mediaQueries` (#116, done);
+- native `&` nesting (#118);
+- one issue per approved "add" from an audit against native CSS, StyleX and Panda CSS.
 
 The evidence is in [`FINDINGS.md`](../feature-requests/design-engine-audit/FINDINGS.md):
 
@@ -18,11 +22,13 @@ The evidence is in [`FINDINGS.md`](../feature-requests/design-engine-audit/FINDI
 
 "FINDINGS" below means that file, and "build N" means its scratchpad build N.
 
-Each section gives the decision, the options, the evidence and a **recommendation**. Sections 1–3, 5 and 8 restate what PRD #110 already decided, so the maintainer confirms them; §2 (Q4), §3 (the pseudo-element narrowing) and §8 (Q6) also each carry one open choice. Sections 4, 6, 7, 9 and 10 are open choices.
+Sections 1–3, 5 and 9 confirm what PRD #110 already decided. Sections 4, 6, 7, 8, 10 and 11 were open choices.
 
 ### 1. Condition syntax
 
-**Decision (from #110):** conditions are native CSS nesting with `&`, at any depth. The flat form (`"&:hover:not(:disabled)"`) and the nested form (`"&:hover": { "&:not(:disabled)": … }`) mean the same thing and make the same class (PRD stories 1–9). An ancestor, child or sibling condition is a plain selector with `&` in it (`"label:hover &"`, `"& > li"`), and needs no special API.
+**Decision (from #110, confirmed):** conditions use native CSS nesting with `&`, at any depth.
+- The flat form (`"&:hover:not(:disabled)"`) and the nested form (`"&:hover": { "&:not(:disabled)": … }`) mean the same thing and make the same class (PRD stories 1–9).
+- An ancestor, child or sibling condition is a plain selector with `&` in it (`"label:hover &"`, `"& > li"`). It needs no special API.
 
 Rejected:
 
@@ -30,30 +36,30 @@ Rejected:
 - **Nested objects without `&`** (StyleX's nested condition values, Panda's `_hover: { _focus: … }`). That isn't native CSS, and a developer can't tell a descendant from a compound condition.
 - **Named ancestor and sibling APIs** (Panda's `_group*` / `_peer*`, StyleX's `stylex.when.*` with markers). FINDINGS, "Ancestor and sibling conditions": skip. `&` selectors cover them with no new API.
 
-**A selector-list parent.** When a base style's parent is a selector list, the engine resolves `&` as `:is(<list>)`, as native nesting does. Today it pastes the text, so `"h1, h2": { "& span": … }` gives `h1, h2 span`, which is wrong (build 22; FINDINGS, Nesting row). #118 fixes this.
-
-**Recommendation:** confirm.
+**A selector-list parent.** When a base style's parent is a selector list, the engine resolves `&` as `:is(<list>)`, as native nesting does. Today it pastes the text, so `"h1, h2": { "& span": … }` gives `h1, h2 span`, which also matches every `h1` (build 22; FINDINGS, Nesting row). #118 fixes it to give `:is(h1, h2) span`. This affects base styles only: an atomic class's parent is always one class.
 
 ### 2. Base-style syntax
 
-**Decision (from #110):** base styles keep `&` nesting, so atomic and base styles share one syntax (PRD story 16). The base-styles template needs no migration (build 20, 21).
+**Decision (from #110, confirmed):** base styles keep `&` nesting, so atomic and base styles share one syntax (PRD story 16). The base-styles template needs no migration (builds 20, 21).
 
-**Open question: should base styles accept alias keys?** (FINDINGS, "Alias nesting notes", open question 4.) Today `theme.base` allows only `&` nesting (`engine.ts:304-336`), so a global reduced-motion or print rule is written by hand in CSS.
+**Aliases in base styles** (FINDINGS, "Alias nesting notes", open question 4). Today `theme.base` allows only `&` nesting (`engine.ts:304-336`), so a global reduced-motion or print rule is written by hand in CSS.
 
 | Option | For | Against |
 |---|---|---|
-| **Accept aliases in base styles** | Global reduced-motion and print rules use the same named conditions as components. Raw at-rules stay out of styles. | Not in the PRD. A new base-rule order (alias rules after plain base rules) and new tests. |
+| **Accept aliases in base styles** (chosen) | Global reduced-motion and print rules use the same named conditions as components. Raw at-rules stay out of styles. | Not in the PRD. A new base-rule order (alias rules after plain base rules) and new tests. |
 | Keep base styles at-rule free | No new work. | Global at-rule CSS stays hand-written in the app's own CSS file. |
 
-**Recommendation:** accept aliases in base styles, as an "add" issue of its own after #118, because it takes the same alias resolution #118 builds. Not urgent: no base style needs it today.
+**Decision:** accept aliases in base styles, as an "add" issue of its own after #118, because it uses the same alias resolution #118 builds. It isn't urgent, since no base style needs it today.
 
 ### 3. Bare-key error
 
-**Decision (from #110):** a bare `:` / `::` key fails the type check and the build, with a message to write `"&:hover"` (or `"& :hover"` for a descendant) (PRD story 11). A **selector** condition nested inside a pseudo-element (`"&::before": { "&:hover": … }`) fails the build, because it matches nothing (PRD story 12). Panda documents the same rule ("Conditional Styles > Pseudo Elements > Notes").
+**Decision (from #110, confirmed):**
+- A bare `:` / `::` key fails the type check and the build. The message says to write `"&:hover"`, or `"& :hover"` for a descendant (PRD story 11).
+- **Any key nested inside a pseudo-element fails the build, aliases included** (PRD story 12). A selector condition (`"&::before": { "&:hover": … }`) matches nothing. An at-rule nested in a pseudo-element (`"&::placeholder": { "@md": … }`) is ignored by native CSS (MDN, "& nesting selector > Cannot represent pseudo-elements").
+- The alias error says to write `"@md": { "&::placeholder": … }` instead.
+- Panda documents the same rule for selectors ("Conditional Styles > Pseudo Elements > Notes").
 
-**Proposed narrowing** (FINDINGS, "Alias nesting notes", "Pseudo-elements end the chain"): apply the pseudo-element error to selector conditions only, and allow an **alias** inside a pseudo-element key (`"&::placeholder": { "@md": … }`). The at-rule wraps the rule, so the CSS is valid and matches. Without the narrowing, the developer writes `"@md": { "&::placeholder": … }` instead, which gives the same CSS.
-
-**Recommendation:** confirm, with the narrowing.
+**Changed from the draft:** the draft proposed allowing an alias inside a pseudo-element key (FINDINGS, "Pseudo-elements end the chain"). That key order would do nothing in a real stylesheet, so the narrowing was dropped and the FINDINGS note is corrected.
 
 ### 4. Key typing
 
@@ -80,26 +86,72 @@ Evidence:
 - Option 2's completion costs about 13–17 ms more, and it is the only option that lists pseudo-classes at all.
 - Neither option catches a typo in the types. In both, the build-time unknown-pseudo check (PRD story 13) is the guard, and Option 2 only adds discovery. Functional pseudos and chains are patterns, so neither option lists them.
 
-**Recommendation: Option 2**, in its own mapped type. Developers can find `&:` keys in the editor (PRD story 14) for less than 1% more type work and a completion delay no one would notice. #118 must keep a type test that `"&:hover"` is offered, so a later refactor can't merge the two mapped types and silently lose autocomplete.
+**Decision: Option 2**, in its own mapped type. Developers can find `&:` keys in the editor (PRD story 14) for less than 1% more type work, and the completion delay is too small to notice. #118 must keep a type test that `"&:hover"` is offered, so a later refactor can't merge the two mapped types and silently lose autocomplete.
 
 ### 5. Merge resolution
 
-**Decision (from #110):** `mergeStyles` first resolves every key path to its full selector inside its at-rules, then merges per resolved selector, at-rules and property. The last argument wins, and the flat and nested forms of one condition override each other and share one class (PRD stories 5, 9, 29, 30). `cssOverrides` keep working as today.
+**Decision (from #110, confirmed):** `mergeStyles` first resolves every key path to its full selector inside its at-rules. It then merges per resolved selector, at-rules and property.
+- The last argument wins.
+- The flat and nested forms of one condition override each other and share one class (PRD stories 5, 9, 29, 30).
+- `cssOverrides` keep working as today.
 
-Two consequences follow from sections 9 and 6:
+What follows from sections 7, 8 and 10:
 
-- Stacked aliases resolve with their at-rules in `atRuleAliases` order, so `"@md": { "@reducedMotion": … }` and `"@reducedMotion": { "@md": … }` merge as one key (section 9).
-- `"&:hover:focus"` and `"&:focus:hover"` resolve to two different selectors, so they don't merge (section 6).
+- **Stacked aliases keep the order written** (section 10). So `"@md": { "@reducedMotion": … }` and `"@reducedMotion": { "@md": … }` are two keys and two classes, and neither overrides the other. They also sort differently.
+- **An alias's place next to a selector isn't part of the key.** `"@md": { "&:hover": … }` and `"&:hover": { "@md": … }` resolve to the same selector and at-rule, so they merge as one key. The class takes the winning argument's form (section 8).
+- **The same pseudos in two orders don't merge.** `"&:hover:focus"` and `"&:focus:hover"` resolve to two different selectors (section 7).
+- **Merging is per selector.** A conditional `css()` argument such as `isDisabled && { color: "gray" }` overrides only the plain `color`. It doesn't remove a `&:hover` rule from an earlier argument, unlike StyleX, where a later value replaces the whole property. To drop the hover style, write `!isDisabled && { "&:hover": … }`. The README and #118 add this note.
 
-**Recommendation:** confirm.
+### 6. Pseudo-state order
 
-### 6. Rule order for chains
+The browser compares specificity before order, so the engine's sort only decides **ties**: two rules with the same specificity for the same property (FINDINGS, "Ordering notes for the ADR", finding 1). Today pseudo rules follow a six-item list (`mappings.ts:5-12`: `:hover`, `:focus`, `:focus-visible`, `:active`, `:disabled`, `::placeholder`). An unlisted pseudo sorts before the listed ones.
 
-The browser compares specificity before order, so the engine's sort only decides **ties** (FINDINGS, "Ordering notes for the ADR", finding 1). Today pseudo rules follow the pseudo-selector list (`mappings.ts:5-12`). An unlisted key, which includes every chain, sorts first, and ties keep the order the files were read in (build 12).
+The scratchpad builds (FINDINGS, "Ordering notes for the ADR"):
+
+- **StyleX 0.19.2** ranks each pseudo-class with a number priority. A pseudo-class it doesn't rank gets the default, 3040, the same number as a made-up `:zzz-fake`. `:focus-visible`, `:user-valid` and `:open` all get 3040, so none of them has a rank of its own. `:focus-visible` (3040) and `:disabled` (3092) sort below `:hover` (3130), and `:checked` and `:indeterminate` tie (3101).
+- **Panda 2.6.0** writes conditions in a fixed order (the `all.css` build). Its `_hover` compiles to `:is(:hover, [data-hover])` and sorts in hover's position. It has no condition for some pseudo-states, and it puts `:disabled` before the interaction states.
+
+| Option | For | Against |
+|---|---|---|
+| **An ordered list, where position is the rank** (chosen) | One list to read and edit. A new pseudo goes between two neighbours with no renumbering. | Every pseudo-state must be in the list, or it falls back to "sorts first". |
+| Number priorities (StyleX) | Gaps leave room for later additions. | Ties and unranked pseudos still need rules, and the numbers say less than a list does. |
+
+**Decision:** keep an ordered list in `mappings.ts` and extend it to cover every pseudo-state.
+- It is based on Panda 2.6.0's output order, with `:disabled` moved last.
+- The pseudo-states Panda lacks go next to their closest Panda neighbours, using StyleX's grouping.
+- Form and validation states come before interaction states, so a hovered invalid field shows the hover style.
+- `:focus-visible` stays after `:hover` and `:focus`, as today. StyleX ranks it below `:hover`.
+
+From first (loses a tie) to last (wins a tie):
+
+1. **Structure:** `:root`, `:scope`, `:has()`, `:first-child`, `:last-child`, `:only-child`, `:first-of-type`, `:last-of-type`, `:only-of-type`, `:nth-child()`, `:nth-last-child()`, `:nth-of-type()`, `:nth-last-of-type()`.
+2. **Links and location:** `:link`, `:any-link`, `:local-link`, `:target-within`, `:target`, `:visited`, `:dir()`, `:lang()`.
+3. **Form and validation:** `:enabled`, `:optional`, `:read-write`, `:default`, `:autofill`, `:empty`, `:focus-within`, `:required`, `:read-only`, `:placeholder-shown`, `:in-range`, `:out-of-range`, `:checked`, `:indeterminate`, `:blank`, `:valid`, `:invalid`, `:user-valid`, `:user-invalid`.
+4. **Element and media state:** `:defined`, `:open`, `:popover-open`, `:modal`, `:fullscreen`, `:picture-in-picture`, `:paused`, `:playing`, `:current`, `:past`, `:future`.
+5. **Interaction:** `:hover`, `:focus`, `:focus-visible`, `:active`.
+6. **Disabled:** `:disabled`. A disabled element still matches `:hover`, so `:disabled` comes last.
+
+Functional pseudos:
+
+- **`:is()` and `:where()`** rank like the highest-listed pseudo inside them. Panda's `_hover` (`:is(:hover, [data-hover])`) sorts as hover.
+- **`:not()`** sorts first. `:not(:disabled)` means "enabled", so it must not take `:disabled`'s place.
+- **`:has()`** keeps its fixed place in group 1, whatever its argument. The element's own state beats the state of its children, the same as `:focus-within`, so `:has(:focus-visible)` loses to `:hover`.
+- A key with no listed pseudo inside it sorts first, and the selector text breaks ties among the keys that sort first.
+
+Pseudo-elements stay a group of their own after the pseudo-class rules (section 3).
+
+**README:** #118 adds a section on changing a winner:
+- nest one condition inside the other, or write a compound selector, so the rule you want has the higher specificity;
+- if a `:has()` style needs to win, nest it: `"&:hover": { "&:has(:focus-visible)": … }`;
+- the per-selector merge note from section 5.
+
+### 7. Rule order for chains
+
+Today an unlisted key, which includes every chain, sorts first. Ties keep the order the files were read in (build 12).
 
 | Option | How it ranks | Evidence |
 |---|---|---|
-| **(a) Keep the order list** | A chain ranks by its highest listed pseudo, then by its condition count. | Keeps disabled after hover. Needs a rule for pseudos inside `:not()` and other functional pseudos (finding 4). |
+| **(a) The order list** (chosen) | A chain ranks by its highest-listed pseudo in the section 6 list, then by its condition count. | Keeps `:disabled` after `:hover`. Needs a rule for pseudos inside functional pseudos (finding 4), which section 6 gives. |
 | (b) Specificity only | Rank by computed specificity. | `&:hover`, `&:focus`, `&:active` and `&:disabled` are all (0,2,0), so (b) still needs a tiebreak. An alphabetical one puts `:hover` after `:disabled`, so a hovered disabled button would show the hover style (finding 2). Panda v2 sorts ties by selector text ("Upgrading to v2 > Selector ties sort by text, not source order"). StyleX uses fixed priority levels per kind of condition. |
 
 Whatever the option:
@@ -108,63 +160,81 @@ Whatever the option:
 - At-rule rules stay after both groups (PRD story 32).
 - No tie may stay in first-seen order, which depends on which file the scanner reads first (finding 3).
 
-**Recommendation: option (a)**, with these rules:
+**Decision: option (a)**, with these rules:
 
-1. Rank a chain by its highest listed **top-level** pseudo. `:not(:disabled)` means "not disabled", so the pseudos inside a functional pseudo don't count (finding 4).
+1. Rank a chain by its highest-listed pseudo in the section 6 list. `:is()` and `:where()` rank by their highest-listed argument, `:not()` sorts first, and `:has()` keeps its fixed place. (The draft ignored every pseudo inside a functional pseudo. Section 6 replaces that rule.)
 2. Then by condition count, so a longer chain comes later.
 3. Then by the resolved selector text, a fixed tiebreak that removes first-seen order (finding 3).
-4. An unlisted pseudo ranks as position 0, as today.
+4. A key with no listed pseudo ranks first.
 
-**Same condition written in two orders** (`&:hover:focus` and `&:focus:hover`, build 18, finding 6). Sorting the pseudos in the class name isn't safe in general: `::before` must stay last, and the argument of `:not()` is a selector. **Recommendation:** accept two classes (they cost only CSS size), and don't add a warning.
+**The same condition written in two orders** (`&:hover:focus` and `&:focus:hover`; build 18, finding 6). Sorting the pseudos in the class name isn't safe in general: `::before` must stay last, and the argument of `:not()` is a selector. **Decision:** accept two classes (they cost only CSS size), with no warning.
 
-**Alias rules with a `&` chain inside** (open question 2): they sort in the at-rule group by their aliases (section 9) first, then by the chain rules above.
+**Alias rules with a `&` chain inside** (open question 2) sort in the at-rule group by their aliases first (section 10), then by the chain rules above.
 
-### 7. Class-name format
+### 8. Class-name format
 
-**Decision (from #110):** readable, with no hashing. The name is the alias, then the resolved selector with an `&` marker and whitespace collapsed to dashes, then `prop_token`. The duplicate-class build error stays (PRD story 34). #118 decides the exact escaping. The two candidates measured in #114 (FINDINGS, "Sample class-name lengths"):
+**Decision:** readable, with no hashing.
+- The class is the condition path in the order written: each alias, and the resolved selector, joined by `__`. Then comes `{prop}_{value}`.
+- The key keeps every character as written: `@`, `:`, `::`, `&`, brackets and parentheses. That extends #116's QA change, which made every class prefix keep its key's `:` or `@` (README, "Class name format"), so `":hover"` and an alias `"@hover"` can't make the same class.
+- The duplicate-class build error stays (PRD story 34). #118 builds the format and its escaping.
 
-- **Format 1** drops a leading `&` together with the `:` after it, and keeps the rest as written.
-- **Format 2** turns every `:` into `-`.
+The rules:
 
-| Sample | Format 1 | Format 2 |
-|---|---|---|
-| Short, `"&:hover"` → `color` | 29 | 29 |
-| Typical, `"@md"` → `"&:hover:not(:disabled)"` → `boxShadow` | 54 | 53 |
-| Checkbox, `"&:where(label:hover *)"` → `boxShadow` | 50 (today's name) | 50 |
-| Long, two aliases → `"label:hover &:not(:disabled)::before"` → `transform` | 77 | 75 |
+- **The leading `&` is kept.** `"&:hover"` gives `&:hover__…`, so every pseudo-state class name changes once (today `:hover__…`). The class then shows the key exactly as written. No special case is needed to keep `"&.a &"` and `".a &"` apart.
+- **The selector part is the resolved selector**, not the keys as written. `"&:hover": { "&:not(:disabled)": … }` and `"&:hover:not(:disabled)"` share `&:hover:not(:disabled)__…` (section 5).
+- **Selectors use the value encoding** from row 23: a run of whitespace becomes `_`, a literal `_` becomes `\_`, and whitespace collapses except inside quoted strings. `__` therefore appears only between parts, and different keys can't make one class. `"& :hover"` (descendant) gives `&_:hover__…`, which can't collide with `&:hover__…`.
+- **Aliases stay where they were written.** Stacked aliases keep their order (section 10). An alias nested inside a pseudo-class keeps its place as well: `"@md": { "&:hover": … }` gives `@md__&:hover__…`, and `"&:hover": { "@md": … }` gives `&:hover__@md__…`. Both make the same CSS rule, so when both forms are used the stylesheet carries a duplicate rule. That cost is accepted so that a class always mirrors the code. The two forms still merge as one key (section 5).
+- **No hash and no parent marker in the CSS.** The `&` is only a character in the class name. The stylesheet replaces `&` with the escaped class itself, so the CSS stays flat and the class is already unique per selector, aliases, property and value. `&` is valid in an HTML `class` attribute, and `cssEscape` (`engine.ts:30`) escapes it in the stylesheet. Only a developer's own `querySelector` call needs `CSS.escape()`, as the README already says.
 
-**Format 2 can collide.** `"& :hover"` (descendant) and `"&:hover"` both become `hover`. The duplicate-class error would catch it, but ordinary keys could reach it. Format 1 keeps them apart, and it keeps today's names for every existing key.
+The #114 samples (FINDINGS, "Sample class-name lengths"), in this format:
 
-**Recommendation (advisory; #118 decides the escaping):** Format 1. The two formats are within 2 characters of each other, Format 1 can't collide on that pair, and existing class names stay the same. The alias part of a stacked-alias name follows section 9.
+| Sample | Class name | Class | Selector |
+|---|---|---|---|
+| Short, `"&:hover"` → `color` | `&:hover__color_primaryFillColor` | 31 | 40 |
+| Typical, `"@md"` → `"&:hover:not(:disabled)"` → `boxShadow` | `@md__&:hover:not(:disabled)__boxShadow_boxShadows-surface` | 57 | 86 |
+| Checkbox, `"&:where(label:hover *)"` → `boxShadow` | `&:where(label:hover_*)__boxShadow_boxShadows-surface` | 52 | 80 |
+| Long, `"@md"` → `"@reducedMotion"` → `"label:hover &:not(:disabled)::before"` → `transform` | `@md__@reducedMotion__label:hover_&:not(:disabled)::before__transform_[scale(1)]` | 79 | 129 |
 
-### 8. `atRuleAliases`
+The long sample's selector is `label:hover .\@md__\@reducedMotion__label\:hover_\&… :not(:disabled)::before`: the `&` became the escaped class.
 
-**Decision (from #110, built in #116):** `theme.atRuleAliases` replaces `theme.mediaQueries`. It maps an alias to a full at-rule string (`"@md": "@media (width >= 768px)"`). Style objects accept only alias keys: a raw at-rule key fails the build. Alias rules sort in the order the aliases are listed, so a later alias wins (`engine.ts:68-74`, `engine.ts:207-241`).
+**Changed from the draft.** The draft compared #114's Format 1 and Format 2 and recommended Format 1. Both were written before #116's QA change: they drop `:` and `@` from the prefix (`hover__…`, `md__…`) and collapse whitespace to `-`. Format 2 could also collide (`"& :hover"` and `"&:hover"` both became `hover`). The format above replaces both.
 
-**The width-order check** (built in #116, `validator.ts:136-190`):
+### 9. `atRuleAliases`
+
+**Decision (from #110, built in #116, confirmed):** `theme.atRuleAliases` replaces `theme.mediaQueries`.
+- It maps an alias to a full at-rule string (`"@md": "@media (width >= 768px)"`).
+- Style objects accept only alias keys, so a raw at-rule key fails the build.
+- Alias rules sort in the order the aliases are listed, so a later alias wins (`engine.ts:68-74`, `engine.ts:207-241`).
+
+**The width-order check** (built in #116, `validator.ts:136-190`, confirmed as built):
 
 - It applies only to `@media` aliases whose whole condition is `(min-width: X)` or `(width >= X)`.
 - Those must go narrow to wide, in one unit.
 - Every other alias skips the check: `@container`, `@supports`, `max-width`, and combined queries.
-- Container widths aren't checked against each other.
+- Container widths aren't checked against each other. FINDINGS ("`@container`") left that check optional. It can be added later if mixed-up container aliases turn out to be a real mistake.
 
-FINDINGS ("`@container`") left that as optional. **Recommendation:** keep it as built. A container check can be added later if mixed-up container aliases turn out to be a real mistake.
-
-**Open question 6: the global reduced-motion rule.** The preflight rule (`apps/backoffice-frontend/src/design-engine/css/preflight.css:375-390`) sets every animation and transition duration to `0.01ms !important`. An `!important` in the lower `reset` layer beats every atomic class. So a component can't use `@reducedMotion` to keep a gentle fade for reduced-motion users (FINDINGS, Reduced motion row).
+**The global reduced-motion rule** (open question 6). The preflight rule (`apps/backoffice-frontend/src/design-engine/css/preflight.css:375-390`) sets every animation and transition duration to `0.01ms !important`. An `!important` in the lower `reset` layer beats every atomic class. So a component can't use `@reducedMotion` to keep a gentle fade for reduced-motion users (FINDINGS, Reduced motion row).
 
 | Option | Result |
 |---|---|
 | Keep it | Safe by default. The alias can still change which properties move (`transform: none`), but not durations. |
-| **Narrow it to animations** (drop the transition lines) | Infinite and decorative animations still stop. Components own their transitions through `@reducedMotion`. A component that hasn't been reviewed would still play its transition. |
+| **Narrow it to animations** (drop the transition lines; chosen) | Infinite and decorative animations still stop. Components own their transitions through `@reducedMotion`. |
 | Drop it once components use the alias | Full control, but every component must remember the alias. |
 
-**Recommendation:** keep it until the Fanny Pack UI components have `@reducedMotion` styles, then narrow it to animations. That later change is a template change (comment on #86) and needs no ADR change.
+**Decision:** narrow it now, in an issue of its own.
+- Drop the transition lines from the preflight rule.
+- In the same change, add `@reducedMotion` styles to the Fanny Pack UI components, so no component plays an unreviewed transition. This is a template change, so it gets a #86 comment.
+- The README Roadmap note says to write `@reducedMotion` at the outer level (section 10).
 
-### 9. Nested and stacked aliases
+The draft had recommended keeping the rule until the components had `@reducedMotion` styles.
+
+### 10. Nested and stacked aliases
 
 #116 rejects an alias nested inside another (`builder.ts:142-166`), pending this decision. The evidence is in FINDINGS, "Nested and stacked at-rules", with StyleX 0.19.2 and Panda 2.6.0 scratchpad builds.
 
-**Test case.** The panel's base transition is `transform 200ms`. From `@lg` up it is `transform 300ms`. From `@md` up, for a reduced-motion user, it is `none`. At 1200px with reduced motion on, all three rules match, and the right answer is `none`. With the template's order, `@md` is alias 1, `@lg` is 2 and `@reducedMotion` is 5 (counting from 0, so `@sm` is 0). This is the issue's case (`@lg` at `200ms` against the nested `none`) with a base value added and `@lg` moved to `300ms`, so each of the three rules shows; every option gets the same verdict either way.
+**Test case.** The panel's base transition is `transform 200ms`. From `@lg` up it is `transform 300ms`. From `@md` up, for a reduced-motion user, it is `none`. At 1200px with reduced motion on, all three rules match, and the right answer is `none`.
+- In the template's order, `@md` is alias 1, `@lg` is 2 and `@reducedMotion` is 5 (counting from 0, so `@sm` is 0).
+- This is the issue's case (`@lg` at `200ms` against the nested `none`), with a base value added and `@lg` moved to `300ms` so each of the three rules shows. Every option gets the same verdict either way.
 
 ```ts
 "@lg": { transition: "transform 300ms" },
@@ -173,35 +243,41 @@ FINDINGS ("`@container`") left that as optional. **Recommendation:** keep it as 
 
 | Option | Test case | Nesting swapped | `atRuleAliases` reordered | Who does it |
 |---|---|---|---|---|
-| Outer alias | ❌ sorts as `@md`, before `@lg`: the panel animates | Changes the result (✅ as `@reducedMotion`) | Follows whichever alias is written outside | Panda: a nested condition goes inside its breakpoint's block |
+| **Outer alias** (chosen) | ❌ sorts as `@md`, before `@lg`: the panel animates | Changes the result (✅ as `@reducedMotion`) | Follows whichever alias is written outside | Panda: a nested condition goes inside its breakpoint's block |
 | Innermost alias | ✅ sorts as `@reducedMotion` | Changes the result ❌ | Follows whichever alias is written inside | Nobody |
-| **Last-listed alias, then condition count** | ✅ sorts as `@reducedMotion` (5), after `@lg` (2) | Same ✅ | Moving `@reducedMotion` above the breakpoints makes `@lg` win, the same as for a single `@reducedMotion` rule | Nobody, but it extends "a later alias wins" |
+| Last-listed alias, then condition count (the draft recommendation) | ✅ sorts as `@reducedMotion` (5), after `@lg` (2) | Same ✅ | Moving `@reducedMotion` above the breakpoints makes `@lg` win, the same as for a single `@reducedMotion` rule | Nobody, but it extends "a later alias wins" |
 | More conditions win | ✅ | Same ✅ | Ignored for nested rules, so `"@md": { "@lg": … }` beats `@xl` and mobile-first breaks ❌ | StyleX with `enableMediaQueryOrder` off (priority 2400 against 2200, and the class repeated once more) |
 
 StyleX's default isn't an option here: with `enableMediaQueryOrder` on, the last key **written** wins. In the build, the test case gives the right answer only when the nested rule is written after `@lg`. The engine's order never depends on where a key is written in a style.
 
-**Recommendation: last-listed alias, then condition count.**
+**Decision: sort by the outer alias (Panda's approach).** Changed from the draft.
+- Inside the at-rule group, a rule sorts by the position of its outer alias, the one written outside.
+- Rules with the same outer alias compare their next aliases the same way, in the order written. A rule whose aliases stop sooner comes first. (Tie rule, decided after the walkthrough.)
+- Then the chain rules from section 7 apply.
 
-- Inside the at-rule group, a rule sorts by the position of its last-listed alias.
-- If two rules tie, the one with more aliases comes later, so it wins.
-- Then the chain rules from section 6 apply.
+**Why the tie rule.** Every alias rule has the same specificity (one class), so the later rule in the stylesheet wins. Without the tie rule, two rules with the same outer alias would fall to section 7's selector-text tiebreak, and the winner would depend on how the class names sort alphabetically. With it, the winner always comes from the order of `atRuleAliases`, the same as for single-alias rules. The order is `@sm` 0, `@md` 1, `@lg` 2, a custom `@touch` (`pointer: coarse`) 3, `@reducedMotion` 5:
 
-It gets the test case right. It gives the same answer for swapped nesting. It keeps one rule for developers: the alias listed later wins.
+| Case | Rules | Both match when | Order with the tie rule | Winner | Without it (alphabetical) |
+|---|---|---|---|---|---|
+| A: nested against its parent | `"@md": { transition: "transform 300ms", "@reducedMotion": { transition: "none" } }` | 800px, reduced motion on | `@md` first (its aliases stop sooner), then `@md` → `@reducedMotion` | `none` ✅ | `\@md__\@reducedMotion…` sorts before `\@md__transition…`, so `transform 300ms` wins ❌ |
+| B: two nested rules | `"@md": { "@touch": { transition: "transform 150ms" }, "@reducedMotion": { transition: "none" } }` | tablet, reduced motion on | `@md` → `@touch` (3), then `@md` → `@reducedMotion` (5) | `none` ✅ | `@reducedMotion` sorts before `@touch`, so `transform 150ms` wins ❌ |
 
-**Class name. Recommendation:** write the aliases in `atRuleAliases` order, whatever order they're written in (`md__reducedMotion__…` for both nestings). Swapped nesting then gives one class and one rule, and merges as one key (section 5). StyleX also gives one class (it orders the at-rules itself). Panda gives two class names on one rule. The other option, source order, gives two classes with the same CSS.
+So a nested rule always beats its plain parent, like a nested selector, and renaming an alias never changes a winner.
 
-**At-rule nesting in the CSS:** the aliases are nested in `atRuleAliases` order too, outermost first. Nested at-rules are valid in every browser (FINDINGS row, footnote ²), so the engine never joins two `@media` conditions with `and`.
+**README:** #118 adds a "How nested aliases sort" section with both cases above, written as before/after code and the generated CSS:
+1. The outer alias decides the place: `"@md": { "@reducedMotion": … }` sorts with `@md`, and `"@reducedMotion": { "@md": … }` sorts with `@reducedMotion`. So write `@reducedMotion` outside to make it beat `@lg`.
+2. Same outer alias: the plain parent comes first, so the nested rule wins (Case A).
+3. Same outer alias, both nested: the next alias's place in `atRuleAliases` decides (Case B). Reorder `atRuleAliases` to change it, never rename.
 
-**Depth** (open question 5). **Recommendation:** no limit, like native CSS. Class names grow with each level (the long #114 sample is 77 characters).
+The rule is simple to read off the code: the outer alias decides. The test case's right answer comes from writing `@reducedMotion` outside: `"@reducedMotion": { "@md": { transition: "none" } }` sorts as alias 5, after `@lg`. #118 adds a README Roadmap note that says so, and that this design may be revisited.
 
-**After approval:** #118's acceptance criteria get these items:
+**Class name:** aliases in the order written (section 8). `"@md": { "@reducedMotion": … }` gives `@md__@reducedMotion__…`, and the swapped nesting gives `@reducedMotion__@md__…`. Two classes are right here, because the two nestings sort to different places. Panda also gives two class names. StyleX gives one, because it orders the at-rules itself.
 
-- the decided sort and class name;
-- removing #116's nested-alias error and the matching type restriction (`types.ts:28-31`);
-- unit tests;
-- a playground demo.
+**At-rule nesting in the CSS:** the aliases are nested in the order written, outermost first. Nested at-rules are valid in every browser (FINDINGS row, footnote ²), so the engine never joins two `@media` conditions with `and`.
 
-### 10. `@starting-style` aliases
+**Depth** (open question 5). **Decision:** no limit, like native CSS. Class names grow with each level (the long sample in section 8 is 79 characters).
+
+### 11. `@starting-style` aliases
 
 #116 rejects a `@starting-style` alias (`validator.ts:93-94`, `:122`), pending this decision. The evidence is in FINDINGS, "`@starting-style`" (reworked in #117).
 
@@ -213,19 +289,21 @@ The scratchpad builds:
 - **Panda** emits a top-level `_starting` last of all.
 - **Panda** writes `md: { _starting: … }` inside the `md` block, where a wider breakpoint can still override it.
 
-**Should `atRuleAliases` accept it? Recommendation: yes.** Rejecting it (keeping #116's error) is the alternative: developers would then write enter transitions in hand-written CSS, outside the atomic classes. `"@starting": "@starting-style"` is a valid alias value (it has no prelude). #116's validator lets `@starting-style` through without the "needs a condition" check.
+**Decision: `atRuleAliases` accepts it.**
+- The alternative was keeping #116's error, and developers would then write enter transitions in hand-written CSS, outside the atomic classes.
+- `"@starting": "@starting-style"` is a valid alias value, since it has no prelude. #116's validator lets `@starting-style` through without the "needs a condition" check.
 
 **How it sorts:**
 
 | Option | For | Against |
 |---|---|---|
-| **The engine always sorts starting-style rules after every other alias rule** | The developer can't get it wrong, and the alias can go anywhere in the list. Matches StyleX, and Panda's top-level `_starting`. | One special case in the sort. |
+| **The engine always sorts starting-style rules after every other alias rule** (chosen) | The developer can't get it wrong, and the alias can go anywhere in the list. Matches StyleX, and Panda's top-level `_starting`. | One special case in the sort. |
 | A build check that the starting-style alias is listed last | No sort change. | A rule the developer must know, which the engine could have applied for them. |
 
-**Recommendation:** the engine sorts it last.
+**Decision:** the engine sorts it last, as part of #118.
 
 - A rule that has a starting-style alias sorts after every rule that has none.
-- Among those rules, section 9 applies to their other aliases.
+- Among those rules, section 10 applies to their other aliases.
 - `"@md": { "@starting": … }` and `"&:popover-open": { "@starting": … }` work once #118 builds nesting.
 
 **Follow-up:**
@@ -233,7 +311,7 @@ The scratchpad builds:
 - Add `"@starting": "@starting-style"` to the theme template's example aliases, with a comment on #86.
 - In the README, add the caveat that a starting value needs a `transition` on the same element.
 
-### 11. Verdicts for approval
+### 12. Verdicts for approval
 
 Every proposed verdict in FINDINGS. "Covered by" means the issue that already builds it, with no new issue. An **add** without that note gets its own issue after approval. Each such issue is blocked by #118 when it uses conditions.
 
@@ -246,17 +324,17 @@ Every proposed verdict in FINDINGS. "Covered by" means the issue that already bu
 | 5 | At-rules | Range syntax | Add | Covered by #116 (done) | Approved: add, covered by #116 |
 | 6 | At-rules | `@container` | Add (caveat: needs a container on an ancestor) | Covered by #116 | Approved: add, covered by #116 |
 | 7 | At-rules | `@supports` | Add | Covered by #116 | Approved: add, covered by #116 |
-| 8 | At-rules | `@starting-style` | Add; the engine sorts it last (section 10) | Small change to #116's validator and sort, plus a template alias (#86 comment). Its own issue, or part of #118 | Approved: add, part of #118 |
+| 8 | At-rules | `@starting-style` | Add; the engine sorts it last (section 11) | Small change to #116's validator and sort, plus a template alias (#86 comment). Its own issue, or part of #118 | Approved: add, part of #118 |
 | 9 | At-rules | `@scope` | Handle in global CSS | None | Approved: handle in global CSS |
 | 10 | At-rules | `@property` | Handle in global CSS | None | Approved: handle in global CSS |
 | 11 | At-rules | Keyframes next to a component | Skip | None | Approved: skip |
-| 12 | At-rules | Nested and stacked at-rules | Add; last-listed alias, then condition count; aliases in `atRuleAliases` order in the class name (section 9) | Covered by #118 (acceptance criteria added after approval) | Approved: add, covered by #118, but sorted by the **outer** alias (Panda's approach), not the recommendation. Class names list aliases in the order written; #118 adds a README Roadmap note that the design may be revisited |
+| 12 | At-rules | Nested and stacked at-rules | Add; last-listed alias, then condition count; aliases in `atRuleAliases` order in the class name (section 10) | Covered by #118 (acceptance criteria added after approval) | Approved: add, covered by #118, but sorted by the **outer** alias (Panda's approach), not the recommendation. Class names list aliases in the order written; #118 adds a README Roadmap note that the design may be revisited |
 | 13 | Selectors | Chained pseudo-classes | Add | Covered by #118 | Approved: add, covered by #118 |
 | 14 | Selectors | Pseudo-states inside breakpoints | Add | Covered by #116 + #118 | Approved: add, covered by #116 + #118 |
 | 15 | Selectors | Ancestor and sibling conditions | Add with `&` selectors; skip `group` / `peer` / `when` APIs | Covered by #118 | Approved: plain & selectors, covered by #118; skip group/peer/when helpers |
 | 16 | Selectors | Nesting (`&`, flat vs nested) | Add, including the `:is()` fix for a selector-list parent | Covered by #118 | Approved: add, covered by #118, including the `:is()` fix |
 | 17 | Values | Custom property keys | Add | **Own issue** | Approved: add, own issue (type `--` keys and fix the camelCase rename) |
-| 18 | Values | Value fallbacks (arrays) | Skip; use a `@supports` alias | None | Changed: add, own issue. An array in CSS order (`minHeight: ["100vh", "100dvh"]`) writes one class with both declarations, and theme tokens can hold the same array (`sizes.screenHeight`). The issue adds a README section with examples of both |
+| 18 | Values | Value fallbacks (arrays) | Skip; use a `@supports` alias | None | Changed: add, own issue, as a `firstThatWorks()` function (the name StyleX and Panda use). The preferred value comes first and each later argument is a fallback: `minHeight: firstThatWorks("100dvh", "100vh")` writes one class with both declarations, reversed into CSS order (`min-height: 100vh; min-height: 100dvh`). Theme tokens can hold the same call (`sizes.screenHeight`). A plain array stays an error, so `padding: [a, b]` can't silently become a fallback. The class keeps the call (`minHeight_[firstThatWorks(100dvh,_100vh)]`) so it can't collide with a comma value such as `fontFamily: "Inter, Arial"`. The issue adds a README section with examples of both (decided after the walkthrough; the first decision was an array in CSS order) |
 | 19 | Values | `!important` | Skip | None | Approved: skip; keep the validator error and add the reason to its message ("`css()` already makes the last argument win") |
 | 20 | Values | `defineVars` / `createTheme` | Skip a new API; keep `colorModes` | None | Approved: skip; keep `colorModes` (subtree themes and `@property` in global CSS) |
 | 21 | Values | Recipes (#20) | Skip | Findings comment on #20 | Approved: skip; comment the findings on #20 and re-scope it as a docs issue for a README "Variants" section (lookup objects, `Button` as the example) |
@@ -267,58 +345,74 @@ The open questions from "Alias nesting notes" have these verdicts:
 
 | # | Question | Proposed answer | Maintainer decision |
 |---|---|---|---|
-| Q1 | Stacked alias sort | Last-listed alias, then condition count (section 9) | Approved: outer alias (the alias written outside) |
-| Q2 | Alias with a `&` chain inside | Aliases first, then the chain rules (section 6) | Approved: aliases first (outer alias), then the chain rules |
-| Q3 | Stacked alias class name | Aliases in `atRuleAliases` order (section 9) | Approved: aliases in the order written (follows the outer-alias sort, so swapped nesting gives two classes) |
+| Q1 | Stacked alias sort | Last-listed alias, then condition count (section 10) | Approved: outer alias (the alias written outside) |
+| Q2 | Alias with a `&` chain inside | Aliases first, then the chain rules (section 7) | Approved: aliases first (outer alias), then the chain rules |
+| Q3 | Stacked alias class name | Aliases in `atRuleAliases` order (section 10) | Approved: aliases in the order written (follows the outer-alias sort, so swapped nesting gives two classes) |
 | Q4 | Aliases in base styles | Add, own issue after #118 (section 2) | Approved: add, own issue after #118 |
-| Q5 | Depth limit | None (section 9) | Approved: no limit |
-| Q6 | Global reduced-motion rule | Keep, narrow to animations later (section 8) | Changed: narrow now, own issue. Drop the transition lines from the preflight rule and add `@reducedMotion` styles to the Fanny Pack UI components in the same change (template change, #86 comment). The README Roadmap note then says to write `@reducedMotion` at the outer level |
+| Q5 | Depth limit | None (section 10) | Approved: no limit |
+| Q6 | Global reduced-motion rule | Keep, narrow to animations later (section 9) | Changed: narrow now, own issue. Drop the transition lines from the preflight rule and add `@reducedMotion` styles to the Fanny Pack UI components in the same change (template change, #86 comment). The README Roadmap note then says to write `@reducedMotion` at the outer level |
 
-The decisions in sections 1–10, for the same column:
+The decisions in sections 1–11, for the same column:
 
 | Section | Decision | Recommendation | Maintainer decision |
 |---|---|---|---|
-| 1 | Condition syntax | Confirm `&` nesting | |
-| 2 | Base-style syntax | Confirm | |
-| 3 | Bare-key error | Confirm, with the alias-under-pseudo-element narrowing | |
-| 4 | Key typing | Option 2, own mapped type | |
-| 5 | Merge resolution | Confirm | |
-| 6 | Chain rule order | (a): top-level pseudos, then condition count, then selector text; same condition in two orders stays two classes | |
-| 7 | Class-name format | Format 1 | |
-| 8 | `atRuleAliases` | Confirm; width check stays `@media` only | |
-| 9 | Nested aliases | Last-listed alias, then condition count; `atRuleAliases` order in the class name; no depth limit | Changed: outer alias sort (Panda's approach); aliases in the order written in the class name; no depth limit (see row 12, Q1, Q3, Q5) |
-| 10 | `@starting-style` | Accept; the engine sorts it last | Approved: accept; the engine sorts it last, part of #118 (row 8) |
+| 1 | Condition syntax | Confirm `&` nesting | Approved: native `&` nesting at any depth; flat and nested forms make one class; ancestor and sibling conditions are plain `&` selectors. #118 fixes a selector-list parent in base styles to resolve `&` as `:is(…)` |
+| 2 | Base-style syntax | Confirm | Approved: base styles keep `&` nesting; aliases in base styles are Q4's own issue |
+| 3 | Bare-key error | Confirm, with the alias-under-pseudo-element narrowing | Changed: confirm, no narrowing. Any key under a pseudo-element is a build error, aliases included; the message says to write `"@md": { "&::placeholder": … }`. Native CSS ignores an at-rule nested in a pseudo-element (MDN, "& nesting selector > Cannot represent pseudo-elements"), so the narrowing's key order would do nothing in a real stylesheet. Correct the FINDINGS "Pseudo-elements end the chain" note |
+| 4 | Key typing | Option 2, own mapped type | Approved: Option 2 in its own mapped type, with a type test that `"&:hover"` is offered |
+| 5 | Merge resolution | Confirm | Approved: merge per resolved selector, at-rules and property; the last argument wins; the flat and nested forms of one condition share one class. Under row 10 (aliases in the order written) `"@md": { "@reducedMotion": … }` and `"@reducedMotion": { "@md": … }` are two keys and two classes that don't override each other (section 5 corrected). The README and #118 add a per-selector merge note: a conditional `css()` argument such as `isDisabled && { color: "gray" }` doesn't remove the `&:hover` rule (unlike StyleX); to drop it, write `!isDisabled && { "&:hover": … }` |
+| 6 | Pseudo-state order | To be researched | Approved: an ordered list in `mappings.ts`, extended to every pseudo-state, based on Panda 2.6.0's order with `:disabled` last; form and validation states before interaction states; `:is()`/`:where()` rank by their argument, `:not()` first, `:has()` fixed in group 1. The full list and the README notes are in section 6 |
+| 7 | Chain rule order | (a): top-level pseudos, then condition count, then selector text; same condition in two orders stays two classes | Approved: option (a). A chain ranks by its highest-listed pseudo in the section 6 list, then by condition count, then by resolved selector text. Rule 1 updated to match section 6 (section 7). Same condition in two orders (`&:hover:focus`, `&:focus:hover`) stays two classes, with no warning |
+| 8 | Class-name format | Format 1 | Changed: neither Format 1 nor 2. The condition path in the order written (aliases and the resolved selector, joined by `__`), then `{prop}_{value}`, keeping every character of the key (`@`, `:`, `::`, `&`, brackets), including the leading `&`. Selectors use row 23's encoding. An alias nested in a pseudo-class keeps its written place, so the stylesheet can carry a duplicate rule; accepted so the class mirrors the code. No hash. Details in section 8 |
+| 9 | `atRuleAliases` | Confirm; width check stays `@media` only | Approved as #116 built it: alias keys only, alias order wins, width-order check for single min-width `@media` aliases only, no container check. Reduced-motion rule per Q6 |
+| 10 | Nested aliases | Last-listed alias, then condition count; `atRuleAliases` order in the class name; no depth limit | Changed: outer alias sort (Panda's approach); same outer alias: the plain parent first, then the next alias by `atRuleAliases` position (tie rule, with README examples); aliases in the order written in the class name; no depth limit (see row 12, Q1, Q3, Q5) |
+| 11 | `@starting-style` | Accept; the engine sorts it last | Approved: accept; the engine sorts it last, part of #118 (row 8) |
 
-### 12. After approval
+### 13. After approval
 
-Not done in #117:
+This ADR now records every decision, and its status is `accepted`. Steps 1–5 are done; step 6 happens in later issues.
 
-1. Update this ADR with the maintainer's decisions, and set its status to `accepted`.
-2. Add nested aliases to #118's acceptance criteria (section 9).
-3. Create one issue per approved "add" that has no "covered by" note. With today's verdicts that is:
-   - custom property keys;
-   - the value collision check;
-   - aliases in base styles, if Q4 is approved;
-   - `@starting-style`, if it isn't folded into #118.
-
-   Each is blocked by #118 when it uses conditions.
-4. Remove the #117 links from #116's errors as their features are built (`validator.ts:93-94`, `builder.ts:142-143`).
+1. **FINDINGS** (done in #117).
+   - Update the verdicts that changed: rows 18 and 23, Q6, and the nested-alias rows.
+   - Correct "Pseudo-elements end the chain" (section 3).
+   - Add the pseudo-state order research to "Ordering notes for the ADR" (section 6).
+   - Mark the "Sample class-name lengths" formats as superseded by section 8.
+2. **#118's acceptance criteria** (done; the #118 body was rewritten) get:
+   - nested aliases with the outer-alias sort, removing #116's nested-alias error and the matching type restriction (`types.ts:28-31`), plus unit tests and a playground demo (section 10);
+   - `@starting-style` sorted last (section 11);
+   - the `:is()` fix for a selector-list parent (section 1);
+   - the class-name format and the lossless encoding (section 8, row 23), the token lookup that collapses whitespace first, and the reworded `boxShadow` template comment;
+   - Option 2 with its type test (section 4);
+   - the pseudo-element error with no narrowing (section 3);
+   - the extended pseudo-state list (section 6);
+   - README sections on changing a winner and on per-selector merging (sections 5, 6), a "How nested aliases sort" section with the tie-rule examples, and the Roadmap note (section 10).
+3. **New issues** (done), each blocked by #118 when it uses conditions:
+   - #119: custom property keys (row 17);
+   - #120: value fallbacks with `firstThatWorks()` (row 18);
+   - #121: aliases in base styles (Q4);
+   - #122: narrowing the global reduced-motion rule, with `@reducedMotion` styles in the Fanny Pack UI components (Q6);
+   - #123: the `!important` error message reword (row 19; not blocked).
+4. **Existing issues** (done): the findings are commented on #20, which is re-scoped as a README "Variants" docs issue (row 21), and on #24, which is closed as not planned (row 22). The outdated class-name wording in #110 is rewritten to match section 8, and #114 and #117 have a "Superseded" note.
+5. **#86 comments** for each template change. The keyframes/animations reorder in the theme template is posted. The `@starting` alias and the `boxShadow` comment are posted by #118, and the reduced-motion rule by #122, when those issues change the templates (each lists it in its acceptance criteria).
+6. Remove the #117 links from #116's errors as their features are built (`validator.ts:93-94`, `builder.ts:142-143`). Listed in #118.
 
 ## Considered options
 
 The options for each decision are in its section above. In short:
 
 - **Condition syntax:** native `&` nesting (chosen in #110), flat compound keys, or nested objects without `&`.
-- **Key typing:** Option 1 (pattern only) or Option 2 (pattern plus generated `&:` keys).
-- **Chain order:** (a) the order list with a ranking rule, or (b) specificity only with a tiebreak.
-- **Class names:** Format 1 or Format 2.
-- **Nested aliases:** outer alias, innermost alias, last-listed alias then condition count, or more conditions win. For the class name: `atRuleAliases` order or source order.
-- **`@starting-style`:** reject, accept with an engine sort, or accept with a "listed last" build check.
+- **Key typing:** Option 1 (pattern only) or Option 2 (pattern plus generated `&:` keys). Option 2 chosen.
+- **Pseudo-state order:** an ordered list (chosen) or number priorities; Panda's order (chosen, with `:disabled` last) or StyleX's.
+- **Chain order:** (a) the order list with a ranking rule (chosen), or (b) specificity only with a tiebreak.
+- **Class names:** #114's Format 1 or Format 2, both replaced by the key as written with a lossless encoding.
+- **Nested aliases:** outer alias (chosen), innermost alias, last-listed alias then condition count, or more conditions win. For the class name: the order written (chosen) or `atRuleAliases` order.
+- **`@starting-style`:** reject, accept with an engine sort (chosen), or accept with a "listed last" build check.
 
 ## Consequences
 
-- **Fewer types and faster checks.** Either typing option cuts the backoffice frontend's type check from about 31 s to about 5 s, and editor completion from about 5 s to under 100 ms.
-- **One rule for which condition wins:** a later pseudo in the list, a later alias in `atRuleAliases`, a starting value last. Developers order the theme, not their style objects.
-- **Readable class names stay, and grow with nesting.** The longest #114 sample is 77 characters. Names don't depend on where a key is written.
-- **#118 gets bigger.** It builds nesting, the chain sort, nested aliases and the bare-key migration in one change, so the build never breaks between steps.
-- **The ADR is not final until approved.** No "add" issue exists before then, and #116's errors keep pointing at #117 until the features are built.
+- **Fewer types and faster checks.** Option 2 cuts the backoffice frontend's type check from about 31 s to about 5 s, and editor completion from about 5 s to under 100 ms.
+- **The code decides which condition wins in a few places.** A later pseudo in the list wins, a later alias in `atRuleAliases` wins, and a starting value always comes last. For stacked aliases, the alias written outside decides, so a developer who wants `@reducedMotion` to win writes it outside.
+- **Every pseudo-state class name changes once.** `:hover__…` becomes `&:hover__…`, and whitespace in a key becomes `_`, not `-`. Nothing is published yet, so only #118's tests and the README change.
+- **Readable class names stay, and grow with nesting.** The long sample is 79 characters. A class mirrors the key as written, so the same rule nested two ways can appear twice in the stylesheet.
+- **#118 gets bigger.** It builds nesting, the chain sort, nested aliases, `@starting-style`, the new class names and the bare-key migration in one change, so the build never breaks between steps.
+- **#116's errors keep pointing at #117** until #118 builds the features they reject.
