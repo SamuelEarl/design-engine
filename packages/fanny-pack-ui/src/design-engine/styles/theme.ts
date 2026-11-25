@@ -301,15 +301,6 @@ const transitions = {
   transform: "transform 120ms ease-in-out",
 };
 
-const animations = {
-  "logo-spin": "logo-spin infinite 20s linear",
-  "modal-in": "modal-in 200ms ease-out",
-  // `forwards` keeps the modal hidden after the animation ends, until `close()` hides the dialog.
-  "modal-out": "modal-out 150ms ease-in forwards",
-  "backdrop-in": "backdrop-in 200ms ease-out",
-  "backdrop-out": "backdrop-out 150ms ease-in forwards",
-};
-
 const keyframes = {
   "logo-spin": {
     from: { transform: "rotate(0deg)" },
@@ -331,6 +322,15 @@ const keyframes = {
     to: { opacity: "0" },
   },
 } satisfies Keyframes;
+
+const animations = {
+  "logo-spin": "logo-spin infinite 20s linear",
+  "modal-in": "modal-in 200ms ease-out",
+  // `forwards` keeps the modal hidden after the animation ends, until `close()` hides the dialog.
+  "modal-out": "modal-out 150ms ease-in forwards",
+  "backdrop-in": "backdrop-in 200ms ease-out",
+  "backdrop-out": "backdrop-out 150ms ease-in forwards",
+};
 
 const images = {
   heroImageSet: `image-set(
@@ -365,7 +365,7 @@ export const theme = {
   boxShadows,
   atRuleAliases,
   transitions,
-  animations,
   keyframes,
+  animations,
   images,
 };

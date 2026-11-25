@@ -6,6 +6,7 @@ This file compares native CSS, StyleX, Panda CSS and the Design Engine, one feat
 - **Selectors and conditions**: #112 (1b)
 - **Values, theme and API**: #113 (1c)
 - **Key-typing measurements**: #114 (1d). These are measurements, not rows, so they have no verdict.
+- **ADR checkpoint**: #117 (1e) added the "Nested and stacked at-rules" row and reworked the `@starting-style` row. The decisions are drafted in [ADR 0005](../../adr/0005-DESIGN-ENGINE-CONDITIONS-AND-AT-RULE-ALIASES.md).
 
 Other issues this file refers to by their PRD names: 1d is the key-typing spike (#114), 1e is the ADR checkpoint (#117), issue 2 is `atRuleAliases` replacing `mediaQueries` (#116), and issue 3 is `&` nesting (#118).
 
@@ -17,10 +18,10 @@ An **add** marked "covered by #116" needs no follow-up issue of its own: an alia
 
 | | |
 |---|---|
-| Audit date | At-rules (#111): 20 Nov 2026 (Baseline statuses checked on MDN 21 Nov 2026). Selectors and conditions (#112): 21 Nov 2026 (Baseline statuses checked on MDN the same day). Values, theme and API (#113): 23 Nov 2026 (Baseline statuses checked on MDN the same day). Key-typing measurements (#114): 24 Nov 2026 |
-| StyleX | `@stylexjs/stylex` 0.19.2 (npm latest on the #111–#113 audit dates; #114 doesn't use it), docs: <https://stylexjs.com/llms-full.txt> |
-| Panda CSS | `@pandacss/dev` 2.6.0 (npm latest on the #111–#113 audit dates; #114 doesn't use it), docs: <https://panda-css.com/llms-full.txt> |
-| Design Engine | At-rules: `packages/design-engine` on branch `feature/issue-111` (base commit `0dc5a98`). Selectors and conditions: branch `feature/issue-112` (base commit `9f689eb`). Values, theme and API: branch `feature/issue-113` (base commit `0b270b7`). Key-typing measurements: branch `feature/issue-114` (base commit `dc5f99b`), TypeScript 5.9.3 |
+| Audit date | At-rules (#111): 20 Nov 2026 (Baseline statuses checked on MDN 21 Nov 2026). Selectors and conditions (#112): 21 Nov 2026 (Baseline statuses checked on MDN the same day). Values, theme and API (#113): 23 Nov 2026 (Baseline statuses checked on MDN the same day). Key-typing measurements (#114): 24 Nov 2026. ADR checkpoint rows (#117): 24 Nov 2026 |
+| StyleX | `@stylexjs/stylex` 0.19.2 (npm latest on the #111–#113 and #117 audit dates; #114 doesn't use it). The #117 scratchpad builds used `@stylexjs/babel-plugin` 0.19.2. Docs: <https://stylexjs.com/llms-full.txt> |
+| Panda CSS | `@pandacss/dev` 2.6.0 (npm latest on the #111–#113 and #117 audit dates; #114 doesn't use it). The #117 scratchpad builds added `@pandacss/preset-base` and `@pandacss/preset-panda` 2.6.0. Docs: <https://panda-css.com/llms-full.txt> |
+| Design Engine | At-rules: `packages/design-engine` on branch `feature/issue-111` (base commit `0dc5a98`). Selectors and conditions: branch `feature/issue-112` (base commit `9f689eb`). Values, theme and API: branch `feature/issue-113` (base commit `0b270b7`). Key-typing measurements: branch `feature/issue-114` (base commit `dc5f99b`), TypeScript 5.9.3. ADR checkpoint rows: branch `feature/issue-117` (base commit `b4fb80a`), after #116 replaced `mediaQueries` with `atRuleAliases` |
 | Baseline source | MDN page Baseline banners (the `baseline` field of each page's `index.json`) |
 
 ## How to read a row
@@ -71,12 +72,15 @@ So today the engine reads only `theme.mediaQueries`, wraps each value in `@media
 | Range syntax | Widely ¹ | Raw `@media` string, any syntax | Breakpoints output `width >=` | `min-width` only | Add, covered by #116 | Fits |
 | `@container` | Widely | Not in the docs | `@/sm`, `@sidebar/sm`, raw `@container` | None | Add, covered by #116 | Fits with a caveat ⚠️ needs a container on an ancestor |
 | `@supports` | Widely | Raw `@supports` condition | Raw `@supports` key | None | Add, covered by #116 | Fits |
-| `@starting-style` | Newly | Not in the docs | `_starting` | None | Add, covered by #116 (an alias is enough) | Fits with a caveat ⚠️ needs a transition |
+| `@starting-style` | Newly | Not in the docs; a build sorts it after every other condition | `_starting`; a build emits it last | #116 rejects the alias and links #117 | Add, accepted by `atRuleAliases`; the engine always sorts it after every other alias (needs a small change to #116's validator) | Fits with a caveat ⚠️ needs a transition |
+| Nested and stacked at-rules | Widely ² | Nested condition objects; a build shows the last key written wins | Nested conditions; a build sorts by the outer condition | #116 rejects an alias inside an alias and links #117 | Add, covered by #118; sort by the last-listed alias, then condition count | Fits |
 | `@scope` | Newly | Not in the docs | Not in the docs | None | Handle in global CSS | ⚠️ doesn't fit |
 | `@property` | Newly | `stylex.types.*` | `globalVars` | None | Handle in global CSS | ⚠️ doesn't fit |
 | Keyframes next to a component | Widely (`@keyframes`) | `stylex.keyframes()` in the same file | `keyframes()` (inline) | `theme.keyframes` only | Skip | ⚠️ doesn't fit |
 
 ¹ Range syntax has no MDN page of its own. The status comes from web-features (`media-query-range-syntax`), which MDN's compatibility data links to. See its row.
+
+² Nesting a conditional at-rule inside another (`@media` in `@media`, or `@media` in `@supports`) is CSS Conditional Rules Level 3 and has worked in every browser for years. MDN has no Baseline banner for it, because it's part of `@media` and `@supports` themselves (both Widely). Nesting one inside a style rule is CSS nesting: Newly since 11 Dec 2023, Widely since 11 Jun 2026 (MDN, Nesting selector). See the row.
 
 ### Reduced motion
 
@@ -138,7 +142,7 @@ The Reference table on the same page maps `_motionReduce` to `@media (prefers-re
 
 - No per-style condition. A key that isn't in `theme.mediaQueries` is silently skipped (`packages/design-engine/src/engine.ts:190-192`; scratchpad builds 2 and 3).
 - The theme template already has a prototype alias, `"@reducedMotion": "@media (prefers-reduced-motion: reduce)"` (`packages/design-engine/templates/styles/theme.ts:298`). Nothing reads it yet.
-- The app turns off all animations and transitions globally with an `!important` rule in the reset layer (`apps/backoffice-frontend/src/design-engine/css/preflight.css:375-392`).
+- The app turns off all animations and transitions globally with an `!important` rule in the reset layer (`apps/backoffice-frontend/src/design-engine/css/preflight.css:375-390`).
 
 **Proposed verdict: add, covered by #116 (`atRuleAliases`).** No separate "add" issue. The alias lets a component change *what* moves under reduced motion, like a fade in place of a slide.
 
@@ -525,6 +529,8 @@ Rules sort in the at-rule group at the alias's position. The width-order check s
 
 ### `@starting-style`
 
+Reworked in #117. The first version followed a made-up Panda example and planned the sort around a theme without `atRuleAliases`. This version uses the docs and two scratchpad builds.
+
 **Native CSS**
 
 ```css
@@ -539,35 +545,74 @@ Rules sort in the at-rule group at the alias's position. The width-order check s
 
 Baseline **Newly** available since 6 Aug 2024 (MDN, `@starting-style`). Chrome 117, Firefox 129, Safari 17.5.
 
+A starting value takes part in the normal cascade. It has the same specificity as the plain rule and wins only because it comes later in the stylesheet. Any later rule for the same property, such as a breakpoint rule, overrides it, and then the element has nothing to transition from.
+
 **StyleX**
 
-The docs never mention `@starting-style`.
+The docs never mention `@starting-style`. A full-text search of `llms-full.txt` (24 Nov 2026) finds no match. StyleX accepts it as a condition key anyway, like any `@` rule ("Defining styles > Media queries (and other `@` rules)", `/docs/learn/styling-ui/defining-styles`).
+
+Scratchpad build (#117, `@stylexjs/babel-plugin` 0.19.2, `processStylexRules`), for `opacity: { default: 1, '@starting-style': 0 }`:
+
+```css
+.x1hc1fzr{opacity:1}
+@starting-style{.x4itv7f.x4itv7f:not(#\#){opacity:0}}
+```
+
+The starting rule gets priority 6000, against 3000 for the plain rule and 3200 for a `@media` rule, so it sorts after every other condition. It also gets a `:not(#\#)` boost (an ID in its specificity), so it beats every other rule for the property, whatever the order. StyleX makes the starting value always win.
 
 **Panda CSS**
 
-Built-in `_starting` → `@starting-style` ("Conditional Styles > Reference", `/docs/styling/conditional-styles#reference`). The docs list `_starting` in the Reference table only and have no prose example. It's used like the other conditions:
+Built-in `_starting` → `@starting-style` ("Conditional Styles > Reference", `/docs/styling/conditional-styles#reference`). The docs have only the Reference table row and no example:
 
-```jsx
-css({ opacity: 1, transition: 'opacity 0.2s', _starting: { opacity: 0 } })
+```md
+| \_starting             | `@starting-style`                                                                                |
 ```
 
-(The line above follows the `_motionReduce` example in "Conditional Styles > Media Queries > Reduced Motion". It isn't copied from the docs.)
+Scratchpad build (#117, `@pandacss/dev` 2.6.0 with `@pandacss/preset-base` and `@pandacss/preset-panda`, `panda cssgen`). Input:
+
+```js
+css({ opacity: '1', _starting: { opacity: '0' }, xl: { opacity: '0.5' }, sm: { opacity: '0.8' } });
+css({ md: { _starting: { scale: '0.5' } } });
+```
+
+Output (`utilities` layer, other rules left out):
+
+```css
+.op_1 { opacity: 1; }
+@media (width >= 40rem) { .sm\:op_0\.8 { opacity: 0.8; } }
+@media (width >= 48rem) {
+  @starting-style { .md\:starting\:scale_0\.5 { scale: 0.5; } }
+}
+@media (width >= 80rem) { .xl\:op_0\.5 { opacity: 0.5; } }
+@container (width >= 400px) { … }
+@starting-style { .starting\:op_0 { opacity: 0; } }
+```
+
+A top-level `_starting` comes last, after the breakpoints and `@container`. A `_starting` nested in a breakpoint is written inside that breakpoint's block, so a wider breakpoint that sets the same property comes after it and wins.
 
 **Design Engine**
 
-No starting-style condition (`engine.ts:190-192`).
+#116 rejects a `@starting-style` alias. The build fails with `@starting-style aliases aren't supported yet. See https://github.com/SamuelEarl/backops-solidjs/issues/117` (`packages/design-engine/src/validator.ts:93-94` and `:122`). The aliases it accepts are `@media`, `@container` and `@supports`, and each needs a condition (`validator.ts:90-91`, `:123-124`).
 
-**Does an alias cover it? Yes.** An alias value is a full at-rule string, and `"@starting": "@starting-style"` is valid: `@starting-style` takes no prelude. Two things make it work:
+**Does an alias cover it? Yes, with one engine rule.** `"@starting": "@starting-style"` is a valid alias value: the at-rule takes no prelude. Alias rules already sort after the plain and pseudo-state groups (`engine.ts:207-241`), so a starting value comes after the plain value. What an alias alone doesn't settle is the order against other aliases. Alias rules follow `atRuleAliases` order, so if `"@starting"` isn't listed last, a later breakpoint rule for the same property overrides the starting value (see Native CSS above).
 
-1. **Order.** A `@starting-style` rule has the same specificity as the plain rule. It wins only because it comes later in the stylesheet. Alias rules sort after the plain and pseudo-state groups (PRD story 32; today's group order is at `engine.ts:221-247`), so the starting value always comes after the plain value.
-2. **Nesting.** For a starting value on a state like `[open]` or `:popover-open`, the alias must nest with `&` keys: `"&:popover-open": { "@starting": { opacity: 0 } }`. That comes with issue 3.
+Two ways to fix that, for the ADR to pick:
 
-**Proposed verdict: add, covered by #116 (`atRuleAliases`).** It needs no engine code beyond aliases. Document the alias in the README with the transition caveat below, and add `"@starting"` to the theme template's example aliases. That template change needs a comment on #86 when it lands (AGENTS.md "Publishing").
+1. **The engine always sorts starting-style rules after every other alias rule** (recommended). It matches StyleX, which always puts it last, and Panda's top-level `_starting`. The developer can't get it wrong.
+2. **A build check that the starting-style alias is listed last** in `atRuleAliases`. This needs no sort change, but it puts a rule on the developer that the engine can enforce for them.
+
+A starting value under a state, such as `[open]` or `:popover-open`, nests the alias in a `&` key: `"&:popover-open": { "@starting": { opacity: "0" } }`. That comes with #118.
+
+**Proposed verdict: add.** `atRuleAliases` accepts `@starting-style`, and the engine sorts it as option 1 above. That needs a small change after the ADR: #116's validator drops the rejection and lets `@starting-style` through without a condition. The theme template gets a `"@starting"` example alias, which needs a comment on #86 (AGENTS.md "Publishing").
 
 **API sketch and sort position**
 
 ```ts
-export const atRuleAliases = { "@starting": "@starting-style" };
+export const atRuleAliases = {
+  "@sm": "@media (width >= 640px)",
+  // …
+  "@starting": "@starting-style",
+};
 // css({
 //   toast: {
 //     opacity: "1",
@@ -577,9 +622,156 @@ export const atRuleAliases = { "@starting": "@starting-style" };
 // })
 ```
 
-Rules sort in the at-rule group at the alias's position. List `"@starting"` **last** in `atRuleAliases`, after the breakpoints. Then a breakpoint rule for the same property can't come after the starting value and override it.
+Rules sort at the end of the at-rule group, after every other alias, wherever `"@starting"` is listed. A starting-style alias stacked with other aliases (`"@md": { "@starting": … }`) sorts after every rule that has no starting-style alias. Among such rules, the "Nested and stacked at-rules" sort applies to the other aliases.
 
 **Atomic fit:** fits, with a caveat. ⚠️ A starting value does nothing without a `transition` on the same element. The engine emits the two as separate classes and can't check that both are applied. It's the same kind of caveat as `@container`.
+
+### Nested and stacked at-rules
+
+Added in #117. This row covers one alias inside another, such as `"@md": { "@reducedMotion": { … } }`, and how those rules sort against single aliases. The forms that mix an alias and `&` are in "Alias nesting notes for the ADR".
+
+**The test case.** A panel slides with `transition: transform 200ms`, and slower from `@lg` up (`300ms`). From `@md` up, a reduced-motion user gets no transition. At 1200px wide with reduced motion on, all three rules match. The right answer is `transition: none`.
+
+```ts
+css({
+  panel: {
+    transition: "transform 200ms",
+    "@lg": { transition: "transform 300ms" },
+    "@md": { "@reducedMotion": { transition: "none" } },
+  },
+})
+```
+
+**Native CSS**
+
+```css
+@media (width >= 768px) {
+  @media (prefers-reduced-motion: reduce) {
+    .panel { transition: none; }
+  }
+}
+```
+
+Nested conditional at-rules are part of `@media` and `@supports` themselves (CSS Conditional Rules Level 3), and mixed kinds nest too (`@supports` around `@media`, `@media` around `@container` or `@starting-style`). MDN has no Baseline banner of its own for nesting at-rules inside each other. `@media` and `@supports` are both Baseline **Widely** available (see their rows). An at-rule nested inside a style rule needs CSS nesting: Newly since 11 Dec 2023, Widely since 11 Jun 2026 (MDN, Nesting selector). The engine writes the at-rules outermost, so its output needs only the first.
+
+Native CSS has no "which condition wins" rule. Every nested rule has the selector's specificity, so the rule that comes later in the stylesheet wins. The sort is the engine's choice.
+
+**StyleX**
+
+"Defining styles > Combining conditions" (`/docs/learn/styling-ui/defining-styles`): "Your Style Values can be nested more than one level deep when you need to combine Media Queries and Pseudo Selectors".
+
+```tsx
+const styles = stylex.create({
+  button: {
+    color: {
+      default: 'var(--blue-link)',
+      ':hover': {
+        default: null,
+        '@media (hover: hover)': 'scale(1.1)',
+      },
+      ':active': 'scale(0.9)',
+    },
+  },
+});
+```
+
+The docs don't say how a nested media query sorts against a single one. They mention an `enableMediaQueryOrder` option only in a note under `defineConsts` ("`defineConsts` does not currently have `enableMediaQueryOrder` config"). The babel-plugin source turns it on by default. It rewrites sibling `@media` keys at each level so that each earlier key excludes the later ones, which makes the last key written win.
+
+Scratchpad build (#117, `@stylexjs/babel-plugin` 0.19.2), the test case written as StyleX (`'@media (width >= 1024px)'` for `@lg`, and `'@media (width >= 768px)': { default: null, '@media (prefers-reduced-motion: reduce)': 'none' }` for the nested rule):
+
+| Case | `enableMediaQueryOrder` on (default) | Off |
+|---|---|---|
+| `@lg` written before the nested rule | `@lg` becomes `@media not all` (dead). The nested rule wins. ✅ | Plain 2000, `@lg` 2200, nested 2400. The nested class is repeated three times (`.xb9ibvi.xb9ibvi.xb9ibvi`), against twice for `@lg`, so it wins. ✅ |
+| Nesting swapped (`reducedMotion` outside, `md` inside) | `@lg` becomes `(min-width: 1024px) and (not (prefers-reduced-motion: reduce))`. The nested rule wins. ✅ | Same class (`xb9ibvi`) and same CSS as above. StyleX puts the at-rules in a fixed order. ✅ |
+| Nested rule written before `@lg` | The nested rule becomes `(min-width: 768px) and (max-width: 1023.98px)`, so at 1200px `@lg` wins and the panel animates. ❌ | Same as the first row. ✅ |
+
+Two sibling breakpoints (`768px` written before `1024px`) with the option on give `@media (min-width: 768px) and (max-width: 1023.98px)` for the first: the last key written wins, so writing breakpoints wide-to-narrow breaks mobile-first. With the option off, the effect is "more conditions win": every extra at-rule level adds 200 to the priority and one more copy of the class. `@supports` around `@media` gets priority 3230 against 3200 for a plain `@media` rule.
+
+**Panda CSS**
+
+"Conditional Styles > Nested condition" (`/docs/styling/conditional-styles`): "Conditions in Panda can be nested, which means you can apply multiple conditions to a single property or another condition."
+
+```jsx
+<button
+  className={css({
+    bg: { base: 'red.500', _hover: { _focus: 'red.700' } }
+  })}
+>
+  Hover me
+</button>
+```
+
+"Conditions" (`/docs/theming/conditions`), on custom conditions: "Each path from the root down to an `@slot` becomes its own CSS block". The docs don't say how nested at-rules sort.
+
+Scratchpad build (#117, `@pandacss/dev` 2.6.0 with the presets). Input:
+
+```js
+css({ transition: 'transform 200ms', lg: { transition: 'transform 300ms' }, md: { _motionReduce: { transition: 'none' } } });
+css({ _motionReduce: { md: { color: 'red' } } });
+css({ md: { _motionReduce: { color: 'red' } } });
+css({ '@supports (display: grid)': { '@media (width >= 768px)': { display: 'grid' } }, '@media (width >= 1024px)': { display: 'flex' } });
+```
+
+Output (`utilities` layer, other rules left out):
+
+```css
+.trs_transform_200ms { transition: transform 200ms; }
+@supports (display: grid) {
+  @media (width >= 768px) { .\[\@supports_\(display\:_grid\)\]\:\[\@media_\(width_\>\=_768px\)\]\:d_grid { display: grid; } }
+}
+@media (width >= 48rem) {
+  @media (prefers-reduced-motion: reduce) {
+    .md\:motionReduce\:trs_none { transition: none; }
+    .motionReduce\:md\:c_red, .md\:motionReduce\:c_red { color: red; }
+  }
+}
+@media (width >= 1024px) { .\[\@media_\(width_\>\=_1024px\)\]\:d_flex { display: flex; } }
+@media (width >= 64rem) { .lg\:trs_transform_300ms { transition: transform 300ms; } }
+```
+
+- A nested condition is written inside its breakpoint's block, so it sorts by the breakpoint. `lg` comes later, so at 1200px with reduced motion the panel animates. ❌
+- Swapped nesting gives the same rule with the breakpoint outermost, but two class names on one selector list (`.motionReduce\:md\:c_red, .md\:motionReduce\:c_red`).
+- A raw `@media` key sorts among the breakpoints by width (1024px between `md` at 48rem and `lg` at 64rem). A raw `@supports` key comes before every breakpoint.
+
+**Design Engine**
+
+#116 rejects an alias inside an alias. The build fails with `Nesting one alias inside another ("@md" > "@reducedMotion") isn't supported yet. See https://github.com/SamuelEarl/backops-solidjs/issues/117` (`packages/design-engine/src/builder.ts:142-166`). The style type allows only CSS properties under an alias key (`packages/design-engine/src/types.ts:28-31`). Single alias rules sort in `atRuleAliases` order (`engine.ts:68-74`). The template lists `@sm`, `@md`, `@lg`, `@xl`, `@xxl`, `@reducedMotion`, `@containerSm`, `@supportGrid` (`templates/styles/theme.ts:284-297`).
+
+**The sort options**, run against the test case. With the template order, `@md` is alias 1, `@lg` is 2 and `@reducedMotion` is 5 (counting from 0, so `@sm` is 0).
+
+| Option | Test case at 1200px, reduced motion | Nesting swapped | `atRuleAliases` reordered | Who does it |
+|---|---|---|---|---|
+| Sort by the outer alias | ❌ the nested rule sorts as `@md`, before `@lg` | Changes the result: as `@reducedMotion`, it comes after `@lg` ✅ | Follows the outer alias | Panda |
+| Sort by the innermost alias | ✅ sorts as `@reducedMotion` | Changes the result ❌ | Follows the inner alias | Nobody |
+| **Last-listed alias, then condition count** | ✅ sorts as `@reducedMotion` (5), after `@lg` (2) | Same result ✅ | Moving `@reducedMotion` before the breakpoints makes `@lg` win, the same as for a single `@reducedMotion` rule | Nobody, but it extends "a later alias wins" |
+| More conditions win | ✅ two conditions beat one | Same result ✅ | Ignored for nested rules. `"@md": { "@lg": … }` beats `@xl`, which breaks mobile-first ❌ | StyleX with `enableMediaQueryOrder` off |
+
+StyleX's default (last key written wins) isn't in the table: the engine's rule order never depends on where in a style a key is written.
+
+**Proposed verdict: add, covered by #118.** The ADR picks the sort and the class name, and #118 builds them with `&` nesting (its acceptance criteria get the nested-alias cases after the ADR is approved). Recommended:
+
+- **Sort:** by the last-listed alias in `atRuleAliases`, then by condition count (more conditions later). It's stable under swapped nesting, gets the test case right, and keeps "a later alias wins".
+- **Class name:** the aliases in `atRuleAliases` order, whatever order they're written in, so swapped nesting gives one class (StyleX does the same; Panda gives two names).
+- **At-rule order in the CSS:** the aliases nested in `atRuleAliases` order too, so one class has one rule.
+- **Depth:** no limit (open question 5).
+
+**API sketch and sort position**
+
+```ts
+css({
+  panel: {
+    transition: "transform 200ms",
+    "@lg": { transition: "transform 300ms" },
+    "@md": { "@reducedMotion": { transition: "none" } },
+  },
+})
+// @media (width >= 1024px) { .lg__transition_… { transition: transform 300ms } }
+// @media (width >= 768px) { @media (prefers-reduced-motion: reduce) { .md__reducedMotion__transition_none { transition: none } } }
+```
+
+Rules sort in the at-rule group by their last-listed alias, then by condition count. A rule with a starting-style alias sorts after every other alias rule (see `@starting-style`). The exact class-name format is the ADR's "Class-name format" decision. The names above only show the alias order.
+
+**Atomic fit:** fits. A nested rule is one property under two at-rules, and each combination is its own class.
 
 ### `@scope`
 
@@ -604,7 +796,7 @@ The docs never mention `@scope`. It isn't in the supported at-rules list in "Con
 **Design Engine**
 
 - No `@scope` support. Atomic classes apply to the element that has the class (`engine.ts:221-247`).
-- Base styles accept selectors and `&` nesting, but no at-rules (`engine.ts:309-340`; scratchpad build 8).
+- Base styles accept selectors and `&` nesting, but no at-rules (`engine.ts:304-336`; scratchpad build 8).
 
 **Proposed verdict: handle in global CSS.** No atomic-style API.
 
@@ -665,7 +857,7 @@ export default defineConfig({
 **Design Engine**
 
 - No `@property` support. Theme colors become plain custom properties in the `tokens` layer (`builder.ts:124-131`).
-- Base styles can't emit at-rules (`engine.ts:309-340`).
+- Base styles can't emit at-rules (`engine.ts:304-336`).
 
 **Proposed verdict: handle in global CSS.**
 
@@ -731,7 +923,7 @@ Panda also keeps `theme.keyframes` for shared animations.
 
 **Design Engine**
 
-- Keyframes live only in `theme.keyframes` (`templates/styles/theme.ts:319`: `logo-spin`, `loading-line`, `modal-in`/`modal-out`, `backdrop-in`/`backdrop-out`).
+- Keyframes live only in `theme.keyframes` (`templates/styles/theme.ts:304-324`: `logo-spin`, `loading-line`, `modal-in`/`modal-out`, `backdrop-in`/`backdrop-out`).
 - They're collected and serialized from the theme alone (`engine.ts:276-292`) and written to the `base` layer (`builder.ts:191`, `builder.ts:216`).
 - Nothing scans component files for keyframes.
 
@@ -1961,6 +2153,6 @@ None of the three forms work. Every nested object under a condition key throws `
 1. **Sort order of stacked aliases.** `"@md": { "@reducedMotion": … }` and `"@reducedMotion": { "@md": … }` are the same condition. Proposal: sort a stacked rule by the position of its **last-listed** alias in `atRuleAliases`, then by condition count, so a rule under more conditions comes after a rule under fewer. That matches "a later alias wins" for single aliases.
 2. **Sort order of an alias with a `&` chain inside**, against a plain `&` chain. Proposal: the at-rule group still comes after the plain and pseudo groups (PRD story 32), whatever the `&` chain is. Inside the at-rule group, sort by alias first, then by the `&` chain rule the ADR picks for pseudos.
 3. **Class name for stacked aliases.** The PRD format is alias, then resolved selector (`md__hover…__color_…`). Stacked aliases would be `md__reducedMotion__…`. If swapped order must give one class, aliases in the name are written in `atRuleAliases` order, not source order.
-4. **Should base styles accept aliases?** Today base styles allow only `&` nesting (`engine.ts:309-340`), so a global reduced-motion or print rule still has to be hand-written CSS. Allowing alias keys in `theme.base` would cover the "handle in global CSS" rows (`@scope` donut boundaries aside) without raw at-rules. That isn't in the PRD, so 1e decides whether to take it.
+4. **Should base styles accept aliases?** Today base styles allow only `&` nesting (`engine.ts:304-336`), so a global reduced-motion or print rule still has to be hand-written CSS. Allowing alias keys in `theme.base` would cover the "handle in global CSS" rows (`@scope` donut boundaries aside) without raw at-rules. That isn't in the PRD, so 1e decides whether to take it.
 5. **Depth limit.** Native nesting has none. A depth limit isn't needed for correctness. Proposal: no limit, but the class name grows with every level, and 1d records sample lengths.
-6. **The global reduced-motion rule and the `@reducedMotion` alias.** The preflight rule (`apps/backoffice-frontend/src/design-engine/css/preflight.css:375-392`) forces every duration to `0.01ms !important`, so no component-level reduced-motion transition can run (see the Reduced motion row). Options: keep it (the alias only changes which properties animate), narrow it to animations, or drop it once components use the alias. 1e decides.
+6. **The global reduced-motion rule and the `@reducedMotion` alias.** The preflight rule (`apps/backoffice-frontend/src/design-engine/css/preflight.css:375-390`) forces every duration to `0.01ms !important`, so no component-level reduced-motion transition can run (see the Reduced motion row). Options: keep it (the alias only changes which properties animate), narrow it to animations, or drop it once components use the alias. 1e decides.
