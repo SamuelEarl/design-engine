@@ -22,7 +22,7 @@ The evidence is in [`FINDINGS.md`](../feature-requests/design-engine-audit/FINDI
 
 "FINDINGS" below means that file, and "build N" means its scratchpad build N.
 
-Sections 1–3, 5 and 9 confirm what PRD #110 already decided. Sections 4, 6, 7, 8, 10 and 11 were open choices.
+Sections 1–3, 5 and 9 confirm what PRD #110 already decided. Sections 2, 3 and 9 also settle open questions: aliases in base styles (Q4), the pseudo-element narrowing, and the global reduced-motion rule (Q6). Sections 4, 6, 7, 8, 10 and 11 were open choices.
 
 ### 1. Condition syntax
 
@@ -42,7 +42,7 @@ Rejected:
 
 **Decision (from #110, confirmed):** base styles keep `&` nesting, so atomic and base styles share one syntax (PRD story 16). The base-styles template needs no migration (builds 20, 21).
 
-**Aliases in base styles** (FINDINGS, "Alias nesting notes", open question 4). Today `theme.base` allows only `&` nesting (`engine.ts:304-336`), so a global reduced-motion or print rule is written by hand in CSS.
+**Aliases in base styles** (FINDINGS, "Alias nesting notes", open question 4). Today `theme.base` allows only `&` nesting (`engine.ts:304-335`), so a global reduced-motion or print rule is written by hand in CSS.
 
 | Option | For | Against |
 |---|---|---|
@@ -136,9 +136,9 @@ Functional pseudos:
 - **`:is()` and `:where()`** rank like the highest-listed pseudo inside them. Panda's `_hover` (`:is(:hover, [data-hover])`) sorts as hover.
 - **`:not()`** sorts first. `:not(:disabled)` means "enabled", so it must not take `:disabled`'s place.
 - **`:has()`** keeps its fixed place in group 1, whatever its argument. The element's own state beats the state of its children, the same as `:focus-within`, so `:has(:focus-visible)` loses to `:hover`.
-- A key with no listed pseudo inside it sorts first, and the selector text breaks ties among the keys that sort first.
+- A key with no listed pseudo inside it sorts first. Among the keys that sort first, shorthands still come before their longhands, and then the selector text breaks ties (section 7).
 
-Pseudo-elements stay a group of their own after the pseudo-class rules (section 3).
+Pseudo-element rules (`::before`, `::placeholder`) stay a group of their own, after the pseudo-class rules. A pseudo-element rule styles its own box, not the element, so it never competes with a pseudo-class rule. So `::placeholder`, which is in today's list, leaves it.
 
 **README:** #118 adds a section on changing a winner:
 - nest one condition inside the other, or write a compound selector, so the rule you want has the higher specificity;
@@ -159,13 +159,14 @@ Whatever the option:
 - Pseudo rules stay after plain rules. `:where()` adds no specificity, so the group order is all that makes `&:where(label:hover *)` beat a plain rule (finding 5).
 - At-rule rules stay after both groups (PRD story 32).
 - No tie may stay in first-seen order, which depends on which file the scanner reads first (finding 3).
+- **A shorthand still comes before the longhands it covers**, in every group, as today (`byDepth`, `engine.ts:127`, used by `sortRules` at `:135`). So a later `css()` argument's `marginInline` beats an earlier `margin`. The selector-text tiebreak comes only after this step. The resolved selector holds the class, and the class holds the property, so a text sort alone would put `…__marginInline_…` before `…__margin_…` (`I` sorts before `_`) and let the earlier `margin` win.
 
 **Decision: option (a)**, with these rules:
 
-1. Rank a chain by its highest-listed pseudo in the section 6 list. `:is()` and `:where()` rank by their highest-listed argument, `:not()` sorts first, and `:has()` keeps its fixed place. (The draft ignored every pseudo inside a functional pseudo. Section 6 replaces that rule.)
+1. Rank a chain by its highest-listed pseudo in the section 6 list. `:is()` and `:where()` rank by their highest-listed argument, `:not()` sorts first, and `:has()` keeps its fixed place. A key with no listed pseudo ranks first. (The draft ignored every pseudo inside a functional pseudo. Section 6 replaces that rule.)
 2. Then by condition count, so a longer chain comes later.
-3. Then by the resolved selector text, a fixed tiebreak that removes first-seen order (finding 3).
-4. A key with no listed pseudo ranks first.
+3. Then shorthands before the longhands they cover (`byDepth`).
+4. Then by the resolved selector text, a fixed tiebreak that removes first-seen order (finding 3).
 
 **The same condition written in two orders** (`&:hover:focus` and `&:focus:hover`; build 18, finding 6). Sorting the pseudos in the class name isn't safe in general: `::before` must stay last, and the argument of `:not()` is a selector. **Decision:** accept two classes (they cost only CSS size), with no warning.
 
@@ -173,17 +174,39 @@ Whatever the option:
 
 ### 8. Class-name format
 
-**Decision:** readable, with no hashing.
-- The class is the condition path in the order written: each alias, and the resolved selector, joined by `__`. Then comes `{prop}_{value}`.
+**Decision:** readable, with no hashing. The class is the condition path in the order written.
+
+**How a class name is built.** Walk the keys from the outside in, in the order written:
+
+1. An alias adds a part of its own (`@md`).
+2. Selector keys that come one after another, with no alias between them, are resolved into one part (`&:hover` then `&:not(:disabled)` → `&:hover:not(:disabled)`).
+3. The parts are joined by `__`, then comes `{prop}_{value}`.
+
+| Written as | Class name |
+|---|---|
+| `"&:hover"` | `&:hover__color_red` |
+| `"&:hover": { "&:not(:disabled)": … }` | `&:hover:not(:disabled)__color_red` |
+| `"&:hover:not(:disabled)"` | `&:hover:not(:disabled)__color_red` (same class as above) |
+| `"@md": { "&:hover": … }` | `@md__&:hover__color_red` |
+| `"&:hover": { "@md": … }` | `&:hover__@md__color_red` (same CSS rule as above, different class) |
+| `"&:hover": { "@md": { "&:focus": … } }` | `&:hover__@md__&:focus__color_red` (the alias splits the selector) |
+| `"@md": { "@reducedMotion": … }` | `@md__@reducedMotion__color_red` |
+| `"@reducedMotion": { "@md": … }` | `@reducedMotion__@md__color_red` (different class, and it sorts differently; section 10) |
+
+When two forms make the same CSS rule with different classes (rows 4 and 5), the stylesheet carries a duplicate rule. That cost is accepted so that a class always mirrors the code. The two forms still merge as one key (section 5).
+
 - The key keeps every character as written: `@`, `:`, `::`, `&`, brackets and parentheses. That extends #116's QA change, which made every class prefix keep its key's `:` or `@` (README, "Class name format"), so `":hover"` and an alias `"@hover"` can't make the same class.
-- The duplicate-class build error stays (PRD story 34). #118 builds the format and its escaping.
+- **The duplicate-class build error stays** (PRD story 34) as a safety net. The build fails when two rules that differ in selector, at-rules, property or value make one class. Today's check compares only pseudo-state conditions (`engine.ts:224-233`); #118 widens it to the whole rule. The encoding below means it shouldn't fire, but if a gap in the encoding is ever missed, the build fails loudly instead of silently dropping a rule.
+- #118 builds the format and its escaping.
 
 The rules:
 
 - **The leading `&` is kept.** `"&:hover"` gives `&:hover__…`, so every pseudo-state class name changes once (today `:hover__…`). The class then shows the key exactly as written. No special case is needed to keep `"&.a &"` and `".a &"` apart.
-- **The selector part is the resolved selector**, not the keys as written. `"&:hover": { "&:not(:disabled)": … }` and `"&:hover:not(:disabled)"` share `&:hover:not(:disabled)__…` (section 5).
-- **Selectors use the value encoding** from row 23: a run of whitespace becomes `_`, a literal `_` becomes `\_`, and whitespace collapses except inside quoted strings. `__` therefore appears only between parts, and different keys can't make one class. `"& :hover"` (descendant) gives `&_:hover__…`, which can't collide with `&:hover__…`.
-- **Aliases stay where they were written.** Stacked aliases keep their order (section 10). An alias nested inside a pseudo-class keeps its place as well: `"@md": { "&:hover": … }` gives `@md__&:hover__…`, and `"&:hover": { "@md": … }` gives `&:hover__@md__…`. Both make the same CSS rule, so when both forms are used the stylesheet carries a duplicate rule. That cost is accepted so that a class always mirrors the code. The two forms still merge as one key (section 5).
+- **Selectors use the value encoding** from row 23:
+  - Outside quoted strings, a run of whitespace becomes one `_`.
+  - Inside a quoted string, each space becomes `_` (no collapsing, since the spaces are part of the value). Any other whitespace character inside quotes, such as a tab, fails the build with a message to write it as a CSS escape (`\9 ` for a tab).
+  - A literal `\` becomes `\\`, and then a literal `_` becomes `\_`. Escaping `\` first keeps `Foo\ Bar` (an escaped space, `Foo\\_Bar`) apart from `Foo_Bar` (`Foo\_Bar`).
+  - So outside quoted strings `__` appears only between parts, and different keys can't make one class. `"& :hover"` (descendant) gives `&_:hover__…`, which can't collide with `&:hover__…`.
 - **No hash and no parent marker in the CSS.** The `&` is only a character in the class name. The stylesheet replaces `&` with the escaped class itself, so the CSS stays flat and the class is already unique per selector, aliases, property and value. `&` is valid in an HTML `class` attribute, and `cssEscape` (`engine.ts:30`) escapes it in the stylesheet. Only a developer's own `querySelector` call needs `CSS.escape()`, as the README already says.
 
 The #114 samples (FINDINGS, "Sample class-name lengths"), in this format:
@@ -195,7 +218,7 @@ The #114 samples (FINDINGS, "Sample class-name lengths"), in this format:
 | Checkbox, `"&:where(label:hover *)"` → `boxShadow` | `&:where(label:hover_*)__boxShadow_boxShadows-surface` | 52 | 80 |
 | Long, `"@md"` → `"@reducedMotion"` → `"label:hover &:not(:disabled)::before"` → `transform` | `@md__@reducedMotion__label:hover_&:not(:disabled)::before__transform_[scale(1)]` | 79 | 129 |
 
-The long sample's selector is `label:hover .\@md__\@reducedMotion__label\:hover_\&… :not(:disabled)::before`: the `&` became the escaped class.
+The long sample's selector is `label:hover .\@md__\@reducedMotion__label\:hover_\&…\[scale\(1\)\]:not(:disabled)::before`: the `&` became the escaped class, with no space before `:not`.
 
 **Changed from the draft.** The draft compared #114's Format 1 and Format 2 and recommended Format 1. Both were written before #116's QA change: they drop `:` and `@` from the prefix (`hover__…`, `md__…`) and collapse whitespace to `-`. Format 2 could also collide (`"& :hover"` and `"&:hover"` both became `hover`). The format above replaces both.
 
@@ -206,14 +229,14 @@ The long sample's selector is `label:hover .\@md__\@reducedMotion__label\:hover_
 - Style objects accept only alias keys, so a raw at-rule key fails the build.
 - Alias rules sort in the order the aliases are listed, so a later alias wins (`engine.ts:68-74`, `engine.ts:207-241`).
 
-**The width-order check** (built in #116, `validator.ts:136-190`, confirmed as built):
+**The width-order check** (built in #116, `validator.ts:136-193`, confirmed as built):
 
 - It applies only to `@media` aliases whose whole condition is `(min-width: X)` or `(width >= X)`.
 - Those must go narrow to wide, in one unit.
 - Every other alias skips the check: `@container`, `@supports`, `max-width`, and combined queries.
 - Container widths aren't checked against each other. FINDINGS ("`@container`") left that check optional. It can be added later if mixed-up container aliases turn out to be a real mistake.
 
-**The global reduced-motion rule** (open question 6). The preflight rule (`apps/backoffice-frontend/src/design-engine/css/preflight.css:375-390`) sets every animation and transition duration to `0.01ms !important`. An `!important` in the lower `reset` layer beats every atomic class. So a component can't use `@reducedMotion` to keep a gentle fade for reduced-motion users (FINDINGS, Reduced motion row).
+**The global reduced-motion rule** (open question 6). The preflight rule (`apps/backoffice-frontend/src/design-engine/css/preflight.css:374-390`) sets every animation and transition duration to `0.01ms !important`. An `!important` in the lower `reset` layer beats every atomic class. So a component can't use `@reducedMotion` to keep a gentle fade for reduced-motion users (FINDINGS, Reduced motion row).
 
 | Option | Result |
 |---|---|
@@ -230,7 +253,7 @@ The draft had recommended keeping the rule until the components had `@reducedMot
 
 ### 10. Nested and stacked aliases
 
-#116 rejects an alias nested inside another (`builder.ts:142-166`), pending this decision. The evidence is in FINDINGS, "Nested and stacked at-rules", with StyleX 0.19.2 and Panda 2.6.0 scratchpad builds.
+#116 rejects an alias nested inside another (`builder.ts:142-169`), pending this decision. The evidence is in FINDINGS, "Nested and stacked at-rules", with StyleX 0.19.2 and Panda 2.6.0 scratchpad builds.
 
 **Test case.** The panel's base transition is `transform 200ms`. From `@lg` up it is `transform 300ms`. From `@md` up, for a reduced-motion user, it is `none`. At 1200px with reduced motion on, all three rules match, and the right answer is `none`.
 - In the template's order, `@md` is alias 1, `@lg` is 2 and `@reducedMotion` is 5 (counting from 0, so `@sm` is 0).
@@ -253,7 +276,7 @@ StyleX's default isn't an option here: with `enableMediaQueryOrder` on, the last
 **Decision: sort by the outer alias (Panda's approach).** Changed from the draft.
 - Inside the at-rule group, a rule sorts by the position of its outer alias, the one written outside.
 - Rules with the same outer alias compare their next aliases the same way, in the order written. A rule whose aliases stop sooner comes first. (Tie rule, decided after the walkthrough.)
-- Then the chain rules from section 7 apply.
+- Then the chain rules from section 7 apply, including shorthands before longhands.
 
 **Why the tie rule.** Every alias rule has the same specificity (one class), so the later rule in the stylesheet wins. Without the tie rule, two rules with the same outer alias would fall to section 7's selector-text tiebreak, and the winner would depend on how the class names sort alphabetically. With it, the winner always comes from the order of `atRuleAliases`, the same as for single-alias rules. The order is `@sm` 0, `@md` 1, `@lg` 2, a custom `@touch` (`pointer: coarse`) 3, `@reducedMotion` 5:
 
@@ -291,7 +314,7 @@ The scratchpad builds:
 
 **Decision: `atRuleAliases` accepts it.**
 - The alternative was keeping #116's error, and developers would then write enter transitions in hand-written CSS, outside the atomic classes.
-- `"@starting": "@starting-style"` is a valid alias value, since it has no prelude. #116's validator lets `@starting-style` through without the "needs a condition" check.
+- `"@starting": "@starting-style"` is a valid alias value, since it has no prelude. #118 removes #116's error, adds `starting-style` to the at-rules an alias can be (`aliasAtRules`, `validator.ts:91`), and lets `@starting-style` skip the "needs a condition" check.
 
 **How it sorts:**
 
@@ -306,10 +329,33 @@ The scratchpad builds:
 - Among those rules, section 10 applies to their other aliases.
 - `"@md": { "@starting": … }` and `"&:popover-open": { "@starting": … }` work once #118 builds nesting.
 
+**Sorting last isn't enough on its own.** The sort only decides ties, and a pseudo-state rule has higher specificity than a top-level starting value. In this popover, the `:popover-open` rule (0,2,0) beats the starting rule (0,1,0), so the popover appears at full opacity with no fade, and nothing reports an error:
+
+```ts
+css({
+  opacity: 0,
+  transition: "opacity 200ms, display 200ms allow-discrete",
+  "&:popover-open": { opacity: 1 },
+  "@starting": { opacity: 0 },
+})
+```
+
+| Option | For | Against |
+|---|---|---|
+| README caveat only: write `@starting` inside the same selector | No engine change. | The failure stays silent. A developer finds it only in the README or by noticing the missing fade. |
+| A build check for a top-level `@starting` property that a pseudo-state key also sets | Catches the common case. | Misses a conflict split across two `css()` arguments, which merge at runtime. |
+| **Add `:not(#\#)` to every starting-style selector** (chosen; StyleX does the same) | Every element without `id="#"` matches `:not(#\#)`, so the rule matches the same elements, and it gains an ID's specificity: (0,1,0) becomes (1,1,0). A starting value then beats every rule made of classes and pseudo-classes. A nested starting value still beats a top-level one: (1,2,0) against (1,1,0). | One more special case when #118 writes the CSS, and a longer selector in DevTools. |
+
+**Decision (added after the walkthrough, 25 Nov 2026):** the engine adds `:not(#\#)` to the selector of every rule under a starting-style alias, as part of #118. A starting-style rule applies only when the element first gets its styles, so a starting value that always wins at that moment is what `@starting-style` means. The sort-last rule stays as the tiebreak between two starting values with the same specificity.
+
+```css
+@starting-style { .\@starting__opacity_0:not(#\#) { opacity: 0 } }
+```
+
 **Follow-up:**
 
 - Add `"@starting": "@starting-style"` to the theme template's example aliases, with a comment on #86.
-- In the README, add the caveat that a starting value needs a `transition` on the same element.
+- In the README, add the caveat that a starting value needs a `transition` on the same element, and say that a starting value always wins, with a nested one winning over a top-level one.
 
 ### 12. Verdicts for approval
 
@@ -324,7 +370,7 @@ Every proposed verdict in FINDINGS. "Covered by" means the issue that already bu
 | 5 | At-rules | Range syntax | Add | Covered by #116 (done) | Approved: add, covered by #116 |
 | 6 | At-rules | `@container` | Add (caveat: needs a container on an ancestor) | Covered by #116 | Approved: add, covered by #116 |
 | 7 | At-rules | `@supports` | Add | Covered by #116 | Approved: add, covered by #116 |
-| 8 | At-rules | `@starting-style` | Add; the engine sorts it last (section 11) | Small change to #116's validator and sort, plus a template alias (#86 comment). Its own issue, or part of #118 | Approved: add, part of #118 |
+| 8 | At-rules | `@starting-style` | Add; the engine sorts it last (section 11) | Small change to #116's validator and sort, plus a template alias (#86 comment). Its own issue, or part of #118 | Approved: add, part of #118. Added after the walkthrough: every starting-style selector gets `:not(#\#)`, so a top-level starting value beats a pseudo-state rule (section 11) |
 | 9 | At-rules | `@scope` | Handle in global CSS | None | Approved: handle in global CSS |
 | 10 | At-rules | `@property` | Handle in global CSS | None | Approved: handle in global CSS |
 | 11 | At-rules | Keyframes next to a component | Skip | None | Approved: skip |
@@ -339,7 +385,7 @@ Every proposed verdict in FINDINGS. "Covered by" means the issue that already bu
 | 20 | Values | `defineVars` / `createTheme` | Skip a new API; keep `colorModes` | None | Approved: skip; keep `colorModes` (subtree themes and `@property` in global CSS) |
 | 21 | Values | Recipes (#20) | Skip | Findings comment on #20 | Approved: skip; comment the findings on #20 and re-scope it as a docs issue for a README "Variants" section (lookup objects, `Button` as the example) |
 | 22 | Values | Dynamic values (#24) | Skip; close #24 | Close #24 | Approved: skip; comment the findings on #24 and close it |
-| 23 | Values | Class names from values | Skip `boxShadow` reordering; add a value collision check | **Own issue** (collision check) | Changed: a lossless class-name encoding instead of the collision check, part of #118. A space becomes `_` and a literal `_` becomes `\_` (Tailwind style); whitespace runs collapse except inside quoted strings. Different values can't share a class, so the pseudo-state collision check can go too. The token lookup collapses whitespace first, so a hand-written copy of a theme shadow gets the token name. No `boxShadow` reordering. The template comment is reworded (#86 comment) |
+| 23 | Values | Class names from values | Skip `boxShadow` reordering; add a value collision check | **Own issue** (collision check) | Changed: a lossless class-name encoding instead of the collision check, part of #118. A space becomes `_`, a literal `\` becomes `\\` and a literal `_` becomes `\_` (Tailwind style); whitespace runs collapse except inside quoted strings, where a non-space whitespace character fails the build (section 8). Different values can't share a class. The duplicate-class check stays as a safety net, widened to the whole rule (section 8, PRD story 34); with this encoding it shouldn't fire. The token lookup collapses whitespace first, so a hand-written copy of a theme shadow gets the token name. No `boxShadow` reordering. The template comment is reworded (#86 comment) |
 
 The open questions from "Alias nesting notes" have these verdicts:
 
@@ -362,11 +408,11 @@ The decisions in sections 1–11, for the same column:
 | 4 | Key typing | Option 2, own mapped type | Approved: Option 2 in its own mapped type, with a type test that `"&:hover"` is offered |
 | 5 | Merge resolution | Confirm | Approved: merge per resolved selector, at-rules and property; the last argument wins; the flat and nested forms of one condition share one class. Under row 10 (aliases in the order written) `"@md": { "@reducedMotion": … }` and `"@reducedMotion": { "@md": … }` are two keys and two classes that don't override each other (section 5 corrected). The README and #118 add a per-selector merge note: a conditional `css()` argument such as `isDisabled && { color: "gray" }` doesn't remove the `&:hover` rule (unlike StyleX); to drop it, write `!isDisabled && { "&:hover": … }` |
 | 6 | Pseudo-state order | To be researched | Approved: an ordered list in `mappings.ts`, extended to every pseudo-state, based on Panda 2.6.0's order with `:disabled` last; form and validation states before interaction states; `:is()`/`:where()` rank by their argument, `:not()` first, `:has()` fixed in group 1. The full list and the README notes are in section 6 |
-| 7 | Chain rule order | (a): top-level pseudos, then condition count, then selector text; same condition in two orders stays two classes | Approved: option (a). A chain ranks by its highest-listed pseudo in the section 6 list, then by condition count, then by resolved selector text. Rule 1 updated to match section 6 (section 7). Same condition in two orders (`&:hover:focus`, `&:focus:hover`) stays two classes, with no warning |
-| 8 | Class-name format | Format 1 | Changed: neither Format 1 nor 2. The condition path in the order written (aliases and the resolved selector, joined by `__`), then `{prop}_{value}`, keeping every character of the key (`@`, `:`, `::`, `&`, brackets), including the leading `&`. Selectors use row 23's encoding. An alias nested in a pseudo-class keeps its written place, so the stylesheet can carry a duplicate rule; accepted so the class mirrors the code. No hash. Details in section 8 |
+| 7 | Chain rule order | (a): top-level pseudos, then condition count, then selector text; same condition in two orders stays two classes | Approved: option (a). A chain ranks by its highest-listed pseudo in the section 6 list, then by condition count, then shorthands before longhands (as today), then by resolved selector text. Rule 1 updated to match section 6 (section 7). Same condition in two orders (`&:hover:focus`, `&:focus:hover`) stays two classes, with no warning |
+| 8 | Class-name format | Format 1 | Changed: neither Format 1 nor 2. The condition path in the order written, built by the steps and table in section 8, then `{prop}_{value}`, keeping every character of the key (`@`, `:`, `::`, `&`, brackets), including the leading `&`. Selectors use row 23's encoding, and the duplicate-class check stays as a safety net. Two forms of one CSS rule can give two classes, so the stylesheet can carry a duplicate rule; accepted so the class mirrors the code. No hash |
 | 9 | `atRuleAliases` | Confirm; width check stays `@media` only | Approved as #116 built it: alias keys only, alias order wins, width-order check for single min-width `@media` aliases only, no container check. Reduced-motion rule per Q6 |
 | 10 | Nested aliases | Last-listed alias, then condition count; `atRuleAliases` order in the class name; no depth limit | Changed: outer alias sort (Panda's approach); same outer alias: the plain parent first, then the next alias by `atRuleAliases` position (tie rule, with README examples); aliases in the order written in the class name; no depth limit (see row 12, Q1, Q3, Q5) |
-| 11 | `@starting-style` | Accept; the engine sorts it last | Approved: accept; the engine sorts it last, part of #118 (row 8) |
+| 11 | `@starting-style` | Accept; the engine sorts it last | Approved: accept; the engine sorts it last, part of #118 (row 8). Added after the walkthrough: the engine adds `:not(#\#)` to every starting-style selector, as StyleX does |
 
 ### 13. After approval
 
@@ -378,8 +424,8 @@ This ADR now records every decision, and its status is `accepted`. Steps 1–5 a
    - Add the pseudo-state order research to "Ordering notes for the ADR" (section 6).
    - Mark the "Sample class-name lengths" formats as superseded by section 8.
 2. **#118's acceptance criteria** (done; the #118 body was rewritten) get:
-   - nested aliases with the outer-alias sort, removing #116's nested-alias error and the matching type restriction (`types.ts:28-31`), plus unit tests and a playground demo (section 10);
-   - `@starting-style` sorted last (section 11);
+   - nested aliases with the outer-alias sort, removing #116's nested-alias error and the matching type restriction (`types.ts:28-32`), plus unit tests and a playground demo (section 10);
+   - `@starting-style` sorted last, with `:not(#\#)` on its selectors (section 11);
    - the `:is()` fix for a selector-list parent (section 1);
    - the class-name format and the lossless encoding (section 8, row 23), the token lookup that collapses whitespace first, and the reworded `boxShadow` template comment;
    - Option 2 with its type test (section 4);
@@ -406,12 +452,12 @@ The options for each decision are in its section above. In short:
 - **Chain order:** (a) the order list with a ranking rule (chosen), or (b) specificity only with a tiebreak.
 - **Class names:** #114's Format 1 or Format 2, both replaced by the key as written with a lossless encoding.
 - **Nested aliases:** outer alias (chosen), innermost alias, last-listed alias then condition count, or more conditions win. For the class name: the order written (chosen) or `atRuleAliases` order.
-- **`@starting-style`:** reject, accept with an engine sort (chosen), or accept with a "listed last" build check.
+- **`@starting-style`:** reject, accept with an engine sort (chosen), or accept with a "listed last" build check. Against pseudo-state rules: a README caveat, a build check, or `:not(#\#)` on every starting-style selector (chosen).
 
 ## Consequences
 
 - **Fewer types and faster checks.** Option 2 cuts the backoffice frontend's type check from about 31 s to about 5 s, and editor completion from about 5 s to under 100 ms.
-- **The code decides which condition wins in a few places.** A later pseudo in the list wins, a later alias in `atRuleAliases` wins, and a starting value always comes last. For stacked aliases, the alias written outside decides, so a developer who wants `@reducedMotion` to win writes it outside.
+- **The code decides which condition wins in a few places.** A later pseudo in the list wins, a later alias in `atRuleAliases` wins, and a starting value always comes last and always wins (`:not(#\#)`). For stacked aliases, the alias written outside decides, so a developer who wants `@reducedMotion` to win writes it outside.
 - **Every pseudo-state class name changes once.** `:hover__…` becomes `&:hover__…`, and whitespace in a key becomes `_`, not `-`. Nothing is published yet, so only #118's tests and the README change.
 - **Readable class names stay, and grow with nesting.** The long sample is 79 characters. A class mirrors the key as written, so the same rule nested two ways can appear twice in the stylesheet.
 - **#118 gets bigger.** It builds nesting, the chain sort, nested aliases, `@starting-style`, the new class names and the bare-key migration in one change, so the build never breaks between steps.

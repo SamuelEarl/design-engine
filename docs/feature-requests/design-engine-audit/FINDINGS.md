@@ -21,7 +21,7 @@ An **add** marked "covered by #116" needs no follow-up issue of its own: an alia
 | Audit date | At-rules (#111): 20 Nov 2026 (Baseline statuses checked on MDN 21 Nov 2026). Selectors and conditions (#112): 21 Nov 2026 (Baseline statuses checked on MDN the same day). Values, theme and API (#113): 23 Nov 2026 (Baseline statuses checked on MDN the same day). Key-typing measurements (#114): 24 Nov 2026. ADR checkpoint rows (#117): 24 Nov 2026. ADR verdicts and the pseudo-state order builds (#117): 25 Nov 2026 |
 | StyleX | `@stylexjs/stylex` 0.19.2 (npm latest on the #111–#113 and #117 audit dates; #114 doesn't use it). The #117 scratchpad builds used `@stylexjs/babel-plugin` 0.19.2. Docs: <https://stylexjs.com/llms-full.txt> |
 | Panda CSS | `@pandacss/dev` 2.6.0 (npm latest on the #111–#113 and #117 audit dates; #114 doesn't use it). The #117 scratchpad builds added `@pandacss/preset-base` and `@pandacss/preset-panda` 2.6.0. Docs: <https://panda-css.com/llms-full.txt> |
-| Design Engine | At-rules: `packages/design-engine` on branch `feature/issue-111` (base commit `0dc5a98`). Selectors and conditions: branch `feature/issue-112` (base commit `9f689eb`). Values, theme and API: branch `feature/issue-113` (base commit `0b270b7`). Key-typing measurements: branch `feature/issue-114` (base commit `dc5f99b`), TypeScript 5.9.3. ADR checkpoint rows: branch `feature/issue-117` (base commit `b4fb80a`), after #116 replaced `mediaQueries` with `atRuleAliases` |
+| Design Engine | At-rules: `packages/design-engine` on branch `feature/issue-111` (base commit `0dc5a98`). Selectors and conditions: branch `feature/issue-112` (base commit `9f689eb`). Values, theme and API: branch `feature/issue-113` (base commit `0b270b7`). Key-typing measurements: branch `feature/issue-114` (base commit `dc5f99b`), TypeScript 5.9.3. ADR checkpoint rows: branch `feature/issue-117` (base commit `b4fb80a`), after #116 replaced `mediaQueries` with `atRuleAliases`. Code line numbers (`engine.ts:146` and the like) are as of the base commit of the audit that wrote the row, so some have moved since. ADR 0005 cites current lines |
 | Baseline source | MDN page Baseline banners (the `baseline` field of each page's `index.json`) |
 
 ## How to read a row
@@ -72,7 +72,7 @@ So today the engine reads only `theme.mediaQueries`, wraps each value in `@media
 | Range syntax | Widely ¹ | Raw `@media` string, any syntax | Breakpoints output `width >=` | `min-width` only | Add, covered by #116 | Fits |
 | `@container` | Widely | Not in the docs | `@/sm`, `@sidebar/sm`, raw `@container` | None | Add, covered by #116 | Fits with a caveat ⚠️ needs a container on an ancestor |
 | `@supports` | Widely | Raw `@supports` condition | Raw `@supports` key | None | Add, covered by #116 | Fits |
-| `@starting-style` | Newly | Not in the docs; a build sorts it after every other condition | `_starting`; a build emits it last | #116 rejects the alias and links #117 | Approved: add, accepted by `atRuleAliases`; the engine always sorts it after every other alias. Part of #118 | Fits with a caveat ⚠️ needs a transition |
+| `@starting-style` | Newly | Not in the docs; a build sorts it after every other condition | `_starting`; a build emits it last | #116 rejects the alias and links #117 | Approved: add, accepted by `atRuleAliases`; the engine always sorts it after every other alias and adds `:not(#\#)` so it beats pseudo-state rules. Part of #118 | Fits with a caveat ⚠️ needs a transition |
 | Nested and stacked at-rules | Widely ² | Nested condition objects; a build shows the last key written wins | Nested conditions; a build sorts by the outer condition | #116 rejects an alias inside an alias and links #117 | Changed: add, covered by #118; sort by the outer alias (ADR section 10) | Fits |
 | `@scope` | Newly | Not in the docs | Not in the docs | None | Handle in global CSS | ⚠️ doesn't fit |
 | `@property` | Newly | `stylex.types.*` | `globalVars` | None | Handle in global CSS | ⚠️ doesn't fit |
@@ -142,7 +142,7 @@ The Reference table on the same page maps `_motionReduce` to `@media (prefers-re
 
 - No per-style condition. A key that isn't in `theme.mediaQueries` is silently skipped (`packages/design-engine/src/engine.ts:190-192`; scratchpad builds 2 and 3).
 - The theme template already has a prototype alias, `"@reducedMotion": "@media (prefers-reduced-motion: reduce)"` (`packages/design-engine/templates/styles/theme.ts:298`). Nothing reads it yet.
-- The app turns off all animations and transitions globally with an `!important` rule in the reset layer (`apps/backoffice-frontend/src/design-engine/css/preflight.css:375-390`).
+- The app turns off all animations and transitions globally with an `!important` rule in the reset layer (`apps/backoffice-frontend/src/design-engine/css/preflight.css:374-390`).
 
 **Proposed verdict: add, covered by #116 (`atRuleAliases`).** No separate "add" issue. The alias lets a component change *what* moves under reduced motion, like a fade in place of a slide.
 
@@ -607,6 +607,8 @@ A starting value under a state, such as `[open]` or `:popover-open`, nests the a
 
 **Decision (ADR 0005, section 11):** approved as proposed, with option 1 (the engine sorts it last). It is built as part of #118, not as its own issue. The README adds the caveat that a starting value needs a `transition` on the same element.
 
+Added after the walkthrough: sorting last only decides ties, so a top-level starting value would still lose to a pseudo-state rule such as `"&:popover-open": { opacity: 1 }` ((0,2,0) against (0,1,0)). The engine adds `:not(#\#)` to every starting-style selector, as the StyleX build above does. It matches every element without `id="#"` and adds an ID's specificity, so a starting value always wins, and a nested one still beats a top-level one.
+
 **API sketch and sort position**
 
 ```ts
@@ -737,7 +739,7 @@ Output (`utilities` layer, other rules left out):
 
 **Design Engine**
 
-#116 rejects an alias inside an alias. The build fails with `Nesting one alias inside another ("@md" > "@reducedMotion") isn't supported yet. See https://github.com/SamuelEarl/backops-solidjs/issues/117` (`packages/design-engine/src/builder.ts:142-166`). The style type allows only CSS properties under an alias key (`packages/design-engine/src/types.ts:28-31`). Single alias rules sort in `atRuleAliases` order (`engine.ts:68-74`). The template lists `@sm`, `@md`, `@lg`, `@xl`, `@xxl`, `@reducedMotion`, `@containerSm`, `@supportGrid` (`templates/styles/theme.ts:284-297`).
+#116 rejects an alias inside an alias. The build fails with `Nesting one alias inside another ("@md" > "@reducedMotion") isn't supported yet. See https://github.com/SamuelEarl/backops-solidjs/issues/117` (`packages/design-engine/src/builder.ts:142-169`). The style type allows only CSS properties under an alias key (`packages/design-engine/src/types.ts:28-32`). Single alias rules sort in `atRuleAliases` order (`engine.ts:68-74`). The template lists `@sm`, `@md`, `@lg`, `@xl`, `@xxl`, `@reducedMotion`, `@containerSm`, `@supportGrid` (`templates/styles/theme.ts:284-297`).
 
 **The sort options**, run against the test case. With the template order, `@md` is alias 1, `@lg` is 2 and `@reducedMotion` is 5 (counting from 0, so `@sm` is 0).
 
@@ -1422,7 +1424,7 @@ The order list (`mappings.ts:5-12`) has six entries, so most pseudo-states sort 
   - `:disabled` comes before the interaction states, so a hovered disabled element shows the hover style in a tie.
   - The build has no condition for several pseudo-states: `:root`, `:scope`, `:nth-child()` with an argument (only `even` and `odd`), `:nth-last-child()`, `:nth-of-type()`, `:link`, `:any-link`, `:target-within`, `:lang()`, `:blank`, `:defined`, `:modal`, `:picture-in-picture`, `:paused`, `:playing`, `:past` and `:future`. `:has()` is written as a raw selector.
 
-**Decision (ADR 0005, sections 6 and 7).** Option (a), with an ordered list extended to every pseudo-state. It is based on Panda's order with `:disabled` moved last, and the pseudo-states Panda lacks go next to their closest neighbours, using StyleX's grouping. `:is()` and `:where()` rank by their highest-listed argument, `:not()` sorts first, and `:has()` keeps a fixed place. A chain then ranks by its condition count, then by selector text, so no tie stays in first-seen order. The same condition in two orders stays two classes, with no warning. The full list is in ADR section 6.
+**Decision (ADR 0005, sections 6 and 7).** Option (a), with an ordered list extended to every pseudo-state. It is based on Panda's order with `:disabled` moved last, and the pseudo-states Panda lacks go next to their closest neighbours, using StyleX's grouping. `:is()` and `:where()` rank by their highest-listed argument, `:not()` sorts first, and `:has()` keeps a fixed place. A chain then ranks by its condition count, then shorthands before longhands (as today), then by selector text, so no tie stays in first-seen order. The same condition in two orders stays two classes, with no warning. The full list is in ADR section 6.
 
 ---
 
@@ -2006,10 +2008,11 @@ if (seen.has(rule.cls)) {
 
 `normalize` trims and collapses whitespace the way `toClassName` does, so `"0px  2px"` and `"0px 2px"` still share a class without an error.
 
-**Decision (ADR 0005, section 12, row 23): changed.** A lossless class-name encoding replaces the collision check, as part of #118.
+**Decision (ADR 0005, section 12, row 23): changed.** A lossless class-name encoding replaces the value collision check proposed above, as part of #118.
 
-- A run of whitespace becomes `_`, and a literal `_` becomes `\_` (Tailwind's approach). Whitespace collapses, except inside quoted strings.
-- Different values can't share a class, so build 32's silent drop can't happen, and the pseudo-state collision check can go too.
+- A run of whitespace becomes `_`, a literal `\` becomes `\\`, and a literal `_` becomes `\_` (Tailwind's approach). Whitespace collapses, except inside quoted strings, where each space becomes `_` and any other whitespace character fails the build (ADR section 8).
+- Different values can't share a class, so build 32's silent drop can't happen.
+- The existing duplicate-class check stays as a safety net (PRD story 34). #118 widens it from pseudo-state conditions to the whole rule, so a missed gap in the encoding fails the build instead of dropping a rule.
 - The token lookup collapses whitespace first, so a hand-written copy of a theme shadow with extra spaces still gets the token name.
 - No `boxShadow` reordering. The template comment is reworded (#86 comment).
 
@@ -2255,6 +2258,6 @@ None of the three forms work. Every nested object under a condition key throws `
 1. **Sort order of stacked aliases.** `"@md": { "@reducedMotion": … }` and `"@reducedMotion": { "@md": … }` are the same condition. Proposal: sort a stacked rule by the position of its **last-listed** alias in `atRuleAliases`, then by condition count, so a rule under more conditions comes after a rule under fewer. That matches "a later alias wins" for single aliases. **Decision (ADR 0005, section 10): changed.** Sort by the **outer** alias, the one written outside. Rules with the same outer alias compare their next aliases the same way, and a rule whose aliases stop sooner comes first. Then the chain rules apply.
 2. **Sort order of an alias with a `&` chain inside**, against a plain `&` chain. Proposal: the at-rule group still comes after the plain and pseudo groups (PRD story 32), whatever the `&` chain is. Inside the at-rule group, sort by alias first, then by the `&` chain rule the ADR picks for pseudos. **Decision:** approved. Aliases first (outer alias), then the chain rules (ADR sections 7 and 10).
 3. **Class name for stacked aliases.** The PRD format is alias, then resolved selector (`md__hover…__color_…`). Stacked aliases would be `md__reducedMotion__…`. If swapped order must give one class, aliases in the name are written in `atRuleAliases` order, not source order. **Decision (ADR 0005, sections 8 and 10): changed.** The aliases are written in the order written, so swapped nesting gives two classes. That follows from the outer-alias sort: the two nestings sort to different places. The class names keep the `@` (`@md__@reducedMotion__…`).
-4. **Should base styles accept aliases?** Today base styles allow only `&` nesting (`engine.ts:304-336`), so a global reduced-motion or print rule still has to be hand-written CSS. Allowing alias keys in `theme.base` would cover the "handle in global CSS" rows (`@scope` donut boundaries aside) without raw at-rules. That isn't in the PRD, so 1e decides whether to take it. **Decision:** approved: add, as its own issue after #118 (ADR section 2).
+4. **Should base styles accept aliases?** Today base styles allow only `&` nesting (`engine.ts:304-335`), so a global reduced-motion or print rule still has to be hand-written CSS. Allowing alias keys in `theme.base` would cover the "handle in global CSS" rows (`@scope` donut boundaries aside) without raw at-rules. That isn't in the PRD, so 1e decides whether to take it. **Decision:** approved: add, as its own issue after #118 (ADR section 2).
 5. **Depth limit.** Native nesting has none. A depth limit isn't needed for correctness. Proposal: no limit, but the class name grows with every level, and 1d records sample lengths. **Decision:** approved: no limit (ADR section 10).
-6. **The global reduced-motion rule and the `@reducedMotion` alias.** The preflight rule (`apps/backoffice-frontend/src/design-engine/css/preflight.css:375-390`) forces every duration to `0.01ms !important`, so no component-level reduced-motion transition can run (see the Reduced motion row). Options: keep it (the alias only changes which properties animate), narrow it to animations, or drop it once components use the alias. 1e decides. **Decision (ADR 0005, section 9): changed.** Narrow it now, as its own issue. The issue drops the transition lines from the preflight rule and adds `@reducedMotion` styles to the Fanny Pack UI components in the same change (a template change, so it gets a #86 comment). The README Roadmap note then says to write `@reducedMotion` at the outer level.
+6. **The global reduced-motion rule and the `@reducedMotion` alias.** The preflight rule (`apps/backoffice-frontend/src/design-engine/css/preflight.css:374-390`) forces every duration to `0.01ms !important`, so no component-level reduced-motion transition can run (see the Reduced motion row). Options: keep it (the alias only changes which properties animate), narrow it to animations, or drop it once components use the alias. 1e decides. **Decision (ADR 0005, section 9): changed.** Narrow it now, as its own issue. The issue drops the transition lines from the preflight rule and adds `@reducedMotion` styles to the Fanny Pack UI components in the same change (a template change, so it gets a #86 comment). The README Roadmap note then says to write `@reducedMotion` at the outer level.
