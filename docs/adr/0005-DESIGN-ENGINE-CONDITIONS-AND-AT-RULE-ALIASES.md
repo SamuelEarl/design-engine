@@ -36,7 +36,9 @@ Rejected:
 - **Nested objects without `&`** (StyleX's nested condition values, Panda's `_hover: { _focus: … }`). That isn't native CSS, and a developer can't tell a descendant from a compound condition.
 - **Named ancestor and sibling APIs** (Panda's `_group*` / `_peer*`, StyleX's `stylex.when.*` with markers). FINDINGS, "Ancestor and sibling conditions": skip. `&` selectors cover them with no new API.
 
-**A selector-list parent.** When a base style's parent is a selector list, the engine resolves `&` as `:is(<list>)`, as native nesting does. Today it pastes the text, so `"h1, h2": { "& span": … }` gives `h1, h2 span`, which also matches every `h1` (build 22; FINDINGS, Nesting row). #118 fixes it to give `:is(h1, h2) span`. This affects base styles only: an atomic class's parent is always one class.
+**A selector-list parent.** When a base style's parent is a selector list, the engine resolves `&` as `:is(<list>)`, as native nesting does. Today it pastes the text, so `"h1, h2": { "& span": … }` gives `h1, h2 span`, which also matches every `h1` (build 22; FINDINGS, Nesting row). #118 fixes it to give `:is(h1, h2) span`.
+
+**Amended in #118 planning (section 14, A1):** the `:is()` rule is wider, and it applies to base styles and `css()` alike. `&` always stands for the parent wrapped in `:is()`, as in native CSS. The engine writes the plain parent text only when the parent is a single compound selector (no top-level comma or combinator), because `:is()` around one compound selector changes nothing. An atomic parent can be a list (`"&:hover, &:focus-visible"`) or have a combinator (`"label:hover &"`), so the first wording ("base styles only") was wrong.
 
 ### 2. Base-style syntax
 
@@ -60,6 +62,8 @@ Rejected:
 - Panda documents the same rule for selectors ("Conditional Styles > Pseudo Elements > Notes").
 
 **Changed from the draft:** the draft proposed allowing an alias inside a pseudo-element key (FINDINGS, "Pseudo-elements end the chain"). That key order would do nothing in a real stylesheet, so the narrowing was dropped and the FINDINGS note is corrected.
+
+**Amended in #118 planning (section 14, A3): the alias part above is reversed.** MDN describes older behavior. The current CSS Nesting spec (§5, nested declarations rules) says a nested declarations rule "matches the exact same elements and pseudo-elements as its parent style rule", so `"&::placeholder": { "@md": … }` styles the placeholder at `@md`, the same as `"@md": { "&::placeholder": … }`. The engine allows it, and the two forms merge as one key (section 5). Only a **selector** key under a pseudo-element stays a build error, because `&` can't represent a pseudo-element (CSS Nesting §4). Its message suggests `"&:hover::before"`, or a flat chain such as `"&::part(tab):hover"`.
 
 ### 4. Key typing
 
@@ -137,6 +141,7 @@ Functional pseudos:
 - **`:not()`** sorts first. `:not(:disabled)` means "enabled", so it must not take `:disabled`'s place.
 - **`:has()`** keeps its fixed place in group 1, whatever its argument. The element's own state beats the state of its children, the same as `:focus-within`, so `:has(:focus-visible)` loses to `:hover`.
 - A key with no listed pseudo inside it sorts first. Among the keys that sort first, shorthands still come before their longhands, and then the selector text breaks ties (section 7).
+- **A list key** (`"&:hover, &:focus-visible"`) ranks like `:is()`: by its highest-listed pseudo. (Amended in #118 planning, section 14, A2.)
 
 Pseudo-element rules (`::before`, `::placeholder`) stay a group of their own, after the pseudo-class rules. A pseudo-element rule styles its own box, not the element, so it never competes with a pseudo-class rule. So `::placeholder`, which is in today's list, leaves it.
 
@@ -164,7 +169,7 @@ Whatever the option:
 **Decision: option (a)**, with these rules:
 
 1. Rank a chain by its highest-listed pseudo in the section 6 list. `:is()` and `:where()` rank by their highest-listed argument, `:not()` sorts first, and `:has()` keeps its fixed place. A key with no listed pseudo ranks first. (The draft ignored every pseudo inside a functional pseudo. Section 6 replaces that rule.)
-2. Then by condition count, so a longer chain comes later.
+2. Then by condition count, so a longer chain comes later. The count is the number of simple selectors other than the atomic class, at the top level only: arguments inside `:not()`, `:is()` or `:where()` don't add to it. (Amended in #118 planning, section 14, A5.)
 3. Then shorthands before the longhands they cover (`byDepth`).
 4. Then by the resolved selector text, a fixed tiebreak that removes first-seen order (finding 3).
 
@@ -402,9 +407,9 @@ The decisions in sections 1–11, for the same column:
 
 | Section | Decision | Recommendation | Maintainer decision |
 |---|---|---|---|
-| 1 | Condition syntax | Confirm `&` nesting | Approved: native `&` nesting at any depth; flat and nested forms make one class; ancestor and sibling conditions are plain `&` selectors. #118 fixes a selector-list parent in base styles to resolve `&` as `:is(…)` |
+| 1 | Condition syntax | Confirm `&` nesting | Approved: native `&` nesting at any depth; flat and nested forms make one class; ancestor and sibling conditions are plain `&` selectors. #118 fixes a selector-list parent in base styles to resolve `&` as `:is(…)`. **Amended in #118 planning (section 14, A1):** the `:is()` rule covers any parent that isn't a single compound selector, in base styles and `css()` alike |
 | 2 | Base-style syntax | Confirm | Approved: base styles keep `&` nesting; aliases in base styles are Q4's own issue |
-| 3 | Bare-key error | Confirm, with the alias-under-pseudo-element narrowing | Changed: confirm, no narrowing. Any key under a pseudo-element is a build error, aliases included; the message says to write `"@md": { "&::placeholder": … }`. Native CSS ignores an at-rule nested in a pseudo-element (MDN, "& nesting selector > Cannot represent pseudo-elements"), so the narrowing's key order would do nothing in a real stylesheet. Correct the FINDINGS "Pseudo-elements end the chain" note |
+| 3 | Bare-key error | Confirm, with the alias-under-pseudo-element narrowing | Changed: confirm, no narrowing. Any key under a pseudo-element is a build error, aliases included; the message says to write `"@md": { "&::placeholder": … }`. Native CSS ignores an at-rule nested in a pseudo-element (MDN, "& nesting selector > Cannot represent pseudo-elements"), so the narrowing's key order would do nothing in a real stylesheet. Correct the FINDINGS "Pseudo-elements end the chain" note. **Amended in #118 planning (section 14, A3):** the alias part is reversed. CSS Nesting §5 says nested declarations match the parent's pseudo-elements, so an alias under a pseudo-element is allowed; only a selector key under one is an error |
 | 4 | Key typing | Option 2, own mapped type | Approved: Option 2 in its own mapped type, with a type test that `"&:hover"` is offered |
 | 5 | Merge resolution | Confirm | Approved: merge per resolved selector, at-rules and property; the last argument wins; the flat and nested forms of one condition share one class. Under row 10 (aliases in the order written) `"@md": { "@reducedMotion": … }` and `"@reducedMotion": { "@md": … }` are two keys and two classes that don't override each other (section 5 corrected). The README and #118 add a per-selector merge note: a conditional `css()` argument such as `isDisabled && { color: "gray" }` doesn't remove the `&:hover` rule (unlike StyleX); to drop it, write `!isDisabled && { "&:hover": … }` |
 | 6 | Pseudo-state order | To be researched | Approved: an ordered list in `mappings.ts`, extended to every pseudo-state, based on Panda 2.6.0's order with `:disabled` last; form and validation states before interaction states; `:is()`/`:where()` rank by their argument, `:not()` first, `:has()` fixed in group 1. The full list and the README notes are in section 6 |
@@ -441,6 +446,38 @@ This ADR now records every decision, and its status is `accepted`. Steps 1–5 a
 4. **Existing issues** (done): the findings are commented on #20, which is re-scoped as a README "Variants" docs issue (row 21), and on #24, which is closed as not planned (row 22). The outdated class-name wording in #110 is rewritten to match section 8, and #114 and #117 have a "Superseded" note.
 5. **#86 comments** for each template change. The keyframes/animations reorder in the theme template is posted. The `@starting` alias and the `boxShadow` comment are posted by #118, and the reduced-motion rule by #122, when those issues change the templates (each lists it in its acceptance criteria).
 6. Remove the #117 links from #116's errors as their features are built (`validator.ts:93-94`, `builder.ts:142-143`). Listed in #118.
+
+### 14. Amendments (#118 planning, 27 Nov 2026)
+
+Planning #118 against the current CSS specs found places where the decisions above didn't match native CSS. The maintainer's rule for these: match native CSS as closely as possible, and where native CSS fails silently, be stricter with a build error that suggests a fix. Each amended section links here.
+
+**A1. The `:is()` rule covers every parent that isn't a single compound selector** (amends section 1 and row 1).
+- Native CSS: `&` behaves as `:is(<parent>)` (CSS Nesting §4). For a complex parent this differs from pasting the text: `.a .b { .x & {} }` matches `.x :is(.a .b)`, not `.x .a .b`.
+- Decision: the engine writes `:is(<parent>)`, and writes the plain text only when the parent is a single compound selector. The rule is the same for base styles and `css()`. Examples: `"h1, h2": { "& span": … }` → `:is(h1, h2) span`; `"label:hover &": { ".dark &": … }` → `.dark :is(label:hover .c)`; `"&:hover, &:focus-visible": { "& svg": … }` → `:is(.c:hover, .c:focus-visible) svg`.
+- `:is()` takes the highest specificity in its list. The README says so.
+
+**A2. List keys in `css()`** (amends section 6).
+- Native CSS allows a nested selector list. The engine supports it: `"&:hover, &:focus-visible": { … }` emits `.c:hover, .c:focus-visible` at the top level.
+- Every item must contain `&`, or the build fails.
+- A list ranks like `:is()`: by its highest-listed pseudo.
+
+**A3. Pseudo-elements** (amends section 3 and row 3).
+- **An alias under a pseudo-element is allowed.** CSS Nesting §5: a nested declarations rule "matches the exact same elements and pseudo-elements as its parent style rule". MDN's "Cannot represent pseudo-elements" note covers `&` itself, and its at-rule wording predates this. `"&::placeholder": { "@md": … }` makes the same rule as `"@md": { "&::placeholder": … }`, and the two merge as one key.
+- **A selector key under a pseudo-element is a build error**, because `&` can't represent a pseudo-element (§4) and the browser would match nothing. The message suggests `"&:hover::before"`, or a flat chain such as `"&::part(tab):hover"`.
+- **A list key with a pseudo-element item and a nested selector key is a build error**, with the fix "split the list".
+- **A flat `"&::before:hover"` is allowed.** Selectors 4 §3.6.3 allows user-action pseudo-classes after a pseudo-element. It means "the hovered `::before`", which differs from `"&:hover::before"` ("the `::before` of the hovered element"). The README explains the difference.
+
+**A4. Unknown-pseudo check** (adds detail to PRD story 13 and section 4). The build checks every resolved selector, atomic and base:
+- Known names come from mdn-data's `css/selectors.json` plus every name in the section 6 list. `mdn-data` becomes a direct dependency of `@thega/design-engine`.
+- The legacy single-colon pseudo-elements (`:before`, `:after`, `:first-line`, `:first-letter`) fail the build with the fix "write `&::before`". Browsers still accept them, but the engine wants one spelling, and the generated keys leave them out of autocomplete.
+- Vendor-prefixed names (`-webkit-`, `-moz-`, `-ms-`) pass without a check, so `::-webkit-scrollbar` works.
+- **A list that mixes vendors fails the build.** In a plain selector list, one unknown item drops the whole rule, so `"&::-webkit-x, &::-moz-x"` would style nothing in any browser. If an item has a vendor-prefixed pseudo and another item lacks that prefix, the build fails and suggests separate keys, or `&:is(…)` for pseudo-classes. Prefixed pseudos inside `:is()` or `:where()` don't count, because those lists are forgiving; those inside `:not()` or `:has()` do.
+
+**A5. Rule order details** (amends section 7).
+- The condition count is the number of simple selectors other than the atomic class, at the top level only.
+- The CSS uses the normalized value (whitespace runs collapsed, ends trimmed), and the duplicate-class check compares normalized values.
+
+**A6. README "Changing a winner"** (amends section 6's README note). It leads with the one rule a developer needs: to make a rule win, make it more specific (nest it, and not inside `:where()`). Then it lists what happens on an exact tie: groups, then the section 6 list, then more conditions, then shorthands before longhands, then the selector text. It ends: if you rely on the last three steps, make the rule more specific instead. The "Merging and overrides" section says to merge with `css(a, b)`, never by joining two `css()` strings.
 
 ## Considered options
 

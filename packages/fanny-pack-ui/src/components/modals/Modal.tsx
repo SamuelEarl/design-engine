@@ -23,15 +23,15 @@ const dialogStyles = {
   color: colors.textColor,
   boxShadow: theme.boxShadows.popup,
   animation: theme.animations["modal-in"],
-  "::backdrop": {
+  "&::backdrop": {
     backgroundColor: "rgb(0 0 0 / 50%)",
     animation: theme.animations["backdrop-in"],
   },
   // `animateClose()` sets `data-closing` to play the exit animations before it closes the dialog.
-  ":is([data-closing])": {
+  "&:is([data-closing])": {
     animation: theme.animations["modal-out"],
   },
-  ":is([data-closing])::backdrop": {
+  "&:is([data-closing])::backdrop": {
     animation: theme.animations["backdrop-out"],
   },
   "@lg": {
@@ -82,15 +82,15 @@ const closeButtonStyles = {
   outlineColor: colors.fieldOutlineColor,
   outlineOffset: theme.outlines.outlineOffset,
   cursor: "pointer",
-  ":hover": {
+  "&:hover": {
     backgroundColor: colors.secondaryFillColorHovered,
     boxShadow: theme.boxShadows.surface,
   },
-  ":active": {
+  "&:active": {
     backgroundColor: colors.secondaryFillColorHovered,
     boxShadow: theme.boxShadows.surface,
   },
-  ":focus-visible": {
+  "&:focus-visible": {
     outlineWidth: theme.outlines.outlineWidth,
   },
 } satisfies StyleObject;

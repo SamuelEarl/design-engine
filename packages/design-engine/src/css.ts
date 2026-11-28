@@ -6,8 +6,8 @@ import { classNames, shorthands } from "virtual:design-engine";
 import { missingClassEvent } from "./dev-events.js";
 import type { MissingClassData } from "./dev-events.js";
 import { docsLinks, seeDocs } from "./docs-links.js";
-import { createEngine, isConditionKey } from "./engine.js";
-import type { EngineTheme, ShorthandTable } from "./engine.js";
+import { createEngine } from "./engine.js";
+import type { CSSRule, EngineTheme, ShorthandTable } from "./engine.js";
 import type { ClassNames, StyleObject, StyleObjectFor } from "./types.js";
 
 // css() skips a falsy argument, so `condition && styles` works.
@@ -29,54 +29,37 @@ export type CSSFunctionOptions = {
 // CSS, because generated.css already has a rule for every class the build found. createCSS passes it the copies
 // of the virtual module, and tests pass their own.
 export function createCSSFunction({ theme, shorthands, classNames }: CSSFunctionOptions): (...args: CSSArgument[]) => ClassNames {
-  const { generateAtomicRules } = createEngine(theme, shorthands);
+  const { generateAtomicRules } = createEngine(theme);
 
-  // If `key` is a shorthand, removes from `target` every longhand it covers, so the shorthand replaces the
-  // earlier longhands as it would in plain CSS. A longhand never removes a shorthand, because the shorthand still
-  // sets the other longhands. ":" and "@" keys are never shorthands, so they remove nothing.
-  function dropCoveredLonghands(target: Record<string, unknown>, key: string): void {
-    if (!Object.hasOwn(shorthands, key)) return;
-    for (const longhand of shorthands[key]) delete target[longhand];
-  }
+  // The merge key of a rule with no condition.
+  const plainMergeKey = JSON.stringify([[], "&"]);
 
-  // Copies each key of `source` into `target` in key order, after dropping the longhands it covers. It skips a
-  // value of undefined or null, so that key never replaces or drops an earlier value.
-  function assignDeclarations(target: Record<string, unknown>, source: object): void {
-    for (const [key, value] of Object.entries(source)) {
-      if (value === undefined || value === null) continue;
-      dropCoveredLonghands(target, key);
-      target[key] = value;
-    }
-  }
-
-  // Merges the arguments with JavaScript spread rules, one level deep. A top-level CSS property from a later
-  // argument replaces the earlier value. The merge spreads a condition object into the earlier one, so
-  // overriding `":hover"` `outlineColor` keeps the other `":hover"` properties. The merge skips a value of
-  // undefined or null at both levels, so it never replaces an earlier value. It copies keys in argument order and
-  // then key order, and a shorthand drops the longhands that came before it, from earlier arguments or earlier
-  // in the same argument, separately for each condition. This follows StyleX's application-order mode.
-  function mergeStyles(args: CSSArgument[]): StyleObject {
-    const merged: Record<string, unknown> = {};
+  // Merges the arguments like plain CSS with every declaration written into one rule in argument order. Each argument
+  // becomes rules first, so a key written flat and the same chain written nested merge, at any depth. A later rule
+  // replaces an earlier one with the same merge key and property, and its class keeps the later argument's form. A
+  // shorthand drops the longhands that came before it under the same merge key, from earlier arguments or earlier in
+  // the same argument. A longhand never drops a shorthand, because the shorthand still sets the other longhands. A
+  // value of undefined or null makes no rule, so it never replaces or drops an earlier value. This follows StyleX's
+  // application-order mode.
+  function mergeRules(args: CSSArgument[]): CSSRule[] {
+    // Merge key → property as written → rule. Both maps keep the order each key was first set.
+    const groups = new Map<string, Map<string, CSSRule>>([[plainMergeKey, new Map()]]);
     for (const arg of args) {
       if (!arg) continue;
-      for (const [key, value] of Object.entries(arg)) {
-        if (value === undefined || value === null) continue;
-        if (isConditionKey(key)) {
-          const condition = { ...(merged[key] as object) };
-          assignDeclarations(condition, value as object);
-          merged[key] = condition;
+      for (const rule of generateAtomicRules([arg])) {
+        const group = groups.get(rule.mergeKey) ?? new Map<string, CSSRule>();
+        groups.set(rule.mergeKey, group);
+        if (Object.hasOwn(shorthands, rule.key)) {
+          for (const longhand of shorthands[rule.key]) group.delete(longhand);
         }
-        else {
-          dropCoveredLonghands(merged, key);
-          merged[key] = value;
-        }
+        group.set(rule.key, rule);
       }
     }
-    return merged as StyleObject;
+    return [...groups.values()].flatMap(group => [...group.values()]);
   }
 
   return (...args) => {
-    const classes = generateAtomicRules([mergeStyles(args)]).map(rule => rule.cls);
+    const classes = mergeRules(args).map(rule => rule.cls);
 
     // A class with no rule means the build couldn't read this call, usually because a value is only known at
     // runtime. The page would show the element unstyled, so css() throws instead. It checks the classes left

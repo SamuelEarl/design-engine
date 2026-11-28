@@ -166,14 +166,14 @@ export default defineConfig({ designEngineDirectory: "src/design-engine" });
 
 `css()` accepts one or more style objects and returns a space-separated string of class names with the type `ClassNames`. Each property-value pair becomes its own atomic class.
 
-`css()` merges its arguments with JavaScript spread rules, one level deep. A CSS property in a later argument replaces the earlier value. `css()` spreads a `:` or `@` object into the earlier one, so overriding `outlineColor` under `":hover"` keeps the other `":hover"` properties. `css()` skips an argument of `false`, `null`, or `undefined`, so `props.hollow && hollowStyles` works. It also skips a property set to `undefined` or `null`, so that property keeps its earlier value. A later shorthand drops the earlier longhands it covers. See [Merging and overrides](#merging-and-overrides).
+`css()` merges its arguments per selector and property. It resolves every key path to its full selector and at-rules, and a later argument replaces the earlier value for the same selector, at-rules, and property. So overriding `outlineColor` under `"&:hover"` keeps the other `"&:hover"` properties. `css()` skips an argument of `false`, `null`, or `undefined`, so `props.hollow && hollowStyles` works. It also skips a property set to `undefined` or `null`, so that property keeps its earlier value. A later shorthand drops the earlier longhands it covers. See [Merging and overrides](#merging-and-overrides).
 
 ```ts
 css(
-  { backgroundColor: "black", ":hover": { outlineColor: "black", boxShadow: "none" } },
-  { backgroundColor: "red", ":hover": { outlineColor: "red" } },
+  { backgroundColor: "black", "&:hover": { outlineColor: "black", boxShadow: "none" } },
+  { backgroundColor: "red", "&:hover": { outlineColor: "red" } },
 )
-// merges to { backgroundColor: "red", ":hover": { outlineColor: "red", boxShadow: "none" } }
+// merges to { backgroundColor: "red", "&:hover": { outlineColor: "red", boxShadow: "none" } }
 ```
 
 `css()` accepts only style objects and falsy values. A `css()` result or other class string isn't a valid argument, because a class name doesn't say which property it sets, so it can't take part in the merge.
@@ -202,14 +202,26 @@ css({ backgroundColor: colors.canvasBackgroundColor, paddingInline: sizes[3] })
 
 A rule in a later layer beats a rule in an earlier layer, whatever their specificity. So a base selector such as `tbody tr:last-child` can't beat an atomic class. Unlayered CSS beats all layered CSS, so every stylesheet the app loads must go in a layer.
 
-Inside `atomic-classes` the rules come in three fixed groups: plain rules, then pseudo-state rules, then at-rule rules (the `@` keys from `theme.atRuleAliases`). The groups are not sub-layers. Inside one layer the browser compares specificity before source order. `.\:hover__color_blue:hover` has higher specificity than `.\@md__color_green`, so a hover style still wins at every screen size. An at-rule rule and a plain rule have the same specificity, so the at-rule rule wins when its condition matches because it comes later.
+Inside one layer the browser compares specificity before source order, so the order of the rules only decides **ties**: two rules with the same specificity that set the same property on one element. `.\&\:hover__color_blue:hover` has higher specificity than `.\@md__color_green`, so a hover style still wins at every screen size, wherever its rule is. An at-rule rule and a plain rule have the same specificity, so the at-rule rule wins when its condition matches because it comes later.
 
-Rules inside one group also have the same specificity, so the engine sorts each group by condition. It doesn't use the order in which styles first used a class, because that depends on files unrelated to the element.
+The engine sorts the rules inside `atomic-classes` so that a tie always goes the same way, whatever order the build reads the files in. The groups are not sub-layers. The rules come in this order:
 
-- Pseudo-state rules for the keys in `pseudoSelectors` in `mappings.ts` come last, in its order: hover, focus, focus-visible, active, disabled, placeholder. A disabled button still matches `:hover`, so the disabled rule comes after the hover rule and wins. Rules for any other pseudo-state, such as `:last-child`, come before them in the order they were first seen, so a hover style still wins over a `:last-child` style.
-- At-rule rules follow the order of `theme.atRuleAliases`, so a later alias wins over an earlier one for the same property. The breakpoints are `width >=` queries, so a wider breakpoint comes later and wins on wide screens. The build fails if the width aliases don't go from narrowest to widest, or if they mix units. A `rem` breakpoint moves with the browser's font size setting, so it can't be ordered against a `px` one. `@reducedMotion` comes after the breakpoints, so a reduced-motion value wins at every screen size. See [Editing `atRuleAliases`](#editing-atrulealiases).
-- Within one condition, a shorthand comes before the shorthands and longhands it covers: `margin`, then `marginInline`, then `marginInlineStart`, and `border` before `borderColor`. See [Shorthands and longhands](#shorthands-and-longhands).
-- Other rules with the same condition keep the order in which they were first seen.
+1. **Plain rules**, such as `.color_red`.
+2. **Selector rules**: every rule whose selector has a condition and no pseudo-element, such as `&:hover`, `& > li`, or `label:hover &`. A `:where()` condition adds no specificity, so coming after the plain rules is what makes `"&:where(label:hover *)"` beat a plain value.
+3. **Pseudo-element rules**, such as `&::before` or `&:checked::before`. A pseudo-element rule styles its own box, not the element, so it never competes with a rule from the first two groups.
+4. **At-rule rules** (the `@` keys from `theme.atRuleAliases`). They sort by their aliases first, in the order of `theme.atRuleAliases`, so a later alias wins over an earlier one for the same property. A rule with nested aliases sorts by its outer alias, then by the next alias, and a rule whose aliases stop sooner comes first (see [How nested aliases sort](#how-nested-aliases-sort)). Rules with the same aliases then sort in the three groups above.
+5. **Starting-style rules** (an alias whose value is `@starting-style`) come after every other rule. See [`@starting-style`](#starting-style).
+
+The breakpoints are `width >=` queries, so a wider breakpoint comes later and wins on wide screens. The build fails if the width aliases don't go from narrowest to widest, or if they mix units. A `rem` breakpoint moves with the browser's font size setting, so it can't be ordered against a `px` one. `@reducedMotion` comes after the breakpoints, so a reduced-motion value wins at every screen size. See [Editing `atRuleAliases`](#editing-atrulealiases).
+
+Inside a group, rules sort by:
+
+1. The place of their highest-listed pseudo-class in `pseudoSelectors` in `mappings.ts`, so a `:disabled` rule comes after a `:hover` rule and wins. See [Ordering a pseudo-state](#ordering-a-pseudo-state).
+2. The number of conditions, so a longer chain comes later. `&:hover:not(:disabled)` has two, `&:hover` has one.
+3. Shorthands before the shorthands and longhands they cover: `margin`, then `marginInline`, then `marginInlineStart`, and `border` before `borderColor`. See [Shorthands and longhands](#shorthands-and-longhands).
+4. The selector text, so the last ties never depend on the order the files were read in.
+
+To make a rule win, don't rely on this order. Make it more specific instead. See [Changing a winner](#changing-a-winner).
 
 `generated.css` is the only CSS the engine writes, so this order holds on a live page too. `css()` creates no `<style>` element.
 
@@ -282,29 +294,43 @@ class={css(
 
 ### The merge rule
 
-`css()` merges its arguments with JavaScript spread rules, one level deep. A later top-level property replaces the earlier value, and a `:` or `@` object is spread into the earlier one. The element gets one class per condition and property, so the stylesheet order doesn't decide which value wins.
+`css()` resolves every key path in its arguments to a full selector, at-rules, and property, and merges per that triple. A later argument replaces the earlier value. The element gets one class per selector, at-rules, and property, so the stylesheet order doesn't decide which value wins.
 
-This table shows the merge for `<Button variant="primary" hollow cssOverrides={{ color: theme.colors.tertiaryFillColor, ":hover": { outlineColor: theme.colors.tertiaryFillColor } }}>`. Each row is a key and each column is an argument. The result is the one class the button gets for that key.
+This table shows the merge for `<Button variant="primary" hollow cssOverrides={{ color: theme.colors.tertiaryFillColor, "&:hover": { outlineColor: theme.colors.tertiaryFillColor } }}>`. Each row is a key and each column is an argument. The result is the one class the button gets for that key.
 
 | Key | btnBaseStyles | primary | hollow | overrides | Result |
 |---|---|---|---|---|---|
 | `backgroundColor` | | primaryFillColor | transparent | | `backgroundColor_[transparent]` |
 | `color` | | primaryTextColor | primaryFillColor | tertiaryFillColor | `color_tertiaryFillColor` |
 | `outlineColor` | transparent | | | | `outlineColor_[transparent]` |
-| `hover:outlineColor` | | primaryFillColor | | tertiaryFillColor | `:hover__outlineColor_tertiaryFillColor` |
-| `focus-visible:outlineColor` | | primaryFillColor | | | `:focus-visible__outlineColor_primaryFillColor` |
+| `&:hover` `outlineColor` | | primaryFillColor | | tertiaryFillColor | `&:hover__outlineColor_tertiaryFillColor` |
+| `&:focus-visible` `outlineColor` | | primaryFillColor | | | `&:focus-visible__outlineColor_primaryFillColor` |
 
 The class names use the color token names, because `theme.colors.tertiaryFillColor` is `var(--colors-tertiaryFillColor)`. `transparent` is not a token, so its class name wraps the raw value in brackets.
 
+**Merge with `css(a, b)`, never by joining two `css()` strings.** `` `${css(a)} ${css(b)}` `` gives the element both classes for a property, and the stylesheet order, not the argument order, decides which one wins. Pass both style objects to one `css()` call, so the later one replaces the earlier value.
+
 ### Conditions merge separately
 
-Overriding `outlineColor` under `":hover"` leaves the plain `outlineColor` and the `":focus-visible"` `outlineColor` alone. Default-state styles are top-level keys in every style object, so an override's `backgroundColor` replaces the variant's `backgroundColor` directly.
+Overriding `outlineColor` under `"&:hover"` leaves the plain `outlineColor` and the `"&:focus-visible"` `outlineColor` alone. Default-state styles are top-level keys in every style object, so an override's `backgroundColor` replaces the variant's `backgroundColor` directly.
+
+Merging is per selector. A conditional argument such as `isDisabled && { color: "gray" }` overrides only the plain `color`. It doesn't remove a `"&:hover"` `color` from an earlier argument. To drop the hover style, leave it out instead: `!isDisabled && { "&:hover": { color: … } }`.
+
+Two keys that resolve to the same selector and at-rules merge as one key, whichever way they are written:
+
+- The flat and the nested form of one chain: `"&:hover:not(:disabled)"` and `"&:hover": { "&:not(:disabled)": … }`.
+- An alias outside or inside a selector key: `"@md": { "&:hover": … }` and `"&:hover": { "@md": … }`. The class takes the form of the argument that wins, such as `@md__&:hover__color_[red]` or `&:hover__@md__color_[red]`.
+
+These don't merge, because they resolve to different rules:
+
+- The same pseudo-classes in two orders, such as `"&:hover:focus"` and `"&:focus:hover"`.
+- Two aliases nested in two orders, such as `"@md": { "@reducedMotion": … }` and `"@reducedMotion": { "@md": … }`. They also sort differently. See [How nested aliases sort](#how-nested-aliases-sort).
 
 ### Shorthands and longhands
 
 The merge handles shorthands the same way plain CSS does when every declaration is written into one rule in argument order, and in key order within each argument. This follows the `application-order` mode of StyleX.
 
-A later shorthand drops the earlier longhands it covers, under the same condition. "Earlier" means an earlier argument, or an earlier key in the same argument. The shorthand table in `shorthands.ts` lists every longhand each shorthand covers, so `margin` covers `marginTop` and `marginInline`, and `border` covers `borderColor`, `borderTopColor`, and `borderImage`.
+A later shorthand drops the earlier longhands it covers, under the same selector and at-rules. "Earlier" means an earlier argument, or an earlier key in the same argument. The shorthand table in `shorthands.ts` lists every longhand each shorthand covers, so `margin` covers `marginTop` and `marginInline`, and `border` covers `borderColor`, `borderTopColor`, and `borderImage`.
 
 ```ts
 css({ backgroundColor: "red" }, { background: "blue" })
@@ -345,7 +371,7 @@ css({ borderTop: "1px solid red" }, { borderColor: "blue" })
 
 Don't set two of these shorthands on one element. Set a longhand instead, such as `borderTopColor: "blue"`, which comes after `borderTop` in the stylesheet and always wins.
 
-The loading button is the real case. `btnBaseStyles` sets `":disabled"` to the disabled styles, which include `backgroundColor`. `loadingStyles` comes later and sets `background` under `":disabled"` to a gradient. The `background` shorthand drops the `":disabled"` `backgroundColor`, so a loading button gets `:disabled__background_[...]` and no `:disabled__backgroundColor_*` class. The gradient doesn't depend on which rule comes first.
+The loading button is the real case. `btnBaseStyles` sets `"&:disabled"` to the disabled styles, which include `backgroundColor`. `loadingStyles` comes later and sets `background` under `"&:disabled"` to a gradient. The `background` shorthand drops the `"&:disabled"` `backgroundColor`, so a loading button gets `&:disabled__background_[...]` and no `&:disabled__backgroundColor_*` class. The gradient doesn't depend on which rule comes first.
 
 ### Breakpoints beat plain overrides
 
@@ -405,12 +431,12 @@ Any file that matches the plugin's `styleModulesGlob` is a style module. The glo
 designEnginePlugin({ styleModulesGlob: ["src/**/*.styles.ts", "src/design-engine/**/*.styles.ts"] })
 ```
 
-The plugin imports each style module in Node and walks its exports. An object with a CSS property set to a string, or with a `:` or `@` key, is a style, and the plugin generates its rules. Any other object is a group, and the walk looks inside it, at any depth. The walk skips arrays and values that aren't objects.
+The plugin imports each style module in Node and walks its exports. An object with a CSS property set to a string, or with a `&` or `@` key, is a style, and the plugin generates its rules. Any other object is a group, and the walk looks inside it, at any depth. The walk skips arrays and values that aren't objects.
 
 ```ts
 // elements.styles.ts
 export const disabledStyles = { backgroundColor: colors.disabledBackgroundColor, pointerEvents: "none" }; // style
-export const fieldStyles = { color: colors.fieldTextColor, ":focus": { ... } };                  // style
+export const fieldStyles = { color: colors.fieldTextColor, "&:focus": { ... } };                 // style
 export const elementSizes = { sm: { ... }, md: { ... }, lg: { ... } };                        // group
 ```
 
@@ -591,16 +617,16 @@ A nested object as a value, such as `padding: { v: "1rem", h: "2rem" }`, is not 
 
 ### With pseudo-states and at-rule aliases
 
-Default-state styles are top-level keys of the object. The engine reads any `:`-prefixed key as a pseudo-state and any `@`-prefixed key as an alias from `theme.atRuleAliases`, such as a breakpoint. Every other key is a CSS property.
+Default-state styles are top-level keys of the object. A key that contains `&` is a selector, as in native CSS nesting, and `&` stands for the element. A key that starts with `@` is an alias from `theme.atRuleAliases`, such as a breakpoint. Every other key is a CSS property. Selector keys and alias keys can hold more of either, at any depth.
 
 ```ts
 import { fieldStyles } from "@/design-engine/styles/elements.styles";
 
 css(fieldStyles)
 // top-level properties apply in the default state
-// ":hover" styles apply on :hover
-// ":focus-visible" styles apply on :focus-visible
-// ":disabled" styles apply on :disabled
+// "&:hover" styles apply on :hover
+// "&:focus-visible" styles apply on :focus-visible
+// "&:disabled" styles apply on :disabled
 ```
 
 You can pass more style objects after it to override its values:
@@ -611,49 +637,142 @@ css(fieldStyles, { width: "100%" })
 
 ## Pseudo-states
 
-A pseudo-state key is the CSS pseudo-class or pseudo-element itself, written as a quoted string, such as `":hover"`, `":last-child"`, or `"::before"`. The `StyleObject` type accepts any standard pseudo-class or pseudo-element from csstype's `SimplePseudos` and `AdvancedPseudos` types, and rejects a typo such as `":hovr"` or `":nth-chld(2)"`. A pseudo-class that takes an argument, such as `":nth-child(2n + 1)"`, `":not(:last-child)"`, or `":has(> img)"`, is checked by its name only. TypeScript accepts any text inside the parentheses, so the browser drops a rule with an invalid argument.
+A pseudo-state key is written as in native CSS nesting: `&` followed by the pseudo-class or pseudo-element, such as `"&:hover"`, `"&:last-child"`, or `"&::before"`. The `StyleObject` type offers every standard pseudo-class and pseudo-element from csstype. A pseudo-class that takes an argument, such as `"&:nth-child(2n + 1)"`, `"&:not(:last-child)"`, or `"&:has(> img)"`, is typed by its name only, so TypeScript accepts any text inside the parentheses. The build checks the whole selector (see [Build checks for selectors](#build-checks-for-selectors)).
 
-A key can also be a pseudo-class followed by a pseudo-element, such as `":checked::before"` or `":not(:disabled)::after"`. CSS only allows a pseudo-element at the end of a selector, so `"::before:checked"` fails the typecheck. A style object can't nest one pseudo-state inside another, so write the two together in one key:
+A key without `&`, such as `":hover"`, fails the typecheck and the build:
+
+```
+A pseudo-class or pseudo-element key needs "&" in front, as in native CSS nesting. Write "&:hover", or "& :hover" for a descendant
+```
+
+### Nesting
+
+Selector keys and alias keys nest at any depth. A nested key adds its condition to its parent's, so a nested key and the same selector written flat give the same class and the same rule:
+
+```ts
+css({ "&:hover": { "&:not(:disabled)": { color: "red" } } })
+css({ "&:hover:not(:disabled)": { color: "red" } })
+// both → &:hover:not(:disabled)__color_[red]
+```
+
+```css
+.\&\:hover\:not\(\:disabled\)__color_\[red\]:hover:not(:disabled) { color: red }
+```
+
+They are one rule, so `css()` merges them as one key. See [Conditions merge separately](#conditions-merge-separately).
+
+### Other selectors
+
+A key can be any selector that contains `&`, not only a pseudo-state. An `&` inside a quoted string, such as the one in `"&[data-size='S&M']"`, is part of the text, as in CSS. Keys that differ only in whitespace, such as `"&  >  li"` and `"& > li"`, are one selector: they make one class and `css()` merges them.
+
+- **A child or sibling**: `"& > li": { marginTop: "4px" }` makes `&_>_li__marginTop_[4px]`:
+
+  ```css
+  .\&_\>_li__marginTop_\[4px\] > li { margin-top: 4px }
+  ```
+
+  Its specificity is (0,1,1), one class and one type selector, so it beats a plain atomic class on the `li` itself (0,1,0), wherever the rules are. So put the class on the child when you render it, and keep `"& > li"` for children you don't render, such as slotted or third-party markup.
+- **The same class twice**: `"& + &": { marginTop: "4px" }` makes `&_+_&__marginTop_[4px]`, and its selector has that class on both sides (`.C + .C`). It styles each element with the class that directly follows another one with it, such as the second and later items of a stack.
+- **An ancestor condition**: `"label:hover &": { boxShadow: theme.boxShadows.surface }` makes `label:hover_&__boxShadow_boxShadows-surface`, which applies while the element is inside a hovered `<label>`.
+
+### When `&` becomes `:is()`
+
+As in native CSS, `&` stands for the parent selector wrapped in `:is()`. When the parent is one compound selector, such as `.c:hover`, the engine writes it without the `:is()`, which matches the same elements. When the parent is a list or contains a combinator, the `:is()` stays. `base.ts` and `css()` follow the same rule:
+
+| Key | Nested key | Selector |
+| --- | ---------- | -------- |
+| `"h1, h2"` (base styles) | `"& span"` | `:is(h1, h2) span` |
+| `"label:hover &"` | `".dark &"` | `.dark :is(label:hover .c)` |
+| `"&:hover, &:focus-visible"` | `"& svg"` | `:is(.c:hover, .c:focus-visible) svg` |
+
+`.c` stands for the atomic class. `:is()` takes the specificity of the most specific selector in its list, so `:is(#nav, a) span` has the specificity of `#nav span`, even on an element that matches only `a`. Native CSS nesting works the same way.
+
+### List keys
+
+A key can be a list of selectors, such as `"&:hover, &:focus-visible"`. Every item needs `&`. At the top level, the rule's selector is the plain list. A selector key nested inside it uses `:is()`:
+
+```ts
+css({ "&:hover, &:focus-visible": { color: "red", "& svg": { color: "blue" } } })
+// → &:hover,_&:focus-visible__color_[red]  :is(&:hover,_&:focus-visible)_svg__color_[blue]
+```
+
+```css
+.c:hover, .c:focus-visible { color: red }
+:is(.c:hover, .c:focus-visible) svg { color: blue }
+```
+
+A list ranks like `:is()`, by its highest-listed pseudo-class (see [Ordering a pseudo-state](#ordering-a-pseudo-state)). An item without `&` fails the build:
+
+```
+Every item in a list key needs "&". Write "& li" for a descendant (what native CSS assumes), "li &" for an ancestor, or "&li" for the element itself
+```
+
+### Pseudo-elements
+
+A pseudo-element key such as `"&::before"` styles the pseudo-element's own box. Put the pseudo-classes of the element before it:
 
 ```ts
 css({
-  "::before": { content: '""', transform: "scale(0)" },
-  ":checked::before": { transform: "scale(1)" },
+  "&::before": { content: '""', transform: "scale(0)" },
+  "&:checked": { "&::before": { transform: "scale(1)" } },
 })
+// → … &::before__transform_[scale(0)]  &:checked::before__transform_[scale(1)]
 ```
 
-A compound key isn't in `pseudoSelectors`, so its rules come out with the other unlisted keys, in the order the build first sees them. If two compound keys set the same property on one element, such as `":checked::before"` and `":disabled::before"`, add the one that must win to `pseudoSelectors`. See [Ordering a pseudo-state](#ordering-a-pseudo-state).
+- **An alias inside a pseudo-element key works.** `"&::placeholder": { "@md": { color: "gray" } }` makes `&::placeholder__@md__color_[gray]`. It is the same rule as `"@md": { "&::placeholder": { color: "gray" } }`, so the two merge as one key:
 
-`pseudoSelectors` in `mappings.ts` sets the cascade order of the pseudo-states that compete with each other on one element. See [Layers](#layers):
+  ```css
+  @media (width >= 768px) { .\&\:\:placeholder__\@md__color_\[gray\]::placeholder { color: gray } }
+  ```
 
-```ts
-":hover"
-":focus"
-":focus-visible"
-":active"
-":disabled"
-"::placeholder"
+- **A selector key inside a pseudo-element key fails the build**, because `&` can't stand for a pseudo-element, so the rule would match nothing. Write one key instead:
+  - `"&:hover::before"` styles the `::before` of an element that matches `:hover`.
+  - `"&::before:hover"` styles a `::before` that matches `:hover` itself. Selectors Level 4 allows a user-action pseudo-class such as `:hover` after a pseudo-element.
+- **A list key with a pseudo-element item can't hold a selector key either.** Split the list into one key per item.
+
+### Build checks for selectors
+
+The build checks every selector, from `css()` styles and `base.ts` alike, and names the style. It fails on:
+
+- **A selector it can't parse**, such as `"&:nth-child(2n +)"`.
+- **An unknown pseudo-class or pseudo-element**, such as `"&:hovr"`. The known names are those in MDN's data plus every name in `pseudoSelectors`:
+
+  ```
+  ":hovr" is not a known pseudo-class. Check the spelling
+  ```
+
+- **The old single-colon spelling of a pseudo-element**: `:before`, `:after`, `:first-line`, and `:first-letter`. Autocomplete leaves them out too:
+
+  ```
+  ":before" is the old single-colon spelling of a pseudo-element. Write "::before"
+  ```
+
+- **A list that mixes vendor prefixes.** A browser drops a whole selector list when it doesn't know one of its items, so `"&::-webkit-scrollbar, &::before"` would lose `::before` in every browser but the WebKit ones. Native CSS drops it without a word, so the build fails instead:
+
+  ```
+  A list with "::-webkit-scrollbar" in some items and not others is dropped whole by a browser that doesn't know it. Write each item as its own key, or wrap a vendor-prefixed pseudo-class in ":is()", which forgives it
+  ```
+
+  A prefixed pseudo-class inside `:is()` or `:where()` doesn't count, because those two forgive an item they don't know. One inside `:not()` or `:has()` counts.
+
+A name with a vendor prefix (`-webkit-`, `-moz-`, or `-ms-`), such as `"&::-webkit-scrollbar"`, passes the unknown-name check, because MDN's data doesn't list them all.
+
+### Class names
+
+The class name of a nested property starts with its keys, `&` included, and `__`. Whitespace in a key becomes `_`:
+
 ```
-
-The class name for a pseudo-state property gets the key, colons included, as a prefix, separated by `__`:
-
+"&:hover": { outlineWidth: "4px" }            →  &:hover__outlineWidth_[4px]
+"&:nth-child(2n + 1)": { color: "red" }       →  &:nth-child(2n_+_1)__color_[red]
 ```
-":hover": { outlineWidth: "4px" }  →  :hover__outlineWidth_[4px]
-```
-
-A class name can't contain whitespace, so the engine replaces each run of whitespace in the key with a dash, as it does in a value:
-
-```
-":nth-child(2n + 1)": { color: "red" }  →  :nth-child(2n-+-1)__color_[red]
-```
-
-Two keys that differ only in whitespace and dashes, such as `":has(.a .b)"` and `":has(.a-.b)"`, would make the same class name for the same property and value. The build fails in that case and names both keys.
 
 The injected CSS rule:
 
 ```css
-.\:hover__outlineWidth_\[4px\]:hover { outline-width: 4px }
+.\&\:hover__outlineWidth_\[4px\]:hover { outline-width: 4px }
 ```
+
+See [Class name format](#class-name-format) for the full encoding.
 
 ## Editing `atRuleAliases`
 
@@ -673,6 +792,8 @@ export const atRuleAliases = {
   "@containerSm": "@container (width >= 400px)",
   // Supports
   "@supportGrid": "@supports (display: grid)",
+  // Starting styles
+  "@starting": "@starting-style",
 };
 ```
 
@@ -690,13 +811,83 @@ css({
 - **Aliases are fixed at build time.** All CSS is generated at build time, so aliases can't be added or computed while the app runs.
 - **Edit your app's own copy** of `theme.ts`, not the template in the package. The template is only what `design-engine init` copies into a new app.
 - **Don't annotate the object** as `Record<string, string>`. The types read alias names from the object's literal keys. With that annotation, every `@` key passes the type check, and only the build catches an unknown one.
-- **Order matters.** Rules sort in alias order, so a later alias wins over an earlier one for the same property. Moving any alias, not just a breakpoint, can change which style wins. See [Layers](#layers).
+- **Order matters.** Rules sort in alias order, so a later alias wins over an earlier one for the same property. Moving any alias, not just a breakpoint, can change which style wins. To change which alias wins, reorder `atRuleAliases`; never rename an alias for it. See [Layers](#layers).
 - **Width aliases must go from narrow to wide in one unit**, or the build fails. A width alias is an `@media` alias whose whole condition is `(min-width: X)` or `(width >= X)`. Other aliases (reduced motion, `@container`, `@supports`, `max-width`, combined queries, …) skip this check and can go anywhere.
-- **Renaming or removing an alias breaks every style that uses it.** You get a type error and a build error at each use. Renaming also changes class names, because the alias, `@` included, is the class-name prefix.
+- **Renaming or removing an alias breaks every style that uses it.** You get a type error and a build error at each use. Renaming also changes class names, because the alias, `@` included, is part of the class name.
 
-An alias name is `@` followed by letters and digits, such as `@md` or `@reducedMotion`. Its value is one `@media`, `@container`, or `@supports` rule with a condition and no block. The build fails on anything else, such as an old breakpoint value like `"768px"`, and suggests the at-rule to write instead. `@starting-style` aliases aren't supported yet (see [#117](https://github.com/SamuelEarl/backops-solidjs/issues/117)).
+An alias name is `@` followed by letters and digits, such as `@md` or `@reducedMotion`. Its value is one `@media`, `@container`, or `@supports` rule with a condition and no block, or `@starting-style` with no condition. The build fails on anything else, such as an old breakpoint value like `"768px"`, and suggests the at-rule to write instead.
 
-A style uses one alias per key. A raw at-rule key such as `"@media (width >= 768px)"` fails the types and the build: add an alias for it instead. An alias nested inside another alias, such as `"@md": { "@reducedMotion": { … } }`, also fails both, because how nested aliases sort isn't decided yet (see [#117](https://github.com/SamuelEarl/backops-solidjs/issues/117)).
+A raw at-rule key such as `"@media (width >= 768px)"` fails the types and the build: add an alias for it instead.
+
+Aliases nest at any depth, inside each other and inside selector keys. The engine nests the at-rules in the order you wrote them, and never joins two conditions with `and`:
+
+```ts
+css({ "@md": { "@reducedMotion": { transition: "none" } } })
+// → @media (width >= 768px) { @media (prefers-reduced-motion: reduce) { .\@md__\@reducedMotion__transition_\[none\] { transition: none } } }
+```
+
+### How nested aliases sort
+
+A rule with nested aliases sorts by its **outer** alias first, in the order of `atRuleAliases`, then by the next alias, and so on. A rule whose aliases stop sooner comes first. So a nested `@reducedMotion` wins over its own outer alias, but not over a later outer alias.
+
+**Case A: a nested alias wins over its parent.** The `@reducedMotion` rule comes after the `@md` rule, so on a wide screen with reduced motion on, the transition is `none`:
+
+```ts
+css({
+  "@md": {
+    transition: "transform 300ms",
+    "@reducedMotion": { transition: "none" },
+  },
+})
+```
+
+```css
+@media (width >= 768px) { .\@md__transition_\[transform_300ms\] { transition: transform 300ms } }
+@media (width >= 768px) { @media (prefers-reduced-motion: reduce) { .\@md__\@reducedMotion__transition_\[none\] { transition: none } } }
+```
+
+**Case B: two nested aliases under one parent sort in `atRuleAliases` order.** With a custom `"@touch": "@media (pointer: coarse)"` alias listed before `@reducedMotion`:
+
+```ts
+css({
+  "@md": {
+    "@touch": { transition: "transform 150ms" },
+    "@reducedMotion": { transition: "none" },
+  },
+})
+```
+
+```css
+@media (width >= 768px) { @media (pointer: coarse) { .\@md__\@touch__transition_\[transform_150ms\] { transition: transform 150ms } } }
+@media (width >= 768px) { @media (prefers-reduced-motion: reduce) { .\@md__\@reducedMotion__transition_\[none\] { transition: none } } }
+```
+
+On a wide touch screen with reduced motion on, both match and `@reducedMotion` wins because it comes later in `atRuleAliases`. If `@touch` came after `@reducedMotion`, the touch transition would win instead.
+
+> **Roadmap:** the outer alias decides the order, so a `@reducedMotion` nested inside `@md` loses to a plain `"@lg"` rule for the same property on screens where both match. To make reduced motion win at every screen size, write it at the outer level, such as `"@reducedMotion": { "@md": { … } }`, or on its own. This design may be revisited.
+
+### `@starting-style`
+
+An alias whose value is `@starting-style`, such as `"@starting"`, sets the values an element starts from the first time it gets its style, so a `transition` can animate from them, such as when a popover opens or an element is added to the page.
+
+```ts
+css({
+  opacity: "0",
+  transition: "opacity 200ms",
+  "&:popover-open": {
+    opacity: "1",
+    "@starting": { opacity: "0" },
+  },
+})
+```
+
+```css
+@starting-style { .\&\:popover-open__\@starting__opacity_\[0\]:not(#\#):popover-open { opacity: 0 } }
+```
+
+- **It takes no condition.** For a condition, nest it inside another alias or a selector key, such as `"@md": { "@starting": { … } }` or `"&:popover-open": { "@starting": { … } }`.
+- **It needs a `transition` on the same element** for the property, or nothing animates.
+- **A starting style always wins.** It describes the state before the element's own styles apply, so it must beat every other rule for the property. The engine sorts starting-style rules after all others and adds `:not(#\#)` after the atomic class. That raises the specificity by one ID and matches every element, because no element has the id `#`. A starting style nested in a selector key beats a top-level one for the same property, because the selector adds specificity.
 
 ### Using a `@container` alias
 
@@ -754,7 +945,7 @@ const isDesktop = window.matchMedia(theme.atRuleAliases["@xl"].replace(/^@media\
 | Type | Used by | Accepts |
 | ---- | ------- | ------- |
 | `CSSProperties` | every type below | standard CSS properties with string values |
-| `StyleObject` | `css()`, `cssOverrides`, style modules | `CSSProperties`, plus standard `:` pseudo-state keys, a pseudo-class followed by a pseudo-element, and the `@` keys in `theme.atRuleAliases` |
+| `StyleObject` | `css()`, `cssOverrides`, style modules | `CSSProperties`, plus selector keys that contain `&` (pseudo-states with autocomplete, or any other selector) and the `@` keys in `theme.atRuleAliases`, nested at any depth |
 | `BaseStyles` | `base.ts` | CSS selectors mapped to `CSSProperties`, plus nested selector keys that contain `&` |
 | `Keyframes` | `theme.keyframes` | animation names mapped to stops (`from`, `to`, `50%`, `0%, 100%`), and each stop to `CSSProperties`. Other stop names fail the typecheck. |
 | `ClassNames` | the return value of `css()` | a branded string. A plain string isn't assignable to it. |
@@ -766,20 +957,20 @@ css({ backgroundColr: colors.textColor })               // unknown property
 css({ backgroundColor: theme.borders })                 // object value
 css({ backgroundColor: colors.zinc[100] })              // raw palette color; use a color token
 css({ fontWeight: 600 })                                // number value; write "600"
-css({ ":hovr": { color: colors.textColor } })           // unknown pseudo-state
+css({ ":hover": { color: colors.textColor } })          // pseudo-state without "&"; write "&:hover"
+css({ "&:hovr": { color: colors.textColor } })          // unknown pseudo-state
 css({ "@tablet": { color: colors.textColor } })         // not in atRuleAliases
 css({ "@media (width >= 768px)": { color: colors.textColor } }) // raw at-rule; use an alias
-css({ "@md": { "@reducedMotion": { color: colors.textColor } } }) // alias nested inside an alias
 ```
 
-The build fails on the same three mistakes and names the style, so a style the types don't check is still caught.
+The build fails on the last four mistakes and names the style, so a style the types don't check is still caught.
 
 TypeScript checks unknown keys only in an object literal written where the type is expected. A style object declared in a `const` and passed to `css()` later can skip that check. TypeScript still rejects the object if none of its keys are CSS properties, but `{ color, backgroundColr }` passes. Add `satisfies` to the declaration:
 
 ```ts
 export const fieldStyles = {
   color: colors.fieldTextColor,
-  ":hover": { ... },
+  "&:hover": { ... },
 } satisfies StyleObject;
 ```
 
@@ -878,38 +1069,67 @@ Fontsource packages split a font into one file per alphabet (latin, latin-ext, c
 
 ## Ordering a pseudo-state
 
-Style keys are standard CSS property names and pseudo-states, so a new CSS property or pseudo-state needs no engine change. Write the key in a style object and the build emits its rules.
+Style keys are standard CSS property names and selectors, so a new CSS property or pseudo-class needs no engine change. Write the key in a style object and the build emits its rules.
 
-Add a pseudo-state to `pseudoSelectors` in `mappings.ts` only when it competes with another pseudo-state on the same element and needs to win. Rules for a key in the list come after rules for every key that isn't, and a later entry in the list wins:
+`pseudoSelectors` in `mappings.ts` sets the order of the pseudo-classes inside each group of [Layers](#layers). A rule whose highest-listed pseudo-class comes later in the list comes later in `generated.css`, so it wins a tie. The list has six groups:
 
-```ts
-// mappings.ts
-export const pseudoSelectors = [
-  ":hover",
-  ":focus",
-  ":disabled",
-  // add new pseudo-states here:
-  // ":checked",
-] as const;
-```
+1. **Structure**: `:root`, `:scope`, `:has()`, `:first-child`, `:last-child`, `:only-child`, `:first-of-type`, `:last-of-type`, `:only-of-type`, `:nth-child()`, `:nth-last-child()`, `:nth-of-type()`, `:nth-last-of-type()`.
+2. **Links and location**: `:link`, `:any-link`, `:local-link`, `:target-within`, `:target`, `:visited`, `:dir()`, `:lang()`.
+3. **Form and validation**: `:enabled`, `:optional`, `:read-write`, `:default`, `:autofill`, `:empty`, `:focus-within`, `:required`, `:read-only`, `:placeholder-shown`, `:in-range`, `:out-of-range`, `:checked`, `:indeterminate`, `:blank`, `:valid`, `:invalid`, `:user-valid`, `:user-invalid`. They come before the interaction states, so a hovered invalid field shows the hover style.
+4. **Element and media state**: `:defined`, `:open`, `:popover-open`, `:modal`, `:fullscreen`, `:picture-in-picture`, `:paused`, `:playing`, `:current`, `:past`, `:future`.
+5. **Interaction**, from weakest to strongest: `:hover`, `:focus`, `:focus-visible`, `:active`.
+6. **Disabled**: `:disabled`. A disabled element still matches `:hover`, so it comes last.
 
-The style object is the same whether or not the key is in the list:
+A rule ranks by the highest-listed pseudo-class in its selector:
+
+- `:is()` and `:where()` rank by their arguments, so `&:is(:hover, :focus-visible)` ranks as `:focus-visible`.
+- `:not()` ranks first, whatever its argument, so `&:not(:disabled)` doesn't rank as `:disabled`.
+- `:has()` and the other functional pseudo-classes take their own place in the list, whatever their argument.
+- A pseudo-class that isn't in the list ranks first.
+- A list key ranks like `:is()`, by its highest-listed item.
+
+Add a pseudo-class to `pseudoSelectors`, or move one, only when it competes with another on the same element and needs to win a tie. The style object is the same whether or not the key is in the list:
 
 ```ts
 export const fieldStyles = {
   color: colors.fieldTextColor,
-  ":hover": { ... },
-  ":checked": { outlineWidth: "2px" },
+  "&:hover": { ... },
+  "&:checked": { outlineWidth: "2px" },
 } satisfies StyleObject;
 ```
+
+## Changing a winner
+
+To make a rule win, make it more specific. Nest it in another condition, and not inside `:where()`, which adds no specificity. For example, to keep the focus style while a hovered field also has a focused child:
+
+```ts
+css({
+  "&:hover": {
+    outlineColor: colors.tertiaryFillColor,
+    "&:has(:focus-visible)": { outlineColor: colors.primaryFillColor },
+  },
+})
+```
+
+`&:hover:has(:focus-visible)` has higher specificity than `&:hover`, so it wins wherever its rule is.
+
+When two rules set the same property on one element with the same specificity and the same at-rules, the later rule wins. The engine decides which is later, in this order:
+
+1. The groups in [Layers](#layers): plain, selector, pseudo-element, at-rule, starting-style.
+2. The place in `pseudoSelectors` (see [Ordering a pseudo-state](#ordering-a-pseudo-state)).
+3. The number of conditions, so a longer chain comes later. In practice two rules with the same specificity and a different number of conditions differ only by `:where()`.
+4. Shorthands before the longhands they cover.
+5. The selector text.
+
+If you rely on steps 3 to 5, make the rule more specific instead. They keep the order stable from build to build, but they don't say which rule you meant to win.
 
 ## Class name format
 
 ```
-{propertyKey}_{propertyValue}
+{key}__{key}__{propertyKey}_{propertyValue}
 ```
 
-The property key and value are separated by a single underscore.
+A class name is the style's keys in the order you wrote them, joined by a double underscore, and then the property key and value, joined by a single underscore. A top-level property has no key part, such as `color_[red]`.
 
 **Property key**
 
@@ -917,15 +1137,26 @@ The property key and value are separated by a single underscore.
 
 **Property value**
 
-- If the value matches a theme token, it is replaced with the token name. Token path segments are joined with hyphens: `size-4`, `boxShadows-surface`. A color token uses its own name, such as `canvasBackgroundColor`, because `theme.colors` holds `var(--colors-canvasBackgroundColor)`.
-- If the value has no matching token, it is wrapped in square brackets with each run of whitespace (spaces, tabs, or newlines) replaced by one hyphen: `[0.25rem-0.75rem]`. Leading and trailing whitespace is dropped, so a value written across several lines in a template string gets a valid class name.
+- If the value matches a theme token, it is replaced with the token name. Token path segments are joined with hyphens: `size-4`, `boxShadows-surface`. A color token uses its own name, such as `canvasBackgroundColor`, because `theme.colors` holds `var(--colors-canvasBackgroundColor)`. The lookup collapses each run of whitespace first, so a value with extra spaces still finds its token.
+- If the value has no matching token, it is wrapped in square brackets: `[0.25rem_0.75rem]`. Each run of whitespace (spaces, tabs, or newlines) becomes one space, the ends are trimmed, and the result is encoded as below. The generated CSS uses the same cleaned-up value, so a value written across several lines in a template string gets a valid class name and a one-line declaration.
 
-**Variants**
+**Keys**
 
-- Pseudo-state classes are prefixed with the key, colons included, and a double underscore: `:hover__`, `:focus-visible__`, `::placeholder__`, `:checked::before__`.
-- At-rule classes are prefixed with the alias name, `@` included, and a double underscore: `@md__`, `@lg__`, `@reducedMotion__`.
-- The prefix keeps the `:` or `@` so that no two keys can make the same class. `":hover"` and an alias named `"@hover"` make `:hover__…` and `@hover__…`, and `":before"` and `"::before"` make `:before__…` and `::before__…`. The prefix also matches the key you wrote, so a class in dev tools shows which key it came from.
-- `:`, `@`, `(`, `[` and the like are valid in an HTML `class` attribute. In the generated CSS the engine escapes them with a backslash, so the selector for `:hover__outlineWidth_[4px]` is `.\:hover__outlineWidth_\[4px\]:hover`: the escaped `\:`, `\[` and `\]` are part of the class name, and the plain `:hover` at the end is the pseudo-class. If your own JavaScript looks up one of these classes with `querySelector`, escape it with `CSS.escape()` first.
+- A selector key keeps its `&`: `&:hover__`, `&::placeholder__`, `&:checked::before__`, `&_>_li__`.
+- An alias key keeps its `@`: `@md__`, `@reducedMotion__`.
+- Selector keys written one inside another join into one part, the same as the flat key: `"&:hover": { "&:not(:disabled)": … }` and `"&:hover:not(:disabled)"` both make `&:hover:not(:disabled)__`. An alias between them starts a new part: `"&:hover": { "@md": … }` makes `&:hover__@md__`, and `"@md": { "&:hover": … }` makes `@md__&:hover__`.
+
+**Encoding**
+
+The encoding is lossless, so two different styles never make the same class name:
+
+- `\` becomes `\\`, then `_` becomes `\_`: `fontFamily: "my_font"` makes `fontFamily_[my\_font]`.
+- Whitespace outside quotes becomes `_`: `padding: "0.25rem   0.75rem"` makes `padding_[0.25rem_0.75rem]`.
+- Inside quotes, each space becomes `_`, so the spaces are kept: `content: '"a  b"'` makes `content_["a__b"]`. Any other whitespace character inside quotes, such as a tab, fails the build. Write it as a CSS escape, such as `"\9 "` for a tab.
+
+The build also fails if two different rules would still get the same class name, and names both.
+
+`&`, `:`, `@`, `(`, `[` and the like are valid in an HTML `class` attribute. In the generated CSS the engine escapes them with a backslash, so the selector for `&:hover__outlineWidth_[4px]` is `.\&\:hover__outlineWidth_\[4px\]:hover`: the escaped `\&`, `\:`, `\[` and `\]` are part of the class name, and the plain `:hover` at the end is the pseudo-class. If your own JavaScript looks up one of these classes with `querySelector`, escape it with `CSS.escape()` first.
 
 Examples from the project:
 
@@ -937,10 +1168,11 @@ Examples from the project:
 | `boxShadow: theme.boxShadows.surface` | `boxShadow_boxShadows-surface` |
 | `paddingBlock: theme.sizes[1], paddingInline: theme.sizes[3]` | `paddingBlock_size-1 paddingInline_size-3` |
 | `paddingTop: sizes[1], paddingLeft: sizes[3]` | `paddingTop_size-1 paddingLeft_size-3` |
-| `` padding: `${theme.sizes[1]} ${theme.sizes[3]}` `` | `padding_[0.25rem-0.75rem]` |
-| `":hover": { outlineWidth: "1px" }` | `:hover__outlineWidth_borders-borderWidth` |
-| `":focus-visible": { backgroundColor: "transparent" }` | `:focus-visible__backgroundColor_[transparent]` |
+| `` padding: `${theme.sizes[1]} ${theme.sizes[3]}` `` | `padding_[0.25rem_0.75rem]` |
+| `"&:hover": { outlineWidth: "1px" }` | `&:hover__outlineWidth_borders-borderWidth` |
+| `"&:focus-visible": { backgroundColor: "transparent" }` | `&:focus-visible__backgroundColor_[transparent]` |
 | `"@md": { paddingInline: sizes[6] }` | `@md__paddingInline_size-6` |
+| `"label:hover &": { boxShadow: theme.boxShadows.surface }` | `label:hover_&__boxShadow_boxShadows-surface` |
 
 *NOTE: The `tokenMap` uses first-write-wins, so `"1px"` enters the map via `borders.borderWidth` before `outlines.outlineWidth` is processed. Writing `outlineWidth: "1px"` and `outlineWidth: theme.outlines.outlineWidth` both produce `outlineWidth_borders-borderWidth` — same value, same class name.* 
 
@@ -986,7 +1218,7 @@ const heroImage = `image-set(
 This will generate a class name in the `generated.css` file that is based on the raw property value string and that is difficult to read:
 
 ```css
-.backgroundImage_\[image-set\(-url\(\"\@\/assets\/images\/hero\.avif\"\)-type\(\"image\/avif\"\)\,-url\(\"\@\/assets\/images\/hero\.webp\"\)-type\(\"image\/webp\"\)\,-url\(\"\@\/assets\/images\/hero\.jpg\"\)-type\(\"image\/jpeg\"\)-\)\] {
+.backgroundImage_\[image-set\(_url\(\"\@\/assets\/images\/hero\.avif\"\)_type\(\"image\/avif\"\)\,_url\(\"\@\/assets\/images\/hero\.webp\"\)_type\(\"image\/webp\"\)\,_url\(\"\@\/assets\/images\/hero\.jpg\"\)_type\(\"image\/jpeg\"\)_\)\] {
   background-image: -webkit-image-set(url("/src/assets/images/hero.avif") 1x type("image/avif"), url("/src/assets/images/hero.webp") 1x type("image/webp"), url("/src/assets/images/hero.jpg") 1x type("image/jpeg"));
   background-image: image-set("/src/assets/images/hero.avif" 1x type("image/avif"), "/src/assets/images/hero.webp" 1x type("image/webp"), "/src/assets/images/hero.jpg" 1x type("image/jpeg"));
 }

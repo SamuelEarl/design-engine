@@ -1,5 +1,5 @@
 import "../design-engine/css/main.css";
-import { createSignal, For } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { css, elementStyles, theme, type StyleObject } from "@/design-engine";
 import { Button } from "@/components/buttons/Button";
@@ -341,6 +341,82 @@ function AtRuleAliasesSection() {
   );
 }
 
+// The styles below show "&" nesting and nested aliases. A plain native checkbox draws its own box: the "&::before"
+// square grows when the box is checked. The nested "&:checked" key adds its condition to the "&::before" key's, so
+// the rule is ".c:checked::before". An alias inside a pseudo-element key, such as "@reducedMotion" here, applies to
+// the pseudo-element.
+const nestedCheckboxStyles = {
+  appearance: "none",
+  display: "grid",
+  placeContent: "center",
+  width: sizes[5],
+  height: sizes[5],
+  margin: "0",
+  border: theme.borders.secondaryBorder,
+  borderRadius: theme.borders.borderRadius,
+  "&::before": {
+    content: '""',
+    width: sizes[3],
+    height: sizes[3],
+    backgroundColor: colors.primaryFillColor,
+    transform: "scale(0)",
+    transition: theme.transitions.transform,
+    "@reducedMotion": { transition: "none" },
+  },
+  "&:checked": { "&::before": { transform: "scale(1)" } },
+} satisfies StyleObject;
+
+// A nested alias. From the "@md" breakpoint up, the card lifts on hover. The "@reducedMotion" rule nested inside
+// "@md" comes after the "@md" rule, so with reduced motion on the card still lifts, without the transition.
+const liftCardStyles = {
+  padding: sizes[4],
+  border: theme.borders.secondaryBorder,
+  borderRadius: theme.borders.borderRadius,
+  "@md": {
+    transition: theme.transitions.transform,
+    "&:hover": { transform: `translateY(-${sizes[1]})` },
+    "@reducedMotion": { transition: "none" },
+  },
+} satisfies StyleObject;
+
+// An enter transition. "@starting" is the theme's @starting-style alias: it sets the values the panel starts from
+// when it's added to the page, and the transition animates from them. Starting-style rules always win, so the
+// panel starts hidden even though "opacity: 1" is set too.
+const enterPanelStyles = {
+  padding: sizes[4],
+  backgroundColor: colors.tertiaryFillColor,
+  color: colors.tertiaryTextColor,
+  borderRadius: theme.borders.borderRadius,
+  opacity: "1",
+  transform: "translateY(0)",
+  transition: "opacity 300ms ease-out, transform 300ms ease-out",
+  "@starting": { opacity: "0", transform: `translateY(${sizes[2]})` },
+  "@reducedMotion": { transition: "none" },
+} satisfies StyleObject;
+
+// Not a registry component. It shows "&" nesting, nested aliases, and "@starting" at work.
+function NestingSection() {
+  const [showPanel, setShowPanel] = createSignal(false, { name: "Playground.showPanel" });
+
+  return (
+    <Section name="nesting">
+      <label class={css(themeLabelStyles)}>
+        <input type="checkbox" class={css(nestedCheckboxStyles)} />
+        Notify me when the Track Jacket is back in stock
+      </label>
+      <div class={css(liftCardStyles)}>Compression Leggings: this card lifts on hover on wide screens</div>
+      <div>
+        <Button variant="secondary" onClick={() => setShowPanel(!showPanel())}>
+          {showPanel() ? "Hide" : "Show"} size guide
+        </Button>
+      </div>
+      <Show when={showPanel()}>
+        <p class={css(enterPanelStyles)}>Size guide: the Running Shorts run small, so pick one size up.</p>
+      </Show>
+    </Section>
+  );
+}
+
 export default function Playground() {
   return (
     <main class={css(pageStyles)}>
@@ -357,6 +433,7 @@ export default function Playground() {
       <RadioButtonsSection />
       <TablesSection />
       <AtRuleAliasesSection />
+      <NestingSection />
     </main>
   );
 }

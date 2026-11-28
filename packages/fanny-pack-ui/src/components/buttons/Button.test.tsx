@@ -22,7 +22,7 @@ describe("<Button />", () => {
       <Button
         variant="primary"
         hollow
-        cssOverrides={{ color: theme.colors.tertiaryFillColor, ":hover": { outlineColor: theme.colors.tertiaryFillColor } }}
+        cssOverrides={{ color: theme.colors.tertiaryFillColor, "&:hover": { outlineColor: theme.colors.tertiaryFillColor } }}
       >
         Save
       </Button>
@@ -31,13 +31,13 @@ describe("<Button />", () => {
 
     expect(classes).toContain(css({ color: theme.colors.tertiaryFillColor }));
     expect(classes).not.toContain(css({ color: theme.colors.primaryFillColor }));
-    expect(classes).toContain(css({ ":hover": { outlineColor: theme.colors.tertiaryFillColor } }));
-    expect(classes).not.toContain(css({ ":hover": { outlineColor: theme.colors.primaryFillColor } }));
-    // Overriding ":hover" leaves ":focus-visible" alone.
-    expect(classes).toContain(css({ ":focus-visible": { outlineColor: theme.colors.primaryFillColor } }));
+    expect(classes).toContain(css({ "&:hover": { outlineColor: theme.colors.tertiaryFillColor } }));
+    expect(classes).not.toContain(css({ "&:hover": { outlineColor: theme.colors.primaryFillColor } }));
+    // Overriding "&:hover" leaves "&:focus-visible" alone.
+    expect(classes).toContain(css({ "&:focus-visible": { outlineColor: theme.colors.primaryFillColor } }));
   });
 
-  // The loading styles set ":disabled" background longhands, so the disabled background color stays and
+  // The loading styles set "&:disabled" background longhands, so the disabled background color stays and
   // the animated loading line draws on top of it.
   test("a loading button keeps the disabled styles and adds the loading line", () => {
     const { getByRole } = render(() => <Button variant="primary" isLoading>Save</Button>);
@@ -45,11 +45,11 @@ describe("<Button />", () => {
     const classes = classesOf(button);
 
     expect(button.disabled).toBe(true);
-    expect(classes).toContain(css({ ":disabled": { backgroundColor: elementStyles.disabledStyles.backgroundColor } }));
-    expect(classes).toContain(css({ ":disabled": { color: elementStyles.disabledStyles.color } }));
-    expect(classes).toContain(css({ ":disabled": { backgroundImage: "linear-gradient(currentColor 0 0)" } }));
-    expect(classes).toContain(css({ ":disabled": { backgroundSize: "0% 3px" } }));
-    expect(classes).toContain(css({ ":disabled": { animation: "loading-line 2s linear infinite" } }));
+    expect(classes).toContain(css({ "&:disabled": { backgroundColor: elementStyles.disabledStyles.backgroundColor } }));
+    expect(classes).toContain(css({ "&:disabled": { color: elementStyles.disabledStyles.color } }));
+    expect(classes).toContain(css({ "&:disabled": { backgroundImage: "linear-gradient(currentColor 0 0)" } }));
+    expect(classes).toContain(css({ "&:disabled": { backgroundSize: "0% 3px" } }));
+    expect(classes).toContain(css({ "&:disabled": { animation: "loading-line 2s linear infinite" } }));
   });
 
   test("a width prop and a cssOverrides width keep the override", () => {

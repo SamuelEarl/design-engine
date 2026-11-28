@@ -11,13 +11,13 @@ const anchorStyles = {
   outlineStyle: "solid",
   outlineOffset: theme.outlines.outlineOffset,
   cursor: "pointer",
-  ":hover": {
+  "&:hover": {
     borderBottomColor: "transparent",
   },
-  ":active": {
+  "&:active": {
     borderBottomColor: "transparent",
   },
-  ":focus-visible": {
+  "&:focus-visible": {
     borderRadius: theme.borders.borderRadius,
     outlineWidth: theme.outlines.outlineWidth,
   },

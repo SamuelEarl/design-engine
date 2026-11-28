@@ -1,7 +1,13 @@
 // Checks resolved CSS against the CSS grammar with css-tree. It knows nothing about the theme,
 // the builder, or the plugin. css-tree runs only in Node, so nothing in the browser imports this file.
-import { generate, lexer, parse } from "css-tree";
-import type { Atrule } from "css-tree";
+import { createRequire } from "node:module";
+import { generate, lexer, parse, walk } from "css-tree";
+import type { Atrule, CssNode } from "css-tree";
+import { forgivingPseudoClasses, pseudoSelectors } from "./mappings.js";
+
+// mdn-data has no JSON module exports, so it is read with require, as css-tree reads it.
+const require = createRequire(import.meta.url);
+const mdnSelectors = require("mdn-data/css/selectors.json") as Record<string, unknown>;
 
 // `property` is the CSS name (kebab-case). `source` says where the declaration came from.
 export type Declaration = { property: string; value: string; source: string };
@@ -55,6 +61,72 @@ function danglingCombinator(selectorList: ReturnType<typeof parse>): string | un
   return undefined;
 }
 
+// Every pseudo-class and pseudo-element a browser knows, as ":hover", "::before", or ":nth-child()" for a functional
+// one: MDN's list, and the pseudo-state order list in case MDN lags behind it.
+const knownPseudos = new Set([...Object.keys(mdnSelectors).filter(name => name.startsWith(":")), ...pseudoSelectors]);
+
+// The pseudo-elements that CSS 2 wrote with one colon. Browsers still accept the old spelling, but the engine writes
+// pseudo-elements with two colons only, so "&:before" and "&::before" don't make two classes for one rule.
+const legacyPseudoElements = new Set(["before", "after", "first-line", "first-letter"]);
+
+const vendorPrefix = /^-(?:webkit|moz|ms)-/;
+
+type PseudoNode = Extract<CssNode, { type: "PseudoClassSelector" | "PseudoElementSelector" }>;
+
+function isPseudoNode(node: CssNode): node is PseudoNode {
+  return node.type === "PseudoClassSelector" || node.type === "PseudoElementSelector";
+}
+
+// A pseudo as written, such as ":hover", "::before", or ":nth-child()".
+function pseudoText(node: PseudoNode): string {
+  const colons = node.type === "PseudoElementSelector" ? "::" : ":";
+  return `${colons}${node.name.toLowerCase()}${node.children ? "()" : ""}`;
+}
+
+// A browser drops a whole rule when it doesn't know one of its pseudos, so an unknown or misspelled one fails the
+// build. A vendor-prefixed name passes, because the browsers that don't know it are expected to drop it.
+function unknownPseudo(selectorList: CssNode): string | undefined {
+  let reason: string | undefined;
+  walk(selectorList, (node) => {
+    if (reason || !isPseudoNode(node)) return;
+    const name = node.name.toLowerCase();
+    if (vendorPrefix.test(name) || knownPseudos.has(pseudoText(node))) return;
+    if (node.type === "PseudoClassSelector" && legacyPseudoElements.has(name) && !node.children) {
+      reason = `":${name}" is the old single-colon spelling of a pseudo-element. Write "::${name}"`;
+      return;
+    }
+    const kind = node.type === "PseudoElementSelector" ? "pseudo-element" : "pseudo-class";
+    reason = `"${pseudoText(node)}" is not a known ${kind}. Check the spelling`;
+  });
+  return reason;
+}
+
+// The vendor-prefixed pseudos in one item of a selector list. Those inside :is() and :where() don't count, because
+// those two forgive an argument a browser doesn't know. Those inside :not() and :has() do.
+function vendorPseudos(item: CssNode): string[] {
+  const pseudos: string[] = [];
+  walk(item, (node) => {
+    if (!isPseudoNode(node)) return;
+    const name = node.name.toLowerCase();
+    if (node.type === "PseudoClassSelector" && forgivingPseudoClasses.has(name)) return walk.skip;
+    if (vendorPrefix.test(name)) pseudos.push(pseudoText(node).replace("()", ""));
+  });
+  return pseudos;
+}
+
+// A browser that doesn't know a vendor-prefixed pseudo drops the whole list it is in, so the other items stop
+// working too. A list fails when one item has a vendor-prefixed pseudo and another item has no pseudo with that
+// prefix. Items that all share one prefix, such as "::-webkit-scrollbar" and "::-webkit-scrollbar-corner", are fine,
+// because they only ever work in the same browsers.
+function mixedVendorList(selectorList: CssNode): string | undefined {
+  if (selectorList.type !== "SelectorList" || selectorList.children.size < 2) return undefined;
+  const items = selectorList.children.toArray().map(vendorPseudos);
+  const prefixOf = (pseudo: string) => vendorPrefix.exec(pseudo.replace(/^:+/, ""))![0];
+  const pseudo = items.flat().find(name => !items.every(item => item.some(other => prefixOf(other) === prefixOf(name))));
+  if (pseudo === undefined) return undefined;
+  return `A list with "${pseudo}" in some items and not others is dropped whole by a browser that doesn't know it. Write each item as its own key, or wrap a vendor-prefixed pseudo-class in ":is()", which forgives it`;
+}
+
 function checkSelector({ selector, source }: SelectorInput): ValidationError | undefined {
   const fail = (reason: string): ValidationError => ({ source, selector, reason });
   // css-tree throws on most broken selectors, so those errors come from the catch block.
@@ -67,8 +139,8 @@ function checkSelector({ selector, source }: SelectorInput): ValidationError | u
   }
   // css-tree drops a trailing comma, but browsers drop the whole rule.
   if (selector.trim().endsWith(",")) return fail("Selector list ends with a comma");
-  const combinatorReason = danglingCombinator(selectorList);
-  return combinatorReason ? fail(combinatorReason) : undefined;
+  const reason = danglingCombinator(selectorList) ?? unknownPseudo(selectorList) ?? mixedVendorList(selectorList);
+  return reason ? fail(reason) : undefined;
 }
 
 function isKeyframeStop(stop: string): boolean {
@@ -87,11 +159,12 @@ function checkKeyframeStop({ selector, source }: SelectorInput): ValidationError
 // A theme.atRuleAliases entry, such as name "@md" and value "@media (width >= 768px)".
 export type AtRuleAliasInput = { name: string; value: string; source: string };
 
-// The at-rules an alias can be. They are the conditional at-rules that wrap style rules.
-const aliasAtRules = new Set(["media", "container", "supports"]);
+// The at-rules an alias can be: the conditional at-rules that wrap style rules, and @starting-style, which the engine
+// sorts after every other rule (ADR 0005, section 11).
+const aliasAtRules = new Set(["media", "container", "supports", "starting-style"]);
 
-// @starting-style is left out until the ADR in #117 decides how it sorts.
-const startingStyleIssue = "https://github.com/SamuelEarl/backops-solidjs/issues/117";
+// Matches an alias value that is an @starting-style at-rule, up to the end of its name.
+const startingStylePattern = /^\s*@starting-style(?![\w-])/i;
 
 // The name, "@" included, is the class-name prefix. A class name can't hold whitespace, and "_" would blur the
 // "__" separator, so the name is letters and digits.
@@ -113,15 +186,20 @@ function parseAlias(value: string): ParsedAlias {
   const oneAtRule = `An alias must be one at-rule with no block, such as "${example}"`;
   // css-tree's message for a block after the alias would be "Selector is expected", which doesn't say what's wrong.
   if (/[{};]/.test(value)) return { error: oneAtRule };
+  // Native CSS drops an @starting-style rule with a condition without a word. css-tree's message for it, such as
+  // "\")\" is expected", doesn't say what's wrong either.
+  if (startingStylePattern.test(value) && value.replace(startingStylePattern, "").trim() !== "") {
+    return { error: "@starting-style takes no condition. Write \"@starting-style\", and nest it inside another alias for a condition, such as \"@md\": { \"@starting\": … }" };
+  }
   const parseErrors: string[] = [];
   const stylesheet = parse(`${value}{}`, { context: "stylesheet", onParseError: error => parseErrors.push(error.message) });
   if (parseErrors.length > 0) return { error: parseErrors[0] };
   const nodes = stylesheet.type === "StyleSheet" ? stylesheet.children.toArray() : [];
   const [atRule] = nodes;
   if (nodes.length !== 1 || atRule.type !== "Atrule") return { error: oneAtRule };
-  if (atRule.name.toLowerCase() === "starting-style") return { error: `@starting-style aliases aren't supported yet. See ${startingStyleIssue}` };
-  if (!aliasAtRules.has(atRule.name.toLowerCase())) return { error: "An alias must be an @media, @container or @supports at-rule" };
-  if (!atRule.prelude) return { error: `An alias needs a condition, such as "${example}"` };
+  const name = atRule.name.toLowerCase();
+  if (!aliasAtRules.has(name)) return { error: "An alias must be an @media, @container, @supports or @starting-style at-rule" };
+  if (!atRule.prelude && name !== "starting-style") return { error: `An alias needs a condition, such as "${example}"` };
   return { atRule };
 }
 

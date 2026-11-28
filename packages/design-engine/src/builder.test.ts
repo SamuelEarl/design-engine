@@ -45,12 +45,12 @@ describe("buildCSS", () => {
     const css = buildCSS({
       theme,
       base: {},
-      styles: { card: { color: theme.colors.ink, paddingInline: theme.sizes[1], ":hover": { color: theme.colors.paper } } },
+      styles: { card: { color: theme.colors.ink, paddingInline: theme.sizes[1], "&:hover": { color: theme.colors.paper } } },
     });
 
     expect(css).toContain(".color_ink{color:oklch(0.2 0 0)}");
     expect(css).toContain(".paddingInline_size-1{padding-inline:0.25rem}");
-    expect(css).toContain(".\\:hover__color_paper:hover{color:oklch(0.98 0 0)}");
+    expect(css).toContain(".\\&\\:hover__color_paper:hover{color:oklch(0.98 0 0)}");
   });
 
   it("resolves alias keys to the at-rule the given theme's atRuleAliases maps them to", () => {
@@ -90,13 +90,14 @@ describe("buildCSS", () => {
     });
 
     it("orders style classes as plain rules, then pseudo-state rules, then breakpoint rules", () => {
-      // Each style lists its keys in the reverse of the expected order.
+      // Each style lists its keys in the reverse of the expected order. Rules that tie on everything else sort by
+      // their selector text.
       const css = buildCSS({
         theme,
         base: {},
         styles: {
-          card: { "@md": { paddingInline: theme.sizes[2] }, ":hover": { color: theme.colors.ink }, color: theme.colors.paper },
-          panel: { "@md": { paddingInline: theme.sizes[1] }, ":focus": { color: theme.colors.paper }, paddingInline: theme.sizes[1] },
+          card: { "@md": { paddingInline: theme.sizes[2] }, "&:hover": { color: theme.colors.ink }, color: theme.colors.paper },
+          panel: { "@md": { paddingInline: theme.sizes[1] }, "&:focus": { color: theme.colors.paper }, paddingInline: theme.sizes[1] },
         },
       });
 
@@ -105,10 +106,10 @@ describe("buildCSS", () => {
         "@layer atomic-classes{",
         ".color_paper{color:oklch(0.98 0 0)}",
         ".paddingInline_size-1{padding-inline:0.25rem}",
-        ".\\:hover__color_ink:hover{color:oklch(0.2 0 0)}",
-        ".\\:focus__color_paper:focus{color:oklch(0.98 0 0)}",
-        "@media (width >= 900px){.\\@md__paddingInline_size-2{padding-inline:0.5rem}}",
+        ".\\&\\:hover__color_ink:hover{color:oklch(0.2 0 0)}",
+        ".\\&\\:focus__color_paper:focus{color:oklch(0.98 0 0)}",
         "@media (width >= 900px){.\\@md__paddingInline_size-1{padding-inline:0.25rem}}",
+        "@media (width >= 900px){.\\@md__paddingInline_size-2{padding-inline:0.5rem}}",
         "}",
       ].join("\n"));
     });
@@ -161,16 +162,16 @@ describe("buildCSS", () => {
         theme,
         base: {},
         styles: {
-          button: { ":disabled": { color: theme.colors.ink }, ":focus": { color: theme.colors.ink }, ":hover": { color: theme.colors.paper } },
+          button: { "&:disabled": { color: theme.colors.ink }, "&:focus": { color: theme.colors.ink }, "&:hover": { color: theme.colors.paper } },
         },
       });
 
       expect(css).toBe([
         "@layer reset, base, tokens, atomic-classes;",
         "@layer atomic-classes{",
-        ".\\:hover__color_paper:hover{color:oklch(0.98 0 0)}",
-        ".\\:focus__color_ink:focus{color:oklch(0.2 0 0)}",
-        ".\\:disabled__color_ink:disabled{color:oklch(0.2 0 0)}",
+        ".\\&\\:hover__color_paper:hover{color:oklch(0.98 0 0)}",
+        ".\\&\\:focus__color_ink:focus{color:oklch(0.2 0 0)}",
+        ".\\&\\:disabled__color_ink:disabled{color:oklch(0.2 0 0)}",
         "}",
       ].join("\n"));
     });
@@ -191,11 +192,11 @@ describe("buildCSS", () => {
         expect(css).toBe([
           "@layer reset, base, tokens, atomic-classes;",
           "@layer atomic-classes{",
-          String.raw`.border_\[1px-solid\]{border:1px solid}`,
+          String.raw`.border_\[1px_solid\]{border:1px solid}`,
           ".margin_size-1{margin:0.25rem}",
-          ".marginTop_size-2{margin-top:0.5rem}",
           ".borderColor_ink{border-color:oklch(0.2 0 0)}",
           ".marginInline_size-1{margin-inline:0.25rem}",
+          ".marginTop_size-2{margin-top:0.5rem}",
           ".marginInlineStart_size-2{margin-inline-start:0.5rem}",
           "}",
         ].join("\n"));
@@ -207,8 +208,8 @@ describe("buildCSS", () => {
           base: {},
           styles: {
             card: {
-              ":disabled": { marginTop: theme.sizes[2] },
-              ":hover": { marginInline: theme.sizes[2], margin: theme.sizes[1] },
+              "&:disabled": { marginTop: theme.sizes[2] },
+              "&:hover": { marginInline: theme.sizes[2], margin: theme.sizes[1] },
               "@md": { marginTop: theme.sizes[2], margin: theme.sizes[1] },
             },
           },
@@ -217,9 +218,9 @@ describe("buildCSS", () => {
         expect(css).toBe([
           "@layer reset, base, tokens, atomic-classes;",
           "@layer atomic-classes{",
-          ".\\:hover__margin_size-1:hover{margin:0.25rem}",
-          ".\\:hover__marginInline_size-2:hover{margin-inline:0.5rem}",
-          ".\\:disabled__marginTop_size-2:disabled{margin-top:0.5rem}",
+          ".\\&\\:hover__margin_size-1:hover{margin:0.25rem}",
+          ".\\&\\:hover__marginInline_size-2:hover{margin-inline:0.5rem}",
+          ".\\&\\:disabled__marginTop_size-2:disabled{margin-top:0.5rem}",
           "@media (width >= 900px){.\\@md__margin_size-1{margin:0.25rem}}",
           "@media (width >= 900px){.\\@md__marginTop_size-2{margin-top:0.5rem}}",
           "}",
@@ -253,13 +254,13 @@ describe("buildCSS", () => {
       const css = buildCSS({
         theme,
         base: {},
-        styles: { card: { ":hover": { color: theme.colors.ink }, "@md": { color: theme.colors.paper } } },
+        styles: { card: { "&:hover": { color: theme.colors.ink }, "@md": { color: theme.colors.paper } } },
       });
 
       expect(css).toBe([
         "@layer reset, base, tokens, atomic-classes;",
         "@layer atomic-classes{",
-        ".\\:hover__color_ink:hover{color:oklch(0.2 0 0)}",
+        ".\\&\\:hover__color_ink:hover{color:oklch(0.2 0 0)}",
         "@media (width >= 900px){.\\@md__color_paper{color:oklch(0.98 0 0)}}",
         "}",
       ].join("\n"));
@@ -295,10 +296,10 @@ describe("buildCSS", () => {
       const message = buildError({
         theme,
         base: {},
-        styles: { card: { ":hover": { width: "1pxx" }, "@md": { width: "2pxx" } } },
+        styles: { card: { "&:hover": { width: "1pxx" }, "@md": { width: "2pxx" } } },
       });
 
-      expect(message).toContain("style \"card\" (:hover): width: 1pxx");
+      expect(message).toContain("style \"card\" (&:hover): width: 1pxx");
       expect(message).toContain("style \"card\" (@md): width: 2pxx");
     });
 
@@ -375,24 +376,71 @@ describe("buildCSS", () => {
       expect(message).toContain(`style "card": ${key}\n    A style can't use an at-rule as a key. Add an alias for it to atRuleAliases in theme.ts, such as "@md": "${key}", and use the alias`);
     });
 
-    it("fails on an alias nested inside another alias, names both aliases, and points to #117", () => {
+    // Native CSS nesting needs "&" for a pseudo-class or pseudo-element on the element itself (ADR 0005, section 1).
+    it.each([
+      [":hover", "&:hover"],
+      ["::before", "&::before"],
+      [":checked::before", "&:checked::before"],
+    ])("fails on the bare key %j and says to write %j", (key, fix) => {
+      const message = buildError({ theme, base: {}, styles: { button: { [key]: { color: theme.colors.ink } } } });
+
+      expect(message).toContain("design-engine: 1 CSS validation error");
+      expect(message).toContain(`style "button": ${key}\n    A pseudo-class or pseudo-element key needs "&" in front, as in native CSS nesting. Write "${fix}"`);
+    });
+
+    it("fails on a bare key nested under a \"&\" key, and names the keys above it", () => {
       const message = buildError({
         theme,
         base: {},
-        // @ts-expect-error The types reject a nested alias too. This checks the build error an untyped caller gets.
+        // @ts-expect-error The types reject a bare key too. This checks the build error an untyped caller gets.
+        styles: { button: { "&:hover": { ":focus-visible": { color: theme.colors.ink } } } },
+      });
+
+      expect(message).toContain("style \"button\" (&:hover): :focus-visible\n    A pseudo-class or pseudo-element key needs \"&\" in front, as in native CSS nesting. Write \"&:focus-visible\"");
+    });
+
+    // Aliases nest like native at-rules, outer first (ADR 0005, section 10).
+    it("accepts an alias nested inside another alias, and nests their at-rules in the order written", () => {
+      const css = buildCSS({
+        theme,
+        base: {},
         styles: { mark: { "@md": { color: theme.colors.ink, "@reducedMotion": { transform: "none" } } } },
       });
 
-      expect(message).toContain("design-engine: 1 CSS validation error");
-      expect(message).toContain("style \"mark\" (@md): @reducedMotion\n    Nesting one alias inside another (\"@md\" > \"@reducedMotion\") isn't supported yet. See https://github.com/SamuelEarl/backops-solidjs/issues/117");
+      expect(css).toContain("@media (width >= 900px){@media (prefers-reduced-motion: reduce){.\\@md__\\@reducedMotion__transform_\\[none\\]{transform:none}}}");
     });
 
-    // @starting-style waits for the ADR (#117).
-    it("fails on an @starting-style alias, and points to #117", () => {
-      const message = buildError({ theme: { ...theme, atRuleAliases: { "@starting": "@starting-style" } }, base: {}, styles: {} });
+    it("fails on a key that isn't an alias nested under another key, and names the keys above it", () => {
+      const message = buildError({
+        theme,
+        base: {},
+        styles: { card: { "&:hover": { "@md": { "@tablet": { color: theme.colors.ink } } } } },
+      });
 
       expect(message).toContain("design-engine: 1 CSS validation error");
-      expect(message).toContain("at-rule alias \"@starting\": @starting-style\n    @starting-style aliases aren't supported yet. See https://github.com/SamuelEarl/backops-solidjs/issues/117");
+      expect(message).toContain("style \"card\" (&:hover > @md): @tablet\n    \"@tablet\" is not in atRuleAliases. Use one of @sm, @md, @lg, @reducedMotion, or add it to atRuleAliases in theme.ts");
+    });
+
+    it("accepts an @starting-style alias, and gives its rules an ID's specificity (ADR 0005, section 11)", () => {
+      const css = buildCSS({
+        theme: { ...theme, atRuleAliases: { "@starting": "@starting-style" } },
+        base: {},
+        styles: { popover: { "@starting": { opacity: "0" } } },
+      });
+
+      expect(css).toContain("@starting-style{.\\@starting__opacity_\\[0\\]:not(#\\#){opacity:0}}");
+    });
+
+    // Native CSS drops an @starting-style rule with a condition without a word, so the build fails instead.
+    it("fails on an @starting-style alias with a condition", () => {
+      const message = buildError({
+        theme: { ...theme, atRuleAliases: { "@starting": "@starting-style (width >= 768px)" } },
+        base: {},
+        styles: {},
+      });
+
+      expect(message).toContain("design-engine: 1 CSS validation error");
+      expect(message).toContain("at-rule alias \"@starting\": @starting-style (width >= 768px)\n    @starting-style takes no condition. Write \"@starting-style\", and nest it inside another alias for a condition, such as \"@md\": { \"@starting\": … }");
     });
 
     it("fails on an alias that isn't an @media, @container or @supports at-rule, or has no condition", () => {
@@ -403,7 +451,7 @@ describe("buildCSS", () => {
       });
 
       expect(message).toContain("design-engine: 2 CSS validation errors");
-      expect(message).toContain("at-rule alias \"@print\": @layer print\n    An alias must be an @media, @container or @supports at-rule");
+      expect(message).toContain("at-rule alias \"@print\": @layer print\n    An alias must be an @media, @container, @supports or @starting-style at-rule");
       expect(message).toContain("at-rule alias \"@any\": @media\n    An alias needs a condition, such as \"@media (width >= 768px)\"");
     });
 
@@ -482,6 +530,99 @@ describe("buildCSS", () => {
       expect(message).toContain("width: 3pxx");
       expect(message).toContain("opacity: abc");
       expect(message).toContain("base selector \"a[href\"");
+    });
+
+    // A browser drops a rule with a pseudo it doesn't know without a word, so the build fails instead.
+    describe("pseudo-classes and pseudo-elements", () => {
+      it("fails on an unknown pseudo-class in a style and in a base selector", () => {
+        const message = buildError({
+          theme,
+          base: { "a:hovr": { color: theme.colors.ink } },
+          styles: { button: { "&:hovr": { color: theme.colors.ink } } },
+        });
+
+        expect(message).toContain("design-engine: 2 CSS validation errors");
+        expect(message).toContain("style \"button\" (&:hovr)\n    \":hovr\" is not a known pseudo-class. Check the spelling");
+        expect(message).toContain("base selector \"a:hovr\"\n    \":hovr\" is not a known pseudo-class. Check the spelling");
+      });
+
+      it("fails on an unknown pseudo-element, and on a pseudo-class written with or without its parentheses by mistake", () => {
+        const message = buildError({
+          theme,
+          base: {},
+          styles: {
+            input: { "&::placeholdr": { color: theme.colors.ink } },
+            row: { "&:nth-child": { color: theme.colors.ink }, "&:hover()": { color: theme.colors.ink } },
+          },
+        });
+
+        expect(message).toContain("design-engine: 3 CSS validation errors");
+        expect(message).toContain("\"::placeholdr\" is not a known pseudo-element. Check the spelling");
+        expect(message).toContain("\":nth-child\" is not a known pseudo-class. Check the spelling");
+        expect(message).toContain("\":hover()\" is not a known pseudo-class. Check the spelling");
+      });
+
+      it("fails on the single-colon spelling of a pseudo-element, and suggests two colons", () => {
+        const message = buildError({
+          theme,
+          base: { "p:first-line": { color: theme.colors.ink } },
+          styles: { mark: { "&:before": { content: "\"\"" } } },
+        });
+
+        expect(message).toContain("design-engine: 2 CSS validation errors");
+        expect(message).toContain("style \"mark\" (&:before)\n    \":before\" is the old single-colon spelling of a pseudo-element. Write \"::before\"");
+        expect(message).toContain("base selector \"p:first-line\"\n    \":first-line\" is the old single-colon spelling of a pseudo-element. Write \"::first-line\"");
+      });
+
+      it("accepts known names, vendor-prefixed names, and a pseudo-class after a pseudo-element", () => {
+        expect(() => buildCSS({
+          theme,
+          base: { "input::-moz-placeholder": { color: theme.colors.ink } },
+          styles: {
+            scroller: {
+              "&::-webkit-scrollbar": { width: "8px" },
+              "&:-moz-focusring": { color: theme.colors.ink },
+              "&:nth-child(2n of .row)": { color: theme.colors.ink },
+              "&:popover-open": { color: theme.colors.ink },
+              "&::before:hover": { color: theme.colors.ink },
+              "&::part(tab):focus-visible": { color: theme.colors.ink },
+            },
+          },
+        })).not.toThrow();
+      });
+
+      it("fails on a list that mixes a vendor-prefixed pseudo with items that don't share its prefix", () => {
+        const message = buildError({
+          theme,
+          base: { "input::-moz-placeholder, input::placeholder": { color: theme.colors.ink } },
+          styles: {
+            field: {
+              "&:hover, &:-moz-focusring": { color: theme.colors.ink },
+              "&:focus, &:not(:-moz-focusring)": { color: theme.colors.ink },
+            },
+          },
+        });
+
+        const reason = (pseudo: string) => `A list with "${pseudo}" in some items and not others is dropped whole by a browser that doesn't know it. Write each item as its own key, or wrap a vendor-prefixed pseudo-class in ":is()", which forgives it`;
+        expect(message).toContain("design-engine: 3 CSS validation errors");
+        expect(message).toContain(`style "field" (&:hover, &:-moz-focusring)\n    ${reason(":-moz-focusring")}`);
+        expect(message).toContain(`style "field" (&:focus, &:not(:-moz-focusring))\n    ${reason(":-moz-focusring")}`);
+        expect(message).toContain(`base selector "input::-moz-placeholder, input::placeholder"\n    ${reason("::-moz-placeholder")}`);
+      });
+
+      it("accepts a list whose items share a vendor prefix, or that wraps it in :is() or :where()", () => {
+        expect(() => buildCSS({
+          theme,
+          base: {},
+          styles: {
+            scroller: {
+              "&::-webkit-scrollbar, &::-webkit-scrollbar-corner": { width: "8px" },
+              "&:hover, &:is(:-moz-focusring)": { color: theme.colors.ink },
+              "&:focus, &:where(:-moz-focusring)": { color: theme.colors.ink },
+            },
+          },
+        })).not.toThrow();
+      });
     });
   });
 
@@ -633,11 +774,11 @@ describe("buildCSS", () => {
         theme: tokenTheme,
         colorModes,
         base: {},
-        styles: { card: { backgroundColor: tokenTheme.colors.canvasColor, ":hover": { color: tokenTheme.colors.inkColor } } },
+        styles: { card: { backgroundColor: tokenTheme.colors.canvasColor, "&:hover": { color: tokenTheme.colors.inkColor } } },
       });
 
       expect(css).toContain(".backgroundColor_canvasColor{background-color:var(--colors-canvasColor)}");
-      expect(css).toContain(".\\:hover__color_inkColor:hover{color:var(--colors-inkColor)}");
+      expect(css).toContain(".\\&\\:hover__color_inkColor:hover{color:var(--colors-inkColor)}");
     });
 
     it("writes no tokens block when no color modes are passed", () => {
@@ -707,7 +848,7 @@ describe("buildCSS", () => {
 
 describe("buildRuntimeData", () => {
   const styles = {
-    card: { margin: "0", color: theme.colors.ink, ":hover": { borderRadius: theme.sizes[1] } },
+    card: { margin: "0", color: theme.colors.ink, "&:hover": { borderRadius: theme.sizes[1] } },
     banner: { color: theme.colors.ink, "@md": { padding: theme.sizes[2] } },
   };
 

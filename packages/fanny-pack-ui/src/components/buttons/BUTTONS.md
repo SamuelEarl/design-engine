@@ -166,9 +166,9 @@ export const btnVariantStyles = {
     backgroundColor: colors.dangerFillColor,
     color: colors.dangerTextColor,
     borderColor: colors.dangerFillColor,
-    ":hover": { backgroundColor: colors.dangerFillColorHovered },
-    ":active": { backgroundColor: colors.dangerFillColorHovered },
-    ":focus-visible": { outlineColor: colors.dangerFillColor },
+    "&:hover": { backgroundColor: colors.dangerFillColorHovered },
+    "&:active": { backgroundColor: colors.dangerFillColorHovered },
+    "&:focus-visible": { outlineColor: colors.dangerFillColor },
   },
 } satisfies Record<string, StyleObject>;
 

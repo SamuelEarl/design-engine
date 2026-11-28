@@ -241,11 +241,10 @@ const fontFamilies: FontFamilies = {
   body: `'${inter.fontFamily}', sans-serif`,
 };
 
-// You can set each boxShadow to a stringified boxShadow value or pass an array of boxShadow objects to the serializeBoxShadow function.
+// You can set each boxShadow to a boxShadow string or pass an array of boxShadow objects to the serializeBoxShadow function.
 // If you want to use the object syntax along with a single-layer boxShadow style, then you can set a single object inside the array.
-// For the string syntax, use the following guidelines to ensure that the class names are generated correctly:
-// Make sure that each boxShadow uses this format: 
-// boxShadowName: "h-offset v-offset blur spread color"
+// A style that uses one of these values gets the token name in its class, such as "boxShadow_boxShadows-surface". That
+// holds for a hand-written copy of the value too, whatever its spacing.
 const boxShadows = {
   // This is the string version of the `button` boxShadow:
   // button: "0 0 0 0 rgba(0, 0, 0, 0), 0 0 0 0 rgba(0, 0, 0, 0), 0 1px 2px 0 rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.08)",
@@ -278,9 +277,9 @@ const boxShadows = {
   ]),
 };
 
-// The "@" keys a style can use, each mapped to a full @media, @container, or @supports rule. Rules come out in
-// this order, so a later alias wins over an earlier one for the same property. Width aliases go from narrowest to
-// widest in one unit. See "Editing `atRuleAliases`" in the Design Engine README.
+// The "@" keys a style can use, each mapped to a full @media, @container, @supports, or @starting-style rule. Rules
+// come out in this order, so a later alias wins over an earlier one for the same property. Width aliases go from
+// narrowest to widest in one unit. See "Editing `atRuleAliases`" in the Design Engine README.
 export const atRuleAliases = {
   // Breakpoints
   "@sm": "@media (width >= 640px)",
@@ -294,6 +293,9 @@ export const atRuleAliases = {
   "@containerSm": "@container (width >= 400px)",
   // Supports
   "@supportGrid": "@supports (display: grid)",
+  // Starting values for an enter transition. Its rules come after every other rule and always win, wherever it is in
+  // this list. It needs a transition on the same element.
+  "@starting": "@starting-style",
 };
 
 const transitions = {

@@ -18,9 +18,9 @@ export const btnBaseStyles = {
   outlineOffset: theme.outlines.outlineOffset,
   cursor: "pointer",
   transition: "outline-color 150ms ease",
-  // ":hover": { outlineWidth: canvas.outline.width },
-  // ":focus-visible": { outlineWidth: canvas.outline.width },
-  ":disabled": elementStyles.disabledStyles,
+  // "&:hover": { outlineWidth: canvas.outline.width },
+  // "&:focus-visible": { outlineWidth: canvas.outline.width },
+  "&:disabled": elementStyles.disabledStyles,
 } satisfies StyleObject;
 
 export const btnVariantStyles = {
@@ -28,15 +28,15 @@ export const btnVariantStyles = {
     backgroundColor: colors.primaryFillColor,
     borderColor: colors.primaryFillColor,
     color: colors.primaryTextColor,
-    ":hover": {
+    "&:hover": {
       backgroundColor: colors.primaryFillColorHovered,
       boxShadow: theme.boxShadows.surface,
     },
-    ":active": {
+    "&:active": {
       backgroundColor: colors.primaryFillColorHovered,
       boxShadow: theme.boxShadows.surface,
     },
-    ":focus-visible": {
+    "&:focus-visible": {
       outlineColor: colors.primaryFillColor,
       boxShadow: theme.boxShadows.surface,
     },
@@ -45,15 +45,15 @@ export const btnVariantStyles = {
     backgroundColor: colors.secondaryFillColor,
     borderColor: colors.secondaryFillColor,
     color: colors.secondaryTextColor,
-    ":hover": {
+    "&:hover": {
       backgroundColor: colors.secondaryFillColorHovered,
       boxShadow: theme.boxShadows.surface,
     },
-    ":active": {
+    "&:active": {
       backgroundColor: colors.secondaryFillColorHovered,
       boxShadow: theme.boxShadows.surface,
     },
-    ":focus-visible": {
+    "&:focus-visible": {
       outlineColor: colors.secondaryTextColor,
       boxShadow: theme.boxShadows.surface,
     },
@@ -62,15 +62,15 @@ export const btnVariantStyles = {
     backgroundColor: colors.tertiaryFillColor,
     borderColor: colors.tertiaryFillColor,
     color: colors.tertiaryTextColor,
-    ":hover": {
+    "&:hover": {
       backgroundColor: colors.tertiaryFillColorHovered,
       boxShadow: theme.boxShadows.surface,
     },
-    ":active": {
+    "&:active": {
       backgroundColor: colors.tertiaryFillColorHovered,
       boxShadow: theme.boxShadows.surface,
     },
-    ":focus-visible": {
+    "&:focus-visible": {
       outlineColor: colors.secondaryTextColor,
       boxShadow: theme.boxShadows.surface,
     },

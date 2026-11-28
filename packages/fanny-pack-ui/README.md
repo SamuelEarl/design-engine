@@ -152,12 +152,12 @@ css({ fontWeight: "bold" })
 // --------------------------------------------
 // Conditions (hover, focus, disabled states):
 // --------------------------------------------
-// ":" keys come from pseudoSelectors in packages/design-engine/src/mappings.ts.
+// "&" keys nest like native CSS; see "Pseudo-states" in packages/design-engine/README.md.
 css({
   backgroundColor: colors.canvasBackgroundColor,
-  ":hover": { boxShadow: theme.boxShadows.surface },
-  ":focus-visible": { backgroundColor: "transparent" },
-  ":disabled": elementStyles.disabledStyles,
+  "&:hover": { boxShadow: theme.boxShadows.surface },
+  "&:focus-visible": { backgroundColor: "transparent" },
+  "&:disabled": elementStyles.disabledStyles,
 })
 
 // ------------------------------------------------------------------

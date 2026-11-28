@@ -1,5 +1,4 @@
 import type { AtRule } from "csstype";
-import { pseudoSelectors } from "./mappings.js";
 
 // The parts of a theme the engine reads. Other top-level groups (borders, boxShadows, ...)
 // only feed the token map, so any extra keys are allowed.
@@ -17,12 +16,43 @@ export type ShorthandTable = Record<string, readonly string[]>;
 
 export type CSSRule = {
   cls: string;
+  // The class as a CSS selector, escaped, such as ".\&\:hover__color_\[red\]".
+  classSelector: string;
   selector: string;
+  // The property as written in the style object, such as "marginTop".
+  key: string;
   property: string;
   value: string;
-  // The at-rule that wraps the rule, such as "@media (width >= 768px)". Only alias rules have one.
-  atRule?: string;
-  // The ":" or "@" key the rule came from. Plain rules have none.
+  // The at-rules that wrap the rule, outermost first, such as ["@media (width >= 768px)"]. Only alias rules have any.
+  atRules: string[];
+  // The "&" selector template or "@" key the rule came from. Plain rules have none.
+  condition?: string;
+  // The alias keys above the rule, in the order written, such as ["@md", "@reducedMotion"].
+  aliases: string[];
+  // The at-rules and the selector template, with "&" for the atomic class. Rules with the same merge key and property
+  // set the same thing, so css() keeps only the last. A pseudo-element key and an alias key in either order make one
+  // merge key, because nested declarations match the parent's pseudo-elements (CSS Nesting §5).
+  mergeKey: string;
+};
+
+// A key the engine can't turn into rules. `path` holds the keys above it, outermost first.
+export type StyleProblem = { path: string[]; key: string; reason: string };
+
+// Where the walk is in a style object.
+type Scope = {
+  // The keys above, as written.
+  path: string[];
+  // The finished class prefix parts: each alias, and each run of "&" keys before an alias.
+  prefix: string[];
+  // The run of "&" keys since the last alias, as one template, such as "&:hover::before". It ends the class prefix.
+  part?: string;
+  // The selector of every "&" key above, with "&" standing for the atomic class.
+  selector?: string;
+  // The at-rules of the aliases above, outermost first.
+  atRules: string[];
+  // The alias keys above, outermost first.
+  aliases: string[];
+  // The last "&" template or alias above.
   condition?: string;
 };
 
@@ -31,7 +61,7 @@ export function cssEscape(str: string): string {
   return str.replace(/([^a-zA-Z0-9_-])/g, "\\$1");
 }
 
-// Reverse map: raw CSS value → human-readable token name.
+// Reverse map: raw CSS value, with its whitespace normalized → human-readable token name.
 // First-write-wins so short names from colors/sizes always beat longer paths.
 // colors holds var(--colors-<name>) values, so a color class takes its token's name.
 // keyframes is skipped. Its values are frame declarations, not tokens, so `opacity: "0"` in a keyframe would
@@ -39,12 +69,15 @@ export function cssEscape(str: string): string {
 function buildTokenMap(theme: EngineTheme): Map<string, string> {
   const map = new Map<string, string>();
 
+  function addToken(value: string, name: string): void {
+    const normalized = normalizeWhitespace(value);
+    if (!map.has(normalized)) map.set(normalized, name);
+  }
+
   function walk(obj: Record<string, unknown>, prefix: string): void {
     for (const [key, val] of Object.entries(obj)) {
       const path = prefix ? `${prefix}-${key}` : key;
-      if (typeof val === "string") {
-        if (!map.has(val)) map.set(val, path);
-      }
+      if (typeof val === "string") addToken(val, path);
       else if (typeof val === "object" && val !== null && !Array.isArray(val)) {
         walk(val as Record<string, unknown>, path);
       }
@@ -53,7 +86,7 @@ function buildTokenMap(theme: EngineTheme): Map<string, string> {
 
   walk(theme.colors, "");
   for (const [key, val] of Object.entries(theme.sizes)) {
-    if (!map.has(val)) map.set(val, `size-${key}`);
+    addToken(val, `size-${key}`);
   }
   for (const [topKey, topVal] of Object.entries(theme)) {
     if (topKey === "colors" || topKey === "sizes" || topKey === "keyframes") continue;
@@ -65,37 +98,148 @@ function buildTokenMap(theme: EngineTheme): Map<string, string> {
   return map;
 }
 
-// ":" keys in pseudo-selector list order, then "@" keys in atRuleAliases order. generateAtomicCSS sorts each
-// group by this, so a later alias or pseudo-state wins no matter which style used its class first. A ":" key
-// that isn't in the list isn't in the map.
-function buildConditionOrder(theme: EngineTheme): Map<string, number> {
-  const keys = [...pseudoSelectors, ...Object.keys(theme.atRuleAliases)];
-  return new Map(keys.map((key, index) => [key, index]));
-}
-
-// CSS property → the number of shorthands that cover it, so margin is 0, margin-inline is 1, and
-// margin-inline-start is 2. A property no shorthand covers is 0. The table is fully expanded, so a property
-// always has more covering shorthands than any shorthand that covers it, and sorting by this count puts every
-// shorthand before its longhands.
-function buildDepthMap(shorthands: ShorthandTable): Map<string, number> {
-  const map = new Map<string, number>();
-  for (const longhands of Object.values(shorthands)) {
-    for (const longhand of longhands) {
-      const property = toCSSProperty(longhand);
-      map.set(property, (map.get(property) ?? 0) + 1);
-    }
-  }
-  return map;
-}
-
-function serializeRule(rule: CSSRule): string {
-  const decl = `${rule.selector}{${rule.property}:${rule.value}}`;
-  return rule.atRule ? `${rule.atRule}{${decl}}` : decl;
-}
-
-// ":" keys are pseudo-states and "@" keys are at-rule aliases. Every other key in a style object is a CSS property.
+// "&" keys are nested selectors, ":" keys are pseudo-states and "@" keys are at-rule aliases. Every other key in a
+// style object is a CSS property, and no CSS property name contains "&".
 export function isConditionKey(key: string): boolean {
-  return key.startsWith(":") || key.startsWith("@");
+  return key.includes("&") || key.startsWith(":") || key.startsWith("@");
+}
+
+// A key such as "@media (width >= 900px)" or "@media(width>=900px)": an at-rule name followed by its condition.
+const rawAtRuleKey = /^@[a-z-]+[\s(]/i;
+
+// Why an "@" key that isn't in atRuleAliases fails, and what to write instead.
+function unknownAliasReason(key: string, atRuleAliases: Record<string, string>): string {
+  return rawAtRuleKey.test(key)
+    ? `A style can't use an at-rule as a key. Add an alias for it to atRuleAliases in theme.ts, such as "@md": "${key}", and use the alias`
+    : `"${key}" is not in atRuleAliases. Use one of ${Object.keys(atRuleAliases).join(", ")}, or add it to atRuleAliases in theme.ts`;
+}
+
+// Calls onChar for each character of a selector that is outside quotes, isn't escaped, and isn't a parenthesis or
+// bracket, with how deep in parentheses and brackets it sits.
+function forEachUnquoted(selector: string, onChar: (char: string, index: number, depth: number) => void): void {
+  let depth = 0;
+  let quote: string | undefined;
+  for (let i = 0; i < selector.length; i++) {
+    const char = selector[i];
+    if (char === "\\") i++;
+    else if (quote) {
+      if (char === quote) quote = undefined;
+    }
+    else if (char === "\"" || char === "'") quote = char;
+    else if (char === "(" || char === "[") depth++;
+    else if (char === ")" || char === "]") depth--;
+    else onChar(char, i, depth);
+  }
+}
+
+// Calls onChar for each character of a selector that is outside quotes, parentheses, and brackets, so a comma or
+// "::" inside ":is(...)", "[data-x]", or a quoted string doesn't count.
+function forEachTopLevel(selector: string, onChar: (char: string, index: number) => void): void {
+  forEachUnquoted(selector, (char, index, depth) => {
+    if (depth === 0) onChar(char, index);
+  });
+}
+
+// The indexes of the nesting selectors in a key: each "&" that isn't in a quoted string or escaped, so the "&" in
+// "[data-size='S&M']" stays a character of the value.
+function nestingSelectorIndexes(key: string): number[] {
+  const indexes: number[] = [];
+  forEachUnquoted(key, (char, index) => {
+    if (char === "&") indexes.push(index);
+  });
+  return indexes;
+}
+
+function hasNestingSelector(key: string): boolean {
+  return nestingSelectorIndexes(key).length > 0;
+}
+
+// Replaces each nesting selector in a key, and leaves an "&" in a quoted string or escaped as written.
+function replaceNestingSelector(key: string, replacement: string): string {
+  return nestingSelectorIndexes(key).reduceRight((text, index) => text.slice(0, index) + replacement + text.slice(index + 1), key);
+}
+
+// Splits a selector list at its top-level commas.
+function splitSelectorList(selector: string): string[] {
+  const commas: number[] = [];
+  forEachTopLevel(selector, (char, index) => {
+    if (char === ",") commas.push(index);
+  });
+  return [-1, ...commas].map((start, i) => selector.slice(start + 1, commas[i] ?? selector.length).trim());
+}
+
+// True when a selector is one compound selector: no top-level comma and no combinator (whitespace, ">", "+", "~").
+function isSingleCompound(selector: string): boolean {
+  let single = true;
+  forEachTopLevel(selector.trim(), (char) => {
+    if (/[\s,>+~]/.test(char)) single = false;
+  });
+  return single;
+}
+
+// Replaces "&" in a nested key with its parent, as native nesting does: "&" means :is(<parent>). Around one compound
+// selector :is() changes nothing, so the plain parent is written then.
+function resolveNested(parent: string, key: string): string {
+  const replacement = isSingleCompound(parent) ? parent : `:is(${parent})`;
+  return replaceNestingSelector(key, replacement);
+}
+
+// The index of the first top-level "::" in a selector, or -1 when it has no pseudo-element.
+function pseudoElementIndex(selector: string): number {
+  let found = -1;
+  forEachTopLevel(selector, (char, index) => {
+    if (found === -1 && char === ":" && selector[index + 1] === ":") found = index;
+  });
+  return found;
+}
+
+// Native CSS reads a nested item without "&" as a descendant of the parent. The engine asks for the "&", because the
+// item could as well mean an ancestor or the element itself. Returns the reason, or undefined when every item has one.
+function listItemProblem(key: string): string | undefined {
+  const item = splitSelectorList(key).find(listItem => !hasNestingSelector(listItem));
+  if (item === undefined) return undefined;
+  return `Every item in a list key needs "&". Write "& ${item}" for a descendant (what native CSS assumes), "${item} &" for an ancestor, or "&${item}" for the element itself`;
+}
+
+// A selector key under a pseudo-element matches nothing in native CSS, because "&" can't stand for a pseudo-element
+// (CSS Nesting §4). Returns the reason, with a fix, or undefined when the parent has no pseudo-element.
+function pseudoElementParentProblem(parentSelector: string, key: string): string | undefined {
+  const items = splitSelectorList(parentSelector);
+  const pseudoElementItem = items.find(item => pseudoElementIndex(item) !== -1);
+  if (!pseudoElementItem) return undefined;
+  if (items.length > 1) {
+    return `A selector key can't go inside a list key with a pseudo-element item ("${pseudoElementItem}"), because "&" can't stand for a pseudo-element. Split the list into one key per item`;
+  }
+  const reason = "A selector key can't go inside a pseudo-element key, because \"&\" can't stand for a pseudo-element, so the rule would match nothing";
+  // A key such as "&:hover" can join the parent's chain, before or after the pseudo-element.
+  if (/^&:[^&]*$/.test(key)) {
+    const suffix = key.slice(1);
+    const at = pseudoElementIndex(parentSelector);
+    const pseudoElement = parentSelector.slice(at);
+    return `${reason}. Write one key instead: "${parentSelector.slice(0, at)}${suffix}${pseudoElement}" styles the ${pseudoElement} of an element that matches ${suffix}, and "${parentSelector}${suffix}" styles a ${pseudoElement} that matches ${suffix}`;
+  }
+  return `${reason}. Put the selector key outside the pseudo-element key, as in { "& span": { "&::before": ... } }`;
+}
+
+// A quoted string, with any escaped characters in it. split() keeps it, so the quoted parts are the odd items.
+const quotedString = /("(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*')/;
+
+// Collapses each whitespace run outside quotes into one space and trims the ends, so values that differ only in
+// whitespace make one rule and one class.
+function normalizeWhitespace(text: string): string {
+  return text.split(quotedString).map((part, i) => (i % 2 === 1 ? part : part.replace(/\s+/g, " "))).join("").trim();
+}
+
+const quotedWhitespaceReason = "A quoted string in a class name can hold spaces but no other whitespace. Write the character as a CSS escape, such as \"\\9 \" for a tab";
+
+// Encodes a key or a value for a class name, so that different texts make different classes (ADR 0005, section 8).
+// Outside quotes a whitespace run becomes one "_", and inside quotes each space does. A literal "\" becomes "\\" and then
+// a literal "_" becomes "\_", so "__" outside quotes only joins class parts. Returns undefined when a quoted string
+// holds whitespace other than a space, which has no encoding.
+function encodeClassText(text: string): string | undefined {
+  const parts = normalizeWhitespace(text).split(quotedString);
+  if (parts.some((part, i) => i % 2 === 1 && /[^\S ]/.test(part))) return undefined;
+  return parts.map(part => part.replace(/[\\_]/g, char => `\\${char}`).replace(/ /g, "_")).join("");
 }
 
 export function toCSSProperty(prop: string): string {
@@ -117,131 +261,123 @@ export function flattenEntries(obj: Record<string, unknown>): [string, string][]
 }
 
 // Builds the theme-dependent engine functions. Class names take their token names
-// from this theme, and "@" keys resolve against its atRuleAliases. The shorthand table sets the rule order
-// within each group.
-export function createEngine(theme: EngineTheme, shorthands: ShorthandTable) {
+// from this theme, and "@" keys resolve against its atRuleAliases. The browser's css() imports this, so it has no
+// css-tree. atomic-css.ts writes and sorts the stylesheet in Node.
+export function createEngine(theme: EngineTheme) {
   const tokenMap = buildTokenMap(theme);
-  const conditionOrder = buildConditionOrder(theme);
-  const depthMap = buildDepthMap(shorthands);
-
-  const byDepth = (a: CSSRule, b: CSSRule) => (depthMap.get(a.property) ?? 0) - (depthMap.get(b.property) ?? 0);
-
-  // Sorts rules in place by condition, then from shorthand to longhand. Plain rules have no condition.
-  // A pseudo-state that isn't in the pseudo-selector list sorts before the listed ones, so hover, focus, and
-  // disabled still win over a key such as ":last-child". The sort is stable, so ties keep the order they
-  // were first seen in.
-  function sortRules(rules: CSSRule[]): CSSRule[] {
-    const conditionIndex = (rule: CSSRule) => (rule.condition ? conditionOrder.get(rule.condition) ?? -1 : -1);
-    return rules.sort((a, b) => conditionIndex(a) - conditionIndex(b) || byDepth(a, b));
+  // The class name for a property and a normalized value, after the encoded class prefix parts. Undefined when the value
+  // has no encoding.
+  function toClassName(prop: string, value: string, prefix: string[]): string | undefined {
+    const tokenName = tokenMap.get(value);
+    const encodedValue = tokenName === undefined ? encodeClassText(value) : tokenName;
+    if (encodedValue === undefined) return undefined;
+    return [...prefix, `${prop}_${tokenName ?? `[${encodedValue}]`}`].join("__");
   }
 
-  function toClassName(prop: string, value: string, prefix?: string): string {
-    const tokenName = tokenMap.get(value) ?? `[${value.trim().replace(/\s+/g, "-")}]`;
-    const base = `${prop}_${tokenName}`;
-    return prefix ? `${prefix}__${base}` : base;
+  // Walks one style object and returns its rules, and the problems with its keys. Every key that isn't a "&", ":" or
+  // "@" key is a CSS property. A "&" key nests a selector, where "&" stands for the parent's selector: the atomic class
+  // at the top, or the parent "&" key's selector below it. So "&:hover": { "&::before": ... } has the selector
+  // template "&:hover::before", the same as the flat key, and both make the same class, because consecutive "&" keys
+  // make one class prefix. An alias key wraps its rules in its at-rule and adds its own part to the class prefix.
+  function walkStyle(obj: Record<string, unknown>): { rules: CSSRule[]; problems: StyleProblem[] } {
+    // #31 removed the base key. Untyped callers can still pass one, so say so instead of the
+    // generic object-value error from flattenEntries.
+    if ("base" in obj) {
+      throw new Error(
+        "design-engine: style objects have no \"base\" key. Remove \"base\" and pass a plain style object, with default-state styles as top-level keys, such as { color: ..., \"&:hover\": { ... } }.",
+      );
+    }
+    const rules: CSSRule[] = [];
+    const problems: StyleProblem[] = [];
+
+    function walk(styles: Record<string, unknown>, scope: Scope): void {
+      const props = Object.fromEntries(Object.entries(styles).filter(([k]) => !isConditionKey(k)));
+      for (const [prop, rawValue] of flattenEntries(props)) {
+        const value = normalizeWhitespace(rawValue);
+        // The keys were checked on the way down, so their parts always have an encoding.
+        const prefix = (scope.part ? [...scope.prefix, scope.part] : scope.prefix).map(part => encodeClassText(part)!);
+        const cls = toClassName(prop, value, prefix);
+        if (cls === undefined) {
+          problems.push({ path: scope.path, key: prop, reason: quotedWhitespaceReason });
+          continue;
+        }
+        const classSelector = `.${cssEscape(cls)}`;
+        rules.push({
+          cls,
+          classSelector,
+          selector: scope.selector ? replaceNestingSelector(scope.selector, classSelector) : classSelector,
+          key: prop,
+          property: toCSSProperty(prop),
+          value,
+          atRules: scope.atRules,
+          condition: scope.condition,
+          aliases: scope.aliases,
+          mergeKey: JSON.stringify([scope.atRules, scope.selector ?? "&"]),
+        });
+      }
+
+      for (const [key, val] of Object.entries(styles)) {
+        // A condition set to undefined or null emits nothing, so `{ "&:hover": isActive ? {...} : undefined }` works.
+        if (val === undefined || val === null || !isConditionKey(key)) continue;
+        const path = [...scope.path, key];
+        if (key.includes("&")) {
+          const problem = (encodeClassText(key) === undefined ? quotedWhitespaceReason : undefined)
+            ?? listItemProblem(key)
+            ?? (scope.selector && pseudoElementParentProblem(scope.selector, key));
+          if (problem) {
+            problems.push({ path: scope.path, key, reason: problem });
+            continue;
+          }
+          // Keys that differ only in whitespace are one selector, so they make one class and merge in css().
+          const selectorKey = normalizeWhitespace(key);
+          walk(val as Record<string, unknown>, {
+            ...scope,
+            path,
+            part: scope.part ? resolveNested(scope.part, selectorKey) : selectorKey,
+            selector: scope.selector ? resolveNested(scope.selector, selectorKey) : selectorKey,
+            condition: selectorKey,
+          });
+        }
+        else if (key.startsWith(":")) {
+          problems.push({ path: scope.path, key, reason: `A pseudo-class or pseudo-element key needs "&" in front, as in native CSS nesting. Write "&${key}", or "& ${key}" for a descendant` });
+        }
+        else if (key.startsWith("@")) {
+          // Object.hasOwn keeps a key such as "@toString" from reading the prototype.
+          if (!Object.hasOwn(theme.atRuleAliases, key)) {
+            problems.push({ path: scope.path, key, reason: unknownAliasReason(key, theme.atRuleAliases) });
+            continue;
+          }
+          // The alias is its own class part, so a "&" key after it starts a new part. The selector carries on.
+          walk(val as Record<string, unknown>, {
+            ...scope,
+            path,
+            prefix: [...scope.prefix, ...(scope.part ? [scope.part] : []), key],
+            part: undefined,
+            atRules: [...scope.atRules, theme.atRuleAliases[key]],
+            aliases: [...scope.aliases, key],
+            condition: key,
+          });
+        }
+      }
+    }
+
+    walk(obj, { path: [], prefix: [], atRules: [], aliases: [] });
+    return { rules, problems };
   }
 
   function generateAtomicRules(styleObjs: Record<string, unknown>[]): CSSRule[] {
-    const rules: CSSRule[] = [];
-
-    for (const obj of styleObjs) {
-      // #31 removed the base key. Untyped callers can still pass one, so say so instead of the
-      // generic object-value error from flattenEntries.
-      if ("base" in obj) {
-        throw new Error(
-          "design-engine: style objects have no \"base\" key. Remove \"base\" and pass a plain style object, with default-state styles as top-level keys, such as { color: ..., \":hover\": { ... } }.",
-        );
+    return styleObjs.flatMap((obj) => {
+      const { rules, problems } = walkStyle(obj);
+      const [problem] = problems;
+      if (problem) {
+        const keys = [...problem.path, problem.key].map(key => `"${key}"`).join(" > ");
+        throw new Error(`design-engine: ${keys}: ${problem.reason}.`);
       }
-
-      // Every key that isn't a ":" pseudo-state or an "@" alias is a default-state CSS property.
-      const plainProps = Object.fromEntries(
-        Object.entries(obj).filter(([k]) => !isConditionKey(k)),
-      );
-
-      for (const [prop, value] of flattenEntries(plainProps)) {
-        const cls = toClassName(prop, value);
-        rules.push({ cls, selector: `.${cssEscape(cls)}`, property: toCSSProperty(prop), value });
-      }
-
-      for (const [key, val] of Object.entries(obj)) {
-        if (key.startsWith(":")) {
-          // The class prefix is the key with its colons, so ":before" and "::before" make different classes
-          // and none of them can match an "@" alias prefix. A class name can't hold whitespace, so
-          // ":nth-child(2n + 1)" → ":nth-child(2n-+-1)", the same as in a value.
-          const pseudoName = key.trim().replace(/\s+/g, "-");
-          for (const [prop, value] of flattenEntries(val as Record<string, unknown>)) {
-            const cls = toClassName(prop, value, pseudoName);
-            rules.push({
-              cls,
-              selector: `.${cssEscape(cls)}${key}`,
-              property: toCSSProperty(prop),
-              value,
-              condition: key,
-            });
-          }
-        }
-        else if (key.startsWith("@")) {
-          // The build reports a key that isn't an alias, so it is skipped here. Object.hasOwn keeps a key such
-          // as "@toString" from reading the prototype.
-          if (!Object.hasOwn(theme.atRuleAliases, key)) continue;
-          const atRule = theme.atRuleAliases[key];
-          for (const [prop, value] of flattenEntries(val as Record<string, unknown>)) {
-            // The class prefix keeps the "@", so "@hover" and ":hover" make different classes.
-            const cls = toClassName(prop, value, key);
-            rules.push({
-              cls,
-              selector: `.${cssEscape(cls)}`,
-              property: toCSSProperty(prop),
-              value,
-              atRule,
-              condition: key,
-            });
-          }
-        }
-      }
-    }
-
-    return rules;
+      return rules;
+    });
   }
 
-  // Serialises atomic rules to CSS text, deduplicating by class name.
-  // Rules come out in fixed groups: plain rules, then pseudo-states, then at-rule aliases.
-  // A pseudo-state selector has higher specificity than an alias rule's selector, so hover and focus
-  // styles still win in every at-rule, and an alias value beats a plain value when its at-rule matches.
-  // Inside a group the rules have equal specificity, so the later rule wins. Pseudo-states follow the
-  // pseudo-selector list (disabled after hover), and alias rules follow atRuleAliases order. Within one
-  // condition, a shorthand comes before the longhands it covers (margin, then margin-inline, then
-  // margin-inline-start), so a longhand that a later css() argument sets beats an earlier shorthand.
-  // Other rules keep the order they were first seen in.
-  function generateAtomicCSS(styleObjs: Record<string, unknown>[]): string {
-    // Class name → the condition of its rule.
-    const seen = new Map<string, string | undefined>();
-    const plain: CSSRule[] = [];
-    const pseudoStates: CSSRule[] = [];
-    const atRules: CSSRule[] = [];
-
-    for (const rule of generateAtomicRules(styleObjs)) {
-      if (seen.has(rule.cls)) {
-        // Two pseudo-states that differ only in whitespace and dashes, such as ":has(.a .b)" and ":has(.a-.b)",
-        // make the same class name. One class can only have one rule, so the build fails instead.
-        const condition = seen.get(rule.cls);
-        if (condition !== rule.condition) {
-          throw new Error(
-            `design-engine: the pseudo-states "${condition}" and "${rule.condition}" both make the class "${rule.cls}". Change the whitespace or dashes in one of them.`,
-          );
-        }
-        continue;
-      }
-      seen.set(rule.cls, rule.condition);
-      if (rule.atRule) atRules.push(rule);
-      else if (rule.condition) pseudoStates.push(rule);
-      else plain.push(rule);
-    }
-
-    return [...sortRules(plain), ...sortRules(pseudoStates), ...sortRules(atRules)].map(serializeRule).join("\n");
-  }
-
-  return { generateAtomicRules, generateAtomicCSS, sortRules };
+  return { walkStyle, generateAtomicRules };
 }
 
 // A rule as data: a selector or keyframe stop, and its [CSS property, value] pairs.
@@ -311,7 +447,7 @@ export function collectBaseRules(baseObj: Record<string, unknown>): DeclarationB
     for (const [key, val] of Object.entries(styles)) {
       if (key.includes("&")) {
         nestedSelectors.push([
-          key.replace(/&/g, selector),
+          resolveNested(selector, key),
           val as Record<string, unknown>,
         ]);
       }

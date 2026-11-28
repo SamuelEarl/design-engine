@@ -156,15 +156,15 @@ The input's `::before` draws the mark. It's a square that `clip-path` cuts into 
 
 | Style key | Effect |
 |-----------|--------|
-| `"::before"` | Draws the checkmark at `scale(0)`, so it's hidden |
-| `":checked::before"` | Scales the checkmark to full size with the `theme.transitions.transform` transition |
-| `":indeterminate::before"` | Changes the clip path to a horizontal bar and scales it to full size |
+| `"&::before"` | Draws the checkmark at `scale(0)`, so it's hidden |
+| `"&:checked::before"` | Scales the checkmark to full size with the `theme.transitions.transform` transition |
+| `"&:indeterminate::before"` | Changes the clip path to a horizontal bar and scales it to full size |
 
-`":indeterminate::before"` has one more pseudo-class than `"::before"`, so its clip path wins whatever the order of the two rules in the stylesheet. A checkbox that is both checked and indeterminate shows the dash.
+`"&:indeterminate::before"` has one more pseudo-class than `"&::before"`, so its clip path wins whatever the order of the two rules in the stylesheet. A checkbox that is both checked and indeterminate shows the dash.
 
 The mark is filled by an inset `box-shadow` in `currentcolor`. The input sets `color` to the primary text color, so the mark follows light and dark mode. The `:disabled` styles set `color` to the disabled text color, so the mark dims too. Windows high contrast mode removes box shadows, so the mark's `backgroundColor` of `CanvasText` shows instead, in the system text color.
 
-The hover shadow uses the `":where(label:hover *)"` style key. That key matches the input when the pointer is over its `<label>`. `:where()` adds no specificity, so the `:disabled` rule wins over it.
+The hover shadow uses the `"&:where(label:hover *)"` style key. That key matches the input when the pointer is over its `<label>`. `:where()` adds no specificity, so the `:disabled` rule wins over it.
 
 `preflight.css` turns off transitions for people who set reduced motion in their OS, so the checkmark appears without the scale animation for them. The radio button uses the same transition token, so the two controls animate the same way.
 

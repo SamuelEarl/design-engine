@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { collectBaseRules, collectKeyframes, createEngine, serializeBaseRules, serializeKeyframes } from "./engine.js";
+import { createAtomicCSS } from "./atomic-css.js";
+import { collectBaseRules, collectKeyframes, serializeBaseRules, serializeKeyframes } from "./engine.js";
 import { buildShorthandTable } from "./shorthands.js";
 import { theme } from "../templates/styles/theme.js";
 
 const { sizes } = theme;
-const { generateAtomicCSS } = createEngine(theme, buildShorthandTable());
+const { generateAtomicCSS } = createAtomicCSS(theme, buildShorthandTable());
 
 describe("block and inline properties", () => {
   it("pass through unchanged in atomic rules", () => {
@@ -25,10 +26,10 @@ describe("block and inline properties", () => {
   });
 
   it("pass through unchanged in pseudo-state rules", () => {
-    const css = generateAtomicCSS([{ ":hover": { paddingBlock: sizes[2], marginInline: sizes[4] } }]);
+    const css = generateAtomicCSS([{ "&:hover": { paddingBlock: sizes[2], marginInline: sizes[4] } }]);
 
-    expect(css).toContain(".\\:hover__paddingBlock_size-2:hover{padding-block:0.5rem}");
-    expect(css).toContain(".\\:hover__marginInline_size-4:hover{margin-inline:1rem}");
+    expect(css).toContain(".\\&\\:hover__paddingBlock_size-2:hover{padding-block:0.5rem}");
+    expect(css).toContain(".\\&\\:hover__marginInline_size-4:hover{margin-inline:1rem}");
   });
 
   it("pass through unchanged in at-rule alias rules", () => {
@@ -40,59 +41,151 @@ describe("block and inline properties", () => {
 
 describe("pseudo-state keys", () => {
   it("use the key as the selector and as the class prefix, colons included", () => {
-    const css = generateAtomicCSS([{ ":focus-visible": { color: "red" }, "::placeholder": { color: "blue" } }]);
+    const css = generateAtomicCSS([{ "&:focus-visible": { color: "red" }, "&::placeholder": { color: "blue" } }]);
 
-    expect(css).toContain(".\\:focus-visible__color_\\[red\\]:focus-visible{color:red}");
-    expect(css).toContain(".\\:\\:placeholder__color_\\[blue\\]::placeholder{color:blue}");
+    expect(css).toContain(".\\&\\:focus-visible__color_\\[red\\]:focus-visible{color:red}");
+    expect(css).toContain(".\\&\\:\\:placeholder__color_\\[blue\\]::placeholder{color:blue}");
   });
 
   it("emit a rule for a \":\" key that isn't in the pseudo-selector list", () => {
-    const css = generateAtomicCSS([{ ":last-child": { color: "red" } }]);
+    const css = generateAtomicCSS([{ "&:last-child": { color: "red" } }]);
 
-    expect(css).toBe(".\\:last-child__color_\\[red\\]:last-child{color:red}");
+    expect(css).toBe(".\\&\\:last-child__color_\\[red\\]:last-child{color:red}");
   });
 
   it("put rules for unlisted keys before the listed ones, so :hover wins", () => {
-    const css = generateAtomicCSS([{ ":hover": { color: "blue" } }, { ":last-child": { color: "red" } }]);
+    const css = generateAtomicCSS([{ "&:hover": { color: "blue" } }, { "&:last-child": { color: "red" } }]);
 
     expect(css.indexOf(":last-child{")).toBeLessThan(css.indexOf(":hover{"));
   });
 
   it("keep a pseudo-class argument in the selector and the class name", () => {
-    const css = generateAtomicCSS([{ ":not(.active)": { color: "red" } }]);
+    const css = generateAtomicCSS([{ "&:not(.active)": { color: "red" } }]);
 
-    expect(css).toBe(".\\:not\\(\\.active\\)__color_\\[red\\]:not(.active){color:red}");
+    expect(css).toBe(".\\&\\:not\\(\\.active\\)__color_\\[red\\]:not(.active){color:red}");
   });
 
-  it("replace whitespace in a pseudo-class argument with dashes in the class name", () => {
-    const css = generateAtomicCSS([{ ":nth-child(2n + 1)": { color: "red" } }]);
+  it("replace whitespace in a pseudo-class argument with \"_\" in the class name", () => {
+    const css = generateAtomicCSS([{ "&:nth-child(2n + 1)": { color: "red" } }]);
 
-    expect(css).toBe(".\\:nth-child\\(2n-\\+-1\\)__color_\\[red\\]:nth-child(2n + 1){color:red}");
+    expect(css).toBe(".\\&\\:nth-child\\(2n_\\+_1\\)__color_\\[red\\]:nth-child(2n + 1){color:red}");
   });
 
   it("keep a pseudo-class followed by a pseudo-element in the selector and the class name", () => {
-    const css = generateAtomicCSS([{ ":checked::before": { transform: "scale(1)" } }]);
+    const css = generateAtomicCSS([{ "&:checked::before": { transform: "scale(1)" } }]);
 
-    expect(css).toBe(".\\:checked\\:\\:before__transform_\\[scale\\(1\\)\\]:checked::before{transform:scale(1)}");
+    expect(css).toBe(".\\&\\:checked\\:\\:before__transform_\\[scale\\(1\\)\\]:checked::before{transform:scale(1)}");
   });
 
-  it("keep one colon or two in the class name, so \":before\" and \"::before\" make different classes", () => {
-    const css = generateAtomicCSS([{ ":before": { content: "''" } }, { "::before": { content: "''" } }]);
+});
 
-    expect(css.split("\n")).toEqual([
-      ".\\:before__content_\\[\\'\\'\\]:before{content:''}",
-      ".\\:\\:before__content_\\[\\'\\'\\]::before{content:''}",
-    ]);
+describe("\"&\" keys", () => {
+  it("make the same class and rule whether the chain is written flat or nested, at any depth", () => {
+    const flat = generateAtomicCSS([{ "&:hover:not(:disabled)::before": { color: "red" } }]);
+    const nested = generateAtomicCSS([{ "&:hover": { "&:not(:disabled)": { "&::before": { color: "red" } } } }]);
+
+    expect(flat).toBe(".\\&\\:hover\\:not\\(\\:disabled\\)\\:\\:before__color_\\[red\\]:hover:not(:disabled)::before{color:red}");
+    expect(nested).toBe(flat);
+  });
+});
+
+// Native nesting reads "&" as :is(<parent>). The engine writes the plain parent only when it is one compound selector.
+describe("\"&\" under a parent that isn't one compound selector", () => {
+  const baseCSS = (base: Record<string, unknown>) => serializeBaseRules(collectBaseRules(base));
+
+  it("is the parent wrapped in :is() for a list parent in base styles", () => {
+    expect(baseCSS({ "h1, h2": { "& span": { color: "red" } } })).toBe(":is(h1, h2) span{color:red}");
   });
 
-  it("throw when two pseudo-states make the same class name", () => {
-    expect(() => generateAtomicCSS([{ ":has(.a .b)": { color: "red" } }, { ":has(.a-.b)": { color: "red" } }]))
-      .toThrow("design-engine: the pseudo-states \":has(.a .b)\" and \":has(.a-.b)\" both make the class \":has(.a-.b)__color_[red]\".");
+  it("is the parent wrapped in :is() for a parent with a combinator in base styles", () => {
+    expect(baseCSS({ "label:hover .card": { ".dark &": { color: "red" } } }))
+      .toBe(".dark :is(label:hover .card){color:red}");
+  });
+
+  it("is the plain parent for a single compound selector in base styles", () => {
+    expect(baseCSS({ "a.active": { "&:hover": { color: "red" } } })).toBe("a.active:hover{color:red}");
+  });
+
+  it("is the parent wrapped in :is() for a parent with a combinator in css()", () => {
+    const css = generateAtomicCSS([{ "label:hover &": { ".dark &": { color: "red" } } }]);
+
+    expect(css).toMatch(/^\.dark :is\(label:hover \.[^ ]+\)\{color:red\}$/);
+  });
+
+  it("is the parent wrapped in :is() for a list parent in css()", () => {
+    const css = generateAtomicCSS([{ "&:hover, &:focus-visible": { "& svg": { color: "red" } } }]);
+
+    expect(css).toMatch(/^:is\((\.[^ ]+):hover, \1:focus-visible\) svg\{color:red\}$/);
+  });
+});
+
+describe("\"&\" inside quotes", () => {
+  it("stays as written in an attribute value, in css()", () => {
+    const css = generateAtomicCSS([{ "&[data-size='S&M']": { color: "red" } }]);
+
+    expect(css).toBe(".\\&\\[data-size\\=\\'S\\&M\\'\\]__color_\\[red\\][data-size='S&M']{color:red}");
+  });
+
+  it("stays as written in an attribute value, in base styles", () => {
+    expect(serializeBaseRules(collectBaseRules({ "a, b": { "&[data-size='S&M']": { color: "red" } } })))
+      .toBe(":is(a, b)[data-size='S&M']{color:red}");
+  });
+
+  it("doesn't count as the \"&\" a list item needs", () => {
+    expect(() => generateAtomicCSS([{ "&:hover, [data-size='S&M']": { color: "red" } }]))
+      .toThrow("Every item in a list key needs \"&\".");
+  });
+});
+
+describe("list keys", () => {
+  it("emit a plain selector list at the top level", () => {
+    const css = generateAtomicCSS([{ "&:hover, &:focus-visible": { color: "red" } }]);
+
+    expect(css).toMatch(/^(\.[^ ]+):hover, \1:focus-visible\{color:red\}$/);
+  });
+
+  it("throw for an item without \"&\", and suggest the three ways to write it", () => {
+    expect(() => generateAtomicCSS([{ "&:hover, .dark": { color: "red" } }])).toThrow(
+      "design-engine: \"&:hover, .dark\": Every item in a list key needs \"&\". Write \"& .dark\" for a descendant (what native CSS assumes), \".dark &\" for an ancestor, or \"&.dark\" for the element itself.",
+    );
+  });
+});
+
+describe("keys under a pseudo-element", () => {
+  it("throw for a selector key, and suggest the two flat keys", () => {
+    expect(() => generateAtomicCSS([{ "&:checked::before": { "&:hover": { color: "red" } } }])).toThrow(
+      "design-engine: \"&:checked::before\" > \"&:hover\": A selector key can't go inside a pseudo-element key, because \"&\" can't stand for a pseudo-element, so the rule would match nothing. Write one key instead: \"&:checked:hover::before\" styles the ::before of an element that matches :hover, and \"&:checked::before:hover\" styles a ::before that matches :hover.",
+    );
+  });
+
+  it("throw for a selector key under a list key with a pseudo-element item, and say to split the list", () => {
+    expect(() => generateAtomicCSS([{ "&:hover, &::before": { "& span": { color: "red" } } }])).toThrow(
+      "design-engine: \"&:hover, &::before\" > \"& span\": A selector key can't go inside a list key with a pseudo-element item (\"&::before\"), because \"&\" can't stand for a pseudo-element. Split the list into one key per item.",
+    );
+  });
+
+  it("allow an alias, which styles the pseudo-element inside the at-rule", () => {
+    const css = generateAtomicCSS([{ "&::placeholder": { "@md": { color: "red" } } }]);
+
+    expect(css).toBe("@media (width >= 768px){.\\&\\:\\:placeholder__\\@md__color_\\[red\\]::placeholder{color:red}}");
+  });
+
+  it("allow a pseudo-class after the pseudo-element in a flat key", () => {
+    const css = generateAtomicCSS([{ "&::before:hover": { color: "red" } }]);
+
+    expect(css).toBe(".\\&\\:\\:before\\:hover__color_\\[red\\]::before:hover{color:red}");
+  });
+});
+
+describe("a bare \":\" key", () => {
+  it("throws and says to add \"&\"", () => {
+    expect(() => generateAtomicCSS([{ ":hover": { color: "red" } }]))
+      .toThrow("design-engine: \":hover\": A pseudo-class or pseudo-element key needs \"&\" in front, as in native CSS nesting. Write \"&:hover\", or \"& :hover\" for a descendant.");
   });
 });
 
 describe("at-rule alias keys", () => {
-  const { generateAtomicCSS: generateWithHoverAlias } = createEngine(
+  const { generateAtomicCSS: generateWithHoverAlias } = createAtomicCSS(
     { ...theme, atRuleAliases: { ...theme.atRuleAliases, "@hover": "@media (hover: hover)" } },
     buildShorthandTable(),
   );
@@ -104,10 +197,10 @@ describe("at-rule alias keys", () => {
   });
 
   it("make a different class from a pseudo-state with the same name", () => {
-    const css = generateWithHoverAlias([{ ":hover": { color: "red" } }, { "@hover": { color: "red" } }]);
+    const css = generateWithHoverAlias([{ "&:hover": { color: "red" } }, { "@hover": { color: "red" } }]);
 
     expect(css.split("\n")).toEqual([
-      ".\\:hover__color_\\[red\\]:hover{color:red}",
+      ".\\&\\:hover__color_\\[red\\]:hover{color:red}",
       "@media (hover: hover){.\\@hover__color_\\[red\\]{color:red}}",
     ]);
   });
@@ -151,17 +244,30 @@ describe("a base key", () => {
   });
 });
 
-describe("whitespace in a value with no token", () => {
-  it("becomes one hyphen per run in the class name", () => {
-    const css = generateAtomicCSS([{ border: "\n  1px\tsolid   red\n" }]);
+describe("whitespace in a value", () => {
+  it("is collapsed and trimmed in the CSS, except inside quotes", () => {
+    const css = generateAtomicCSS([{ border: "\n  1px\tsolid   red\n" }, { content: " 'Fast  lane' " }]);
 
-    expect(css).toContain(".border_\\[1px-solid-red\\]{");
+    expect(css).toContain("{border:1px solid red}");
+    expect(css).toContain("{content:'Fast  lane'}");
+  });
+
+  it("throws for whitespace other than a space inside quotes, and says to write a CSS escape", () => {
+    expect(() => generateAtomicCSS([{ content: "'Fast\tlane'" }])).toThrow(
+      "design-engine: \"content\": A quoted string in a class name can hold spaces but no other whitespace. Write the character as a CSS escape, such as \"\\9 \" for a tab.",
+    );
+  });
+
+  it("throws for whitespace other than a space inside quotes in a key", () => {
+    expect(() => generateAtomicCSS([{ "&[title='Fast\tlane']": { color: "red" } }])).toThrow(
+      "design-engine: \"&[title='Fast\tlane']\": A quoted string in a class name can hold spaces but no other whitespace.",
+    );
   });
 });
 
 describe("keyframe values", () => {
   it("don't name classes, because they aren't tokens", () => {
-    const { generateAtomicCSS } = createEngine(
+    const { generateAtomicCSS } = createAtomicCSS(
       { ...theme, keyframes: { fade: { from: { opacity: "0" } } } },
       buildShorthandTable(),
     );

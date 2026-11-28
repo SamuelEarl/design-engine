@@ -1,4 +1,5 @@
 import type { AtRule } from "csstype";
+import { createAtomicCSS } from "./atomic-css.js";
 import { collectFontFaces, collectBaseRules, collectKeyframes, createEngine, serializeFontFaces, serializeBaseRules, serializeKeyframes } from "./engine.js";
 import type { DeclarationBlock, EngineTheme, KeyframesBlock, ShorthandTable } from "./engine.js";
 import type { BaseStyles, Keyframes, StyleObject } from "./types.js";
@@ -27,16 +28,19 @@ export type BuildInput = {
 // The table doesn't depend on the theme, so every engine shares one.
 const shorthandTable = buildShorthandTable();
 
-// One engine per theme object, so dev rebuilds don't rebuild the token map and condition order.
-const engines = new WeakMap<EngineTheme, ReturnType<typeof createEngine>>();
+// One engine, and one stylesheet writer that uses it, per theme object, so dev rebuilds don't rebuild the token map
+// and alias order.
+type ThemeTools = { engine: ReturnType<typeof createEngine>; atomicCSS: ReturnType<typeof createAtomicCSS> };
+const themeTools = new WeakMap<EngineTheme, ThemeTools>();
 
-function engineFor(theme: EngineTheme): ReturnType<typeof createEngine> {
-  let engine = engines.get(theme);
-  if (!engine) {
-    engine = createEngine(theme, shorthandTable);
-    engines.set(theme, engine);
+function toolsFor(theme: EngineTheme): ThemeTools {
+  let tools = themeTools.get(theme);
+  if (!tools) {
+    const engine = createEngine(theme);
+    tools = { engine, atomicCSS: createAtomicCSS(theme, shorthandTable, engine) };
+    themeTools.set(theme, tools);
   }
-  return engine;
+  return tools;
 }
 
 function baseSource(selector: string): string {
@@ -136,36 +140,14 @@ function atRuleAliasInputs(atRuleAliases: Record<string, string>): AtRuleAliasIn
   return Object.entries(atRuleAliases).map(([name, value]) => ({ name, value, source: `at-rule alias "${name}"` }));
 }
 
-// A key such as "@media (width >= 900px)" or "@media(width>=900px)": an at-rule name followed by its condition.
-const rawAtRuleKey = /^@[a-z-]+[\s(]/i;
-
-// Until the ADR in #117 decides how a nested alias sorts and names its class, nesting is an error.
-const nestedAliasesIssue = "https://github.com/SamuelEarl/backops-solidjs/issues/117";
-
-// The engine skips an "@" key that isn't an alias, so the build reports it here. The engine would throw on an
-// alias nested inside another alias, so that is reported here too, with both aliases.
-function styleKeyErrors(name: string, style: StyleObject, atRuleAliases: Record<string, string>): ValidationError[] {
-  const errors: ValidationError[] = [];
-  for (const [key, value] of Object.entries(style)) {
-    if (!key.startsWith("@")) continue;
-    if (!Object.hasOwn(atRuleAliases, key)) {
-      const source = `style "${name}"`;
-      const reason = rawAtRuleKey.test(key)
-        ? `A style can't use an at-rule as a key. Add an alias for it to atRuleAliases in theme.ts, such as "@md": "${key}", and use the alias`
-        : `"${key}" is not in atRuleAliases. Use one of ${Object.keys(atRuleAliases).join(", ")}, or add it to atRuleAliases in theme.ts`;
-      errors.push({ source, property: key, reason });
-      continue;
-    }
-    if (typeof value !== "object" || value === null) continue;
-    for (const nestedKey of Object.keys(value).filter(nested => nested.startsWith("@"))) {
-      errors.push({
-        source: `style "${name}" (${key})`,
-        property: nestedKey,
-        reason: `Nesting one alias inside another ("${key}" > "${nestedKey}") isn't supported yet. See ${nestedAliasesIssue}`,
-      });
-    }
-  }
-  return errors;
+// The problems the engine finds in a style's keys, such as a bare ":hover" key or an "@" key that isn't an alias. The source names the keys above the
+// bad key, so a nested one can be found.
+function styleProblemErrors(name: string, style: StyleObject, engine: ReturnType<typeof createEngine>): ValidationError[] {
+  return engine.walkStyle(style).problems.map(({ path, key, reason }) => ({
+    source: path.length > 0 ? `style "${name}" (${path.join(" > ")})` : `style "${name}"`,
+    property: key,
+    reason,
+  }));
 }
 
 function styleDeclarations(styles: Record<string, StyleObject>, engine: ReturnType<typeof createEngine>): Declaration[] {
@@ -176,6 +158,17 @@ function styleDeclarations(styles: Record<string, StyleObject>, engine: ReturnTy
       source: condition ? `style "${name}" (${condition})` : `style "${name}"`,
     })),
   );
+}
+
+// The selector of each rule a style makes, once per selector, so the validator checks the "&" keys after they resolve.
+function styleSelectors(styles: Record<string, StyleObject>, engine: ReturnType<typeof createEngine>): SelectorInput[] {
+  return Object.entries(styles).flatMap(([name, style]) => {
+    const inputs = new Map<string, SelectorInput>();
+    for (const { selector, condition } of engine.generateAtomicRules([style])) {
+      if (condition && !inputs.has(selector)) inputs.set(selector, { selector, source: `style "${name}" (${condition})` });
+    }
+    return [...inputs.values()];
+  });
 }
 
 // The cascade layers, lowest priority first. reset holds the preflight, which main.css imports into it.
@@ -213,14 +206,18 @@ function formatErrors(errors: ValidationError[]): string {
 // The @font-face rules come first, outside the layers. It writes each src url() as declared, and Vite resolves
 // package paths and the @ and ~ aliases when it processes the stylesheet.
 export function buildCSS({ theme, colorModes, base, styles }: BuildInput): string {
-  const engine = engineFor(theme);
+  const { engine, atomicCSS: atomicCSSWriter } = toolsFor(theme);
   const baseRules = collectBaseRules(base);
   const keyframes = collectKeyframes(theme.keyframes);
   const fontFaces = collectFontFaces(theme.fontFaces ?? []);
   const colorTokens = colorModeEntries(colorModes);
 
-  // A style with a bad "@" key is left out of the value checks, which would throw on a nested alias.
-  const styleEntries = Object.entries(styles).map(([name, style]) => ({ name, style, keyErrors: styleKeyErrors(name, style, theme.atRuleAliases) }));
+  // A style with a bad key is left out of the value checks, because the engine throws on it.
+  const styleEntries = Object.entries(styles).map(([name, style]) => ({
+    name,
+    style,
+    keyErrors: styleProblemErrors(name, style, engine),
+  }));
   const keyErrors = styleEntries.flatMap(entry => entry.keyErrors);
   const checkedStyles = Object.fromEntries(
     styleEntries.filter(entry => entry.keyErrors.length === 0).map(({ name, style }) => [name, style]),
@@ -233,7 +230,10 @@ export function buildCSS({ theme, colorModes, base, styles }: BuildInput): strin
       ...keyframeDeclarations(keyframes),
       ...styleDeclarations(checkedStyles, engine),
     ],
-    selectors: baseRules.map(({ selector }) => ({ selector, source: baseSource(selector) })),
+    selectors: [
+      ...baseRules.map(({ selector }) => ({ selector, source: baseSource(selector) })),
+      ...styleSelectors(checkedStyles, engine),
+    ],
     keyframeStops: keyframeStops(keyframes),
     atRuleAliases: atRuleAliasInputs(theme.atRuleAliases),
     fontFaces: fontFaceInputs(fontFaces),
@@ -243,7 +243,7 @@ export function buildCSS({ theme, colorModes, base, styles }: BuildInput): strin
 
   const baseCSS = serializeBaseRules(baseRules);
   const keyframesCSS = serializeKeyframes(keyframes);
-  const atomicCSS = engine.generateAtomicCSS(Object.values(styles));
+  const atomicCSS = atomicCSSWriter.generateAtomicCSS(Object.values(styles));
   return joinNonEmpty([
     serializeFontFaces(fontFaces),
     layerOrder,
@@ -263,7 +263,7 @@ export type RuntimeData = {
 // Returns the data css() needs in the browser for these styles. It reads the same rules as buildCSS, so every
 // class in the list has a rule in the stylesheet. It doesn't validate, because buildCSS does.
 export function buildRuntimeData({ theme, styles }: Pick<BuildInput, "theme" | "styles">): RuntimeData {
-  const rules = engineFor(theme).generateAtomicRules(Object.values(styles));
+  const rules = toolsFor(theme).engine.generateAtomicRules(Object.values(styles));
   return {
     classNames: [...new Set(rules.map(rule => rule.cls))],
     shorthands: pickShorthands(shorthandTable, rules.map(rule => rule.property)),

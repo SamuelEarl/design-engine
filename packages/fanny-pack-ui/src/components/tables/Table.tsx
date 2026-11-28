@@ -139,7 +139,7 @@ export function TableFooter(props: TableFooterProps) {
 }
 
 // The theme has no hover or selected colors, so both use the canvas color, which stands out on a card's surface.
-const hoverRowStyles = { ":hover": { backgroundColor: theme.colors.canvasBackgroundColor } } satisfies StyleObject;
+const hoverRowStyles = { "&:hover": { backgroundColor: theme.colors.canvasBackgroundColor } } satisfies StyleObject;
 const selectedRowStyles = { backgroundColor: theme.colors.canvasBackgroundColor } satisfies StyleObject;
 
 export type TableRowProps = Omit<ComponentProps<"tr">, "class"> &
@@ -228,7 +228,7 @@ const sortButtonStyles = {
   font: "inherit",
   textAlign: "inherit",
   cursor: "pointer",
-  ":focus-visible": elementStyles.focusVisibleStyles,
+  "&:focus-visible": elementStyles.focusVisibleStyles,
 } satisfies StyleObject;
 
 // Dimmed while the column isn't sorted, so the sorted column stands out.

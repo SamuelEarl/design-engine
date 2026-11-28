@@ -5,7 +5,7 @@ import { btnBaseStyles, btnVariantStyles, hollowBtnStyles } from "./Button.style
 import type { Width } from "@/components/types";
 
 const loadingStyles = {
-  ":disabled": {
+  "&:disabled": {
     // A gradient whose only color stop runs from 0 to 0 is a solid block in the text color (currentColor). It's a trick for drawing a solid-colored image.
     backgroundImage: "linear-gradient(currentColor 0 0)",
     // The position starts at the left edge and at the bottom.

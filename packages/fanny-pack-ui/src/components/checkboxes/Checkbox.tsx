@@ -35,7 +35,7 @@ const checkboxStyles = {
   cursor: "pointer",
   // The inset shadow fills the clipped shape with the mark's color. Forced colors mode (Windows high contrast)
   // removes shadows, so the background color shows instead, in the system text color.
-  "::before": {
+  "&::before": {
     content: "\"\"",
     width: theme.sizes[3.5],
     height: theme.sizes[3.5],
@@ -45,20 +45,20 @@ const checkboxStyles = {
     transform: "scale(0)",
     transition: theme.transitions.transform,
   },
-  ":checked": {
+  "&:checked": {
     backgroundColor: colors.primaryFillColor,
     borderColor: colors.primaryFillColor,
   },
-  ":checked::before": {
+  "&:checked::before": {
     transform: "scale(1)",
   },
-  ":indeterminate": {
+  "&:indeterminate": {
     backgroundColor: colors.primaryFillColor,
     borderColor: colors.primaryFillColor,
   },
-  // A dash instead of the checkmark. This selector has one more pseudo-class than "::before", so its clip path
+  // A dash instead of the checkmark. This selector has one more pseudo-class than "&::before", so its clip path
   // wins whatever the stylesheet order.
-  ":indeterminate::before": {
+  "&:indeterminate::before": {
     clipPath: "inset(40% 0)",
     transform: "scale(1)",
   },

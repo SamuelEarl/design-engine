@@ -32,7 +32,7 @@ export const disabledStyles = {
 
 
 // The focus ring for controls that have no border or background of their own, such as a button that looks like text.
-// Use it as the value of a ":focus-visible" key, so only keyboard users see it.
+// Use it as the value of a "&:focus-visible" key, so only keyboard users see it.
 export const focusVisibleStyles = {
   outline: theme.outlines.primaryOutline,
   outlineOffset: theme.outlines.outlineOffset,
@@ -51,8 +51,8 @@ export const fieldStyles = {
   outlineStyle: theme.outlines.outlineStyle,
   outlineColor: colors.fieldOutlineColor,
   outlineOffset: theme.outlines.outlineOffset,
-  "::placeholder": { color: colors.placeholderColor },
-  ":hover": {
+  "&::placeholder": { color: colors.placeholderColor },
+  "&:hover": {
     // outlineWidth: "1px",
     boxShadow: theme.boxShadows.surface,
   },
@@ -64,12 +64,12 @@ export const fieldStyles = {
   // --------------------------------------------------------------------------------
   // For keyboard users who tab to interactive elements:
   // Change the backgroundColor to transparent and add an outline.
-  ":focus-visible": {
+  "&:focus-visible": {
     backgroundColor: "transparent",
     outlineWidth: theme.outlines.outlineWidth,
     boxShadow: theme.boxShadows.surface,
   },
-  ":disabled": disabledStyles,
+  "&:disabled": disabledStyles,
 } satisfies StyleObject;
 
 // The styles that Checkbox and RadioButton share. Each value reads fieldStyles, so the two components
@@ -84,10 +84,10 @@ export const checkableStyles = {
   outlineOffset: fieldStyles.outlineOffset,
   // Shows the shadow when the pointer is anywhere over the label, not only over the input.
   // `:where()` adds no specificity, so the `:disabled` rule still wins.
-  ":where(label:hover *)": { boxShadow: fieldStyles[":hover"].boxShadow },
+  "&:where(label:hover *)": { boxShadow: fieldStyles["&:hover"].boxShadow },
   // Only the outline width. The field's transparent background would hide a checked box's fill.
-  ":focus-visible": { outlineWidth: fieldStyles[":focus-visible"].outlineWidth },
-  ":disabled": { ...fieldStyles[":disabled"], boxShadow: "none" },
+  "&:focus-visible": { outlineWidth: fieldStyles["&:focus-visible"].outlineWidth },
+  "&:disabled": { ...fieldStyles["&:disabled"], boxShadow: "none" },
 } satisfies StyleObject;
 
 export const buttonSizes = {

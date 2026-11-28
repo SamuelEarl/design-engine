@@ -97,7 +97,7 @@ describe("Table primitives", () => {
   describe("<TableRow />", () => {
     const classesOf = (element: Element) => element.className.split(" ");
     const highlighted = css({ backgroundColor: theme.colors.canvasBackgroundColor });
-    const highlightedOnHover = css({ ":hover": { backgroundColor: theme.colors.canvasBackgroundColor } });
+    const highlightedOnHover = css({ "&:hover": { backgroundColor: theme.colors.canvasBackgroundColor } });
 
     test("selected rows are highlighted, and hover rows highlight under the pointer", () => {
       const { getByText } = render(() => (

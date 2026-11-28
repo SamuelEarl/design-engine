@@ -16,19 +16,26 @@ type AtRuleAlias<Theme> = Theme extends { atRuleAliases: infer Aliases }
 type PseudoName<P> = P extends `${infer Name}()` ? Name : P;
 type FunctionalPseudo = `${PseudoName<AdvancedPseudos>}(${string})`;
 
-type PseudoElement = Extract<SimplePseudos, `::${string}`>;
-type PseudoClass = Exclude<SimplePseudos, `::${string}`>;
-// A pseudo-class followed by a pseudo-element, such as ":checked::before" or ":not(:disabled)::after".
-// CSS only allows a pseudo-element at the end of a selector, so the pseudo-class comes first.
-type CompoundPseudo = `${PseudoClass | FunctionalPseudo}${PseudoElement}`;
+// The old single-colon spellings of pseudo-elements. The build refuses them, so they aren't offered.
+type LegacyPseudo = ":before" | ":after" | ":first-line" | ":first-letter";
+
+// The condition keys an editor offers: "&" followed by a standard pseudo-class or pseudo-element, such as "&:hover",
+// "&::before", or "&:nth-child(2n + 1)".
+export type PseudoKey = `&${Exclude<SimplePseudos, LegacyPseudo>}` | `&${FunctionalPseudo}`;
 
 // The style object that css(), cssOverrides, and the element styles accept, for an app's theme.
-// Default-state styles are top-level keys. `:` keys are standard pseudo-classes and pseudo-elements, such as
-// ":last-child", "::before", ":nth-child(2n + 1)", and ":checked::before". `@` keys are the aliases in
-// the theme's atRuleAliases, and their values hold only CSS properties, so one alias can't nest inside another.
+// Default-state styles are top-level keys. A condition key is either a nested selector, where "&" stands for the
+// element's class, such as "&:hover", "&:checked::before", or "& > li", or an "@" alias from the theme's
+// atRuleAliases. Its value is another style object, so conditions nest at any depth, aliases included, such as
+// { "@md": { "@reducedMotion": ... } }. A bare pseudo key, such as ":hover", fails the typecheck.
 // An app's barrel exports `StyleObject = StyleObjectFor<typeof theme>`.
 export type StyleObjectFor<Theme> = CSSProperties & {
-  [K in SimplePseudos | FunctionalPseudo | CompoundPseudo | AtRuleAlias<Theme>]?: CSSProperties;
+  [K in PseudoKey | AtRuleAlias<Theme>]?: StyleObjectFor<Theme>;
+} & {
+  // Any other selector with "&", such as "&:hover::before" or "label:hover &". This is a mapped type, not an index
+  // signature: TypeScript 5.9 drops an index signature in a generic, recursive intersection, so a key nested two
+  // levels deep, such as { "&:hover": { "&::before": ... } }, would fail the excess-property check.
+  [K in `${string}&${string}`]?: StyleObjectFor<Theme>;
 };
 
 // A style object for any theme. The build uses it, because it reads styles from every app.

@@ -50,7 +50,10 @@ const appFiles = {
     "export const theme = {",
     "  colors: colorVariables(light),",
     "  sizes: { 3: \"13px\" },",
-    "  atRuleAliases: { \"@md\": \"@media (width >= 768px)\" },",
+    "  atRuleAliases: {",
+    "    \"@md\": \"@media (width >= 768px)\",",
+    "    \"@reducedMotion\": \"@media (prefers-reduced-motion: reduce)\",",
+    "  },",
     "  keyframes: {},",
     "};",
     "",
@@ -63,7 +66,11 @@ const appFiles = {
     "import \"./design-engine/css/generated.css\";",
     "import { css, theme } from \"./design-engine\";",
     "",
-    "document.body.className = css({ color: theme.colors.ink });",
+    "document.body.className = css({",
+    "  color: theme.colors.ink,",
+    "  \"&:hover\": { \"&::after\": { content: \"''\" } },",
+    "  \"@md\": { \"@reducedMotion\": { transition: \"none\" } },",
+    "});",
     "",
   ],
   "src/entry-server.ts": [
@@ -114,6 +121,11 @@ try {
   const generatedCSS = readFileSync(join(appDir, "src/design-engine/css/generated.css"), "utf-8");
   check(generatedCSS.includes("--colors-ink:#123456"), "generated.css has the app's color token");
   check(generatedCSS.includes("{color:var(--colors-ink)}"), "generated.css has the client entry's inline style");
+  check(generatedCSS.includes(":hover::after{content:''}"), "generated.css joins nested \"&\" keys into one selector");
+  check(
+    generatedCSS.includes("@media (width >= 768px){@media (prefers-reduced-motion: reduce){"),
+    "generated.css nests a nested alias's at-rules in the order written",
+  );
 
   console.log("SSR build:");
   run("pnpm", ["exec", "vite", "build", "--ssr", "src/entry-server.ts", "--outDir", "dist-ssr"], appDir);

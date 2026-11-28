@@ -70,4 +70,13 @@ describe("Playground", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Theme" }), { target: { value: "dark" } });
     expect(document.documentElement).toHaveAttribute("data-theme", "dark");
   });
+
+  it("adds the size guide with its enter transition when you click its button", () => {
+    render(() => <Playground />);
+    const nesting = within(screen.getByRole("region", { name: "nesting" }));
+    expect(nesting.queryByText(/Size guide:/)).not.toBeInTheDocument();
+    fireEvent.click(nesting.getByRole("button", { name: "Show size guide" }));
+    flush();
+    expect(nesting.getByText(/Size guide:/).className).toContain("@starting__opacity_[0]");
+  });
 });

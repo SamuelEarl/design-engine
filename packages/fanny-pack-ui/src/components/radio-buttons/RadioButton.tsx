@@ -36,7 +36,7 @@ const radioStyles = {
   // The dot. The inset shadow fills it with the current text color, so the `:disabled` text color also dims it.
   // Forced colors mode (Windows high contrast) removes shadows, so the background color shows instead,
   // in the system text color.
-  "::before": {
+  "&::before": {
     content: "\"\"",
     width: theme.sizes[2.5],
     height: theme.sizes[2.5],
@@ -46,12 +46,12 @@ const radioStyles = {
     transform: "scale(0)",
     transition: theme.transitions.transform,
   },
-  ":checked": {
+  "&:checked": {
     backgroundColor: colors.primaryFillColor,
     borderColor: colors.primaryFillColor,
     color: colors.primaryTextColor,
   },
-  ":checked::before": {
+  "&:checked::before": {
     transform: "scale(1)",
   },
 } satisfies StyleObject;

@@ -13,6 +13,48 @@ const appCSS = createCSS(theme);
 
 const classesOf = (classNames: string) => classNames.split(" ");
 
+describe("css() \"&\" keys", () => {
+  it("return the same class for a chain written flat or nested", () => {
+    const expected = "&:hover:not(:disabled)::before__color_[red]";
+
+    expect(css({ "&:hover:not(:disabled)::before": { color: "red" } })).toBe(expected);
+    expect(css({ "&:hover": { "&:not(:disabled)": { "&::before": { color: "red" } } } })).toBe(expected);
+  });
+});
+
+// ADR 0005, section 8: the class is the condition path as written, then {prop}_{value}, with a lossless encoding.
+describe("css() class names", () => {
+  it("add a part for each alias, and join the \"&\" keys between aliases into one part", () => {
+    expect(css({ "&:hover": { "@md": { "&:focus": { color: "red" } } } }))
+      .toBe("&:hover__@md__&:focus__color_[red]");
+    expect(css({ "@md": { "@reducedMotion": { color: "red" } } })).toBe("@md__@reducedMotion__color_[red]");
+  });
+
+  it("turn a run of whitespace outside quotes into one \"_\"", () => {
+    expect(css({ "& :hover": { color: "red" } })).toBe("&_:hover__color_[red]");
+    expect(css({ "&:nth-child(2n  +\t1)": { color: "red" } })).toBe("&:nth-child(2n_+_1)__color_[red]");
+    expect(css({ border: "\n  1px\tsolid   red\n" })).toBe("border_[1px_solid_red]");
+  });
+
+  it("turn each space inside quotes into \"_\"", () => {
+    expect(css({ content: "'Fast  lane'" })).toBe("content_['Fast__lane']");
+  });
+
+  it("escape \"\\\" and \"_\", so an escaped space and an underscore make different classes", () => {
+    expect(css({ fontFamily: "Trail\\ Runner" })).toBe("fontFamily_[Trail\\\\_Runner]");
+    expect(css({ fontFamily: "Trail_Runner" })).toBe("fontFamily_[Trail\\_Runner]");
+  });
+
+  it("make different classes for keys that differ only in whitespace and dashes", () => {
+    expect(css({ "&:has(.a .b)": { color: "red" } })).toBe("&:has(.a_.b)__color_[red]");
+    expect(css({ "&:has(.a-.b)": { color: "red" } })).toBe("&:has(.a-.b)__color_[red]");
+  });
+
+  it("use the token name for a value that differs from the token only in whitespace", () => {
+    expect(css({ border: `  ${theme.borders.fieldBorder.replace(/ /g, "   ")} ` })).toBe("border_borders-fieldBorder");
+  });
+});
+
 // Raw values such as "red" aren't theme tokens, so their class names use the bracketed value: color_[red].
 describe("css() merge", () => {
   it("keeps the last argument's value for a property", () => {
@@ -25,31 +67,35 @@ describe("css() merge", () => {
   });
 
   it("keeps the last value for a property under the same condition", () => {
-    expect(css({ ":hover": { outlineColor: "red" } }, { ":hover": { outlineColor: "blue" } }))
-      .toBe(":hover__outlineColor_[blue]");
+    expect(css({ "&:hover": { outlineColor: "red" } }, { "&:hover": { outlineColor: "blue" } }))
+      .toBe("&:hover__outlineColor_[blue]");
     expect(css({ "@md": { width: "10px" } }, { "@md": { width: "20px" } }))
       .toBe("@md__width_[20px]");
   });
 
+  it("merges keys that differ only in whitespace, as one selector", () => {
+    expect(css({ "&  >  li": { color: "red" } }, { "& > li": { color: "blue" } })).toBe("&_>_li__color_[blue]");
+  });
+
   it("keeps the other properties of a condition that a later argument overrides", () => {
     const classes = classesOf(css(
-      { ":hover": { outlineColor: "red", boxShadow: "none" } },
-      { ":hover": { outlineColor: "blue" } },
+      { "&:hover": { outlineColor: "red", boxShadow: "none" } },
+      { "&:hover": { outlineColor: "blue" } },
     ));
 
-    expect(classes).toEqual([":hover__outlineColor_[blue]", ":hover__boxShadow_[none]"]);
+    expect(classes).toEqual(["&:hover__outlineColor_[blue]", "&:hover__boxShadow_[none]"]);
   });
 
   it("merges \":hover\" outlineColor and a plain outlineColor separately", () => {
     const classes = classesOf(css(
-      { outlineColor: "red", ":hover": { outlineColor: "red" }, ":focus-visible": { outlineColor: "red" } },
-      { ":hover": { outlineColor: "blue" } },
+      { outlineColor: "red", "&:hover": { outlineColor: "red" }, "&:focus-visible": { outlineColor: "red" } },
+      { "&:hover": { outlineColor: "blue" } },
     ));
 
     expect(classes).toContain("outlineColor_[red]");
-    expect(classes).toContain(":focus-visible__outlineColor_[red]");
-    expect(classes).toContain(":hover__outlineColor_[blue]");
-    expect(classes).not.toContain(":hover__outlineColor_[red]");
+    expect(classes).toContain("&:focus-visible__outlineColor_[red]");
+    expect(classes).toContain("&:hover__outlineColor_[blue]");
+    expect(classes).not.toContain("&:hover__outlineColor_[red]");
   });
 
   it("merges an alias value separately from a plain value", () => {
@@ -68,14 +114,52 @@ describe("css() merge", () => {
     expect(css({ color: "red" }, { color: "red" })).toBe("color_[red]");
   });
 
+  it("merges nested keys at any depth, keeping the other properties of the inner key", () => {
+    expect(classesOf(css(
+      { "&:hover": { "&::before": { color: "red", width: "10px" } } },
+      { "&:hover": { "&::before": { color: "blue" } } },
+    ))).toEqual(["&:hover::before__color_[blue]", "&:hover::before__width_[10px]"]);
+  });
+
+  it("merges a flat key and the same chain written nested as one key", () => {
+    expect(css({ "&:hover": { "&::before": { color: "red" } } }, { "&:hover::before": { color: "blue" } }))
+      .toBe("&:hover::before__color_[blue]");
+  });
+
+  // Nested declarations match the parent's pseudo-elements (CSS Nesting §5), so both forms make the same rule.
+  it("merges an alias under a pseudo-element and the swapped form as one key, with the winner's class", () => {
+    const aliasFirst = (color: string): StyleObject => ({ "@md": { "&::placeholder": { color } } });
+    expect(css({ "&::placeholder": { "@md": { color: "red" } } }, aliasFirst("blue")))
+      .toBe("@md__&::placeholder__color_[blue]");
+    expect(css(aliasFirst("red"), { "&::placeholder": { "@md": { color: "blue" } } }))
+      .toBe("&::placeholder__@md__color_[blue]");
+  });
+
+  it("keeps stacked aliases in swapped order as two keys", () => {
+    expect(classesOf(css(
+      { "@md": { "@reducedMotion": { color: "red" } } },
+      { "@reducedMotion": { "@md": { color: "blue" } } },
+    ))).toEqual(["@md__@reducedMotion__color_[red]", "@reducedMotion__@md__color_[blue]"]);
+  });
+
+  it("merges a component's styles with its cssOverrides and a conditional argument", () => {
+    const isDisabled = false;
+    const cssOverrides: StyleObject = { "&:hover": { "&::after": { borderColor: "blue" } } };
+    expect(classesOf(css(
+      { "&:hover": { "&::after": { borderColor: "red", borderWidth: "7px" } } },
+      !isDisabled && { "&:hover": { color: "red" } },
+      cssOverrides,
+    ))).toEqual(["&:hover::after__borderColor_[blue]", "&:hover::after__borderWidth_[7px]", "&:hover__color_[red]"]);
+  });
+
   it("keeps the earlier value when a later argument sets undefined or null", () => {
     expect(css({ color: "red" }, { color: undefined })).toBe("color_[red]");
-    expect(css({ ":hover": { color: "red" } }, { ":hover": undefined })).toBe(":hover__color_[red]");
-    expect(css({ ":hover": { color: "red" } }, { ":hover": { color: undefined } })).toBe(":hover__color_[red]");
+    expect(css({ "&:hover": { color: "red" } }, { "&:hover": undefined })).toBe("&:hover__color_[red]");
+    expect(css({ "&:hover": { color: "red" } }, { "&:hover": { color: undefined } })).toBe("&:hover__color_[red]");
     // The types don't allow null, but untyped data can still pass it.
     expect(css({ color: "red" }, { color: null } as unknown as StyleObject)).toBe("color_[red]");
-    expect(css({ ":hover": { color: "red" } }, { ":hover": { color: null } } as unknown as StyleObject))
-      .toBe(":hover__color_[red]");
+    expect(css({ "&:hover": { color: "red" } }, { "&:hover": { color: null } } as unknown as StyleObject))
+      .toBe("&:hover__color_[red]");
   });
 });
 
@@ -96,7 +180,7 @@ describe("css() shorthands and longhands", () => {
 
   it("drops earlier longhands that a later font resets but can't set", () => {
     expect(css({ fontVariantCaps: "small-caps", fontKerning: "none" }, { font: "16px sans-serif" }))
-      .toBe("font_[16px-sans-serif]");
+      .toBe("font_[16px_sans-serif]");
   });
 
   // margin still sets the other three sides. The marginTop rule comes after the margin rule in the stylesheet,
@@ -107,7 +191,7 @@ describe("css() shorthands and longhands", () => {
 
   it("drops a longhand that comes before a shorthand in the same argument", () => {
     expect(css({ backgroundColor: "red", background: "blue" })).toBe("background_[blue]");
-    expect(css({ ":hover": { marginTop: "8px", margin: "0" } })).toBe(":hover__margin_[0]");
+    expect(css({ "&:hover": { marginTop: "8px", margin: "0" } })).toBe("&:hover__margin_[0]");
   });
 
   // The backgroundColor rule comes after the background rule in the stylesheet, so red wins.
@@ -121,17 +205,17 @@ describe("css() shorthands and longhands", () => {
 
   it("drops longhands only under the condition the shorthand is set for", () => {
     const classes = classesOf(css(
-      { backgroundColor: "red", ":hover": { backgroundColor: "red" }, ":disabled": { backgroundColor: "red" } },
-      { ":hover": { background: "blue" } },
+      { backgroundColor: "red", "&:hover": { backgroundColor: "red" }, "&:disabled": { backgroundColor: "red" } },
+      { "&:hover": { background: "blue" } },
     ));
 
-    expect(classes).toEqual(["backgroundColor_[red]", ":hover__background_[blue]", ":disabled__backgroundColor_[red]"]);
+    expect(classes).toEqual(["backgroundColor_[red]", "&:hover__background_[blue]", "&:disabled__backgroundColor_[red]"]);
   });
 
   it("keeps earlier longhands when a later shorthand is undefined", () => {
     expect(css({ backgroundColor: "red" }, { background: undefined })).toBe("backgroundColor_[red]");
-    expect(css({ ":hover": { backgroundColor: "red" } }, { ":hover": { background: undefined } }))
-      .toBe(":hover__backgroundColor_[red]");
+    expect(css({ "&:hover": { backgroundColor: "red" } }, { "&:hover": { background: undefined } }))
+      .toBe("&:hover__backgroundColor_[red]");
   });
 });
 
@@ -146,7 +230,7 @@ describe("css() output", () => {
   it("creates no <style> element", () => {
     const before = document.querySelectorAll("style").length;
 
-    css({ color: "red", ":hover": { color: "blue" }, "@md": { width: "10px" } });
+    css({ color: "red", "&:hover": { color: "blue" }, "@md": { width: "10px" } });
     appCSS({ color: "red" });
 
     expect(document.querySelectorAll("style").length).toBe(before);
