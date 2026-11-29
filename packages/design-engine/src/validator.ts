@@ -26,12 +26,64 @@ export type ValidationError = {
   reason: string;
 };
 
+// The engine builds class names from values, so it can't support !important. CSS drops comments when it reads a value,
+// so whitespace and closed comments can sit between "!" and "important".
+const importantPattern = /^!(?:\s|\/\*[\s\S]*?\*\/)*important/i;
+const importantReason = "`!important` is not supported";
+
+// A custom property name: "--" and then letters, digits, "-", "_" or non-ASCII characters. "--" alone is reserved.
+const customPropertyName = /^--[\w\u{80}-\u{10FFFF}-]+$/u;
+
+// What is wrong with a custom property, or undefined. css-tree can't check its value, because a custom property accepts
+// almost any value. But the value must stay inside its declaration: a ";", "{" or "}" outside quotes would end it, or
+// the rule, and write CSS that the class name doesn't describe. Each "(" and "[" must close, in order, for the same
+// reason, and so must each quote and "/*" comment. A "\" escapes the next character, inside quotes or out, so a value
+// can't end with one: it would escape the "}" that closes the rule. A string can't hold a raw newline, because CSS ends
+// the string there and the rest of the line starts a new one. A comment is skipped, so a quote or ";" in it is fine.
+// "!important" fails outside quotes and comments, as in any other value, and is fine inside them, where it is only text.
+function customPropertyProblem(property: string, value: string): string | undefined {
+  if (!customPropertyName.test(property)) {
+    return "A custom property name is \"--\" and then letters, digits, \"-\", \"_\" or non-ASCII characters, such as \"--childColor\"";
+  }
+  const unbalanced = "A custom property value needs each \"(\" and \"[\" closed, in order, as in \"calc((1px + 2px) * 2)\"";
+  const closers: string[] = [];
+  let quote: string | undefined;
+  for (let i = 0; i < value.length; i++) {
+    const char = value[i];
+    if (char === "\\") {
+      if (i === value.length - 1) return "A custom property value can't end with \"\\\", because it would escape the \"}\" that closes the rule";
+      i++;
+    }
+    else if (quote) {
+      if (/[\n\r\f]/.test(char)) return "A custom property value can't hold a newline inside quotes. Write it as the CSS escape \"\\a \"";
+      quote = char === quote ? undefined : quote;
+    }
+    else if (char === "/" && value[i + 1] === "*") {
+      const end = value.indexOf("*/", i + 2);
+      if (end === -1) return "A custom property value has a \"/*\" comment with no closing \"*/\"";
+      i = end + 1;
+    }
+    else if (char === "\"" || char === "'") quote = char;
+    else if (char === "!" && importantPattern.test(value.slice(i))) return importantReason;
+    else if (char === ";" || char === "{" || char === "}") {
+      return `A custom property value can't hold "${char}" outside quotes, because it ends the declaration or the rule`;
+    }
+    else if (char === "(") closers.push(")");
+    else if (char === "[") closers.push("]");
+    else if ((char === ")" || char === "]") && closers.pop() !== char) return unbalanced;
+  }
+  if (quote) return "A custom property value has a quote with no closing quote";
+  return closers.length > 0 ? unbalanced : undefined;
+}
+
 function checkDeclaration({ property, value, source }: Declaration): ValidationError | undefined {
   const fail = (reason: string): ValidationError => ({ source, property, value, reason });
-  // The engine builds class names from values, so it can't support !important.
-  if (/!\s*important/i.test(value)) return fail("`!important` is not supported");
-  // Custom properties accept any value.
-  if (property.startsWith("--")) return undefined;
+  // A custom property checks !important itself, because its value can hold the text in quotes or a comment.
+  if (property.startsWith("--")) {
+    const reason = customPropertyProblem(property, value);
+    return reason ? fail(reason) : undefined;
+  }
+  if (/!\s*important/i.test(value)) return fail(importantReason);
   // css-tree can't match a value that uses var(), so those values are skipped. The skip only
   // recognizes lowercase var(), so other spellings fail here with a clear reason.
   const varCalls = value.match(/var\(/gi) ?? [];

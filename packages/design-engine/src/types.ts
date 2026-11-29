@@ -46,9 +46,12 @@ export type StyleObjectFor<Theme> = CSSProperties & {
 // A style object for any theme. The build uses it, because it reads styles from every app.
 export type StyleObject = StyleObjectFor<unknown>;
 
-// A base style rule. Keys that contain "&" are nested selectors resolved against the parent selector.
+// A base style rule. Keys that contain "&" are nested selectors resolved against the parent selector. A "--" key sets a
+// custom property with a string value, such as ":root": { "--headerHeight": "64px" }, and keeps its case, as in a style.
 export type BaseStyle = CSSProperties & {
   [selector: `${string}&${string}`]: BaseStyle;
+} & {
+  [K in `--${string}`]?: string;
 };
 
 // Base styles keyed by CSS selector.

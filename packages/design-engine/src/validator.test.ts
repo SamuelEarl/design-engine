@@ -49,7 +49,7 @@ describe("validate", () => {
     expect(error.reason).toContain("Selector is expected");
   });
 
-  // css-tree can't match values that use var(), and custom properties accept any value.
+  // css-tree can't match values that use var(), and custom properties accept any value that keeps to one declaration.
   it("skips custom properties and values that use var()", () => {
     const errors = validate({
       declarations: [
@@ -60,6 +60,99 @@ describe("validate", () => {
     });
 
     expect(errors).toEqual([]);
+  });
+
+  describe("custom properties", () => {
+    function customErrors(property: string, value: string) {
+      return validate({ declarations: [{ property, value, source: "style \"a\"" }], selectors: [] });
+    }
+
+    it.each(["--childColor", "--a_b-1", "--ñ", "--2x"])("accepts the name %j", (name) => {
+      expect(customErrors(name, "red")).toEqual([]);
+    });
+
+    it.each(["--", "--a.b", "--a b", "--a:b"])("reports the name %j", (name) => {
+      const [error] = customErrors(name, "red");
+
+      expect(error).toMatchObject({
+        property: name,
+        reason: "A custom property name is \"--\" and then letters, digits, \"-\", \"_\" or non-ASCII characters, such as \"--childColor\"",
+      });
+    });
+
+    it.each([
+      "calc((1px + 2px) * 2)",
+      "[a] b",
+      "'a;b{c}' \"d}\"",
+      "'it\\'s'",
+      "a\\;b",
+      "",
+      "red /* it's; {a} */ blue",
+      "'a\\\nb'",
+      "'a !important'",
+      "red /* !important */",
+    ])("accepts the value %j", (value) => {
+      expect(customErrors("--x", value)).toEqual([]);
+    });
+
+    it.each([
+      ["red; color: blue", ";"],
+      ["red}body{display:none", "}"],
+      ["{ a: b }", "{"],
+    ])("reports the value %j, which holds %j outside quotes", (value, char) => {
+      const [error] = customErrors("--x", value);
+
+      expect(error).toMatchObject({
+        value,
+        reason: `A custom property value can't hold "${char}" outside quotes, because it ends the declaration or the rule`,
+      });
+    });
+
+    it.each(["calc((1px + 2px) * 2", "a)", "[a)", "(a]"])("reports the unbalanced value %j", (value) => {
+      const [error] = customErrors("--x", value);
+
+      expect(error).toMatchObject({
+        value,
+        reason: "A custom property value needs each \"(\" and \"[\" closed, in order, as in \"calc((1px + 2px) * 2)\"",
+      });
+    });
+
+    it("reports a value with an unclosed quote", () => {
+      const [error] = customErrors("--x", "'abc");
+
+      expect(error).toMatchObject({ value: "'abc", reason: "A custom property value has a quote with no closing quote" });
+    });
+
+    it.each(["red /*", "red /* a */ /*"])("reports the unclosed comment in %j", (value) => {
+      const [error] = customErrors("--x", value);
+
+      expect(error).toMatchObject({ value, reason: "A custom property value has a \"/*\" comment with no closing \"*/\"" });
+    });
+
+    it.each(["red \\", "'abc\\"])("reports the value %j, which ends with a \"\\\"", (value) => {
+      const [error] = customErrors("--x", value);
+
+      expect(error).toMatchObject({
+        value,
+        reason: "A custom property value can't end with \"\\\", because it would escape the \"}\" that closes the rule",
+      });
+    });
+
+    it.each(["'a\nb'", "\"a\rb\"", "'a\fb'"])("reports the raw newline inside quotes in %j", (value) => {
+      const [error] = customErrors("--x", value);
+
+      expect(error).toMatchObject({
+        value,
+        reason: "A custom property value can't hold a newline inside quotes. Write it as the CSS escape \"\\a \"",
+      });
+    });
+
+    // CSS drops comments when it reads a value, so a comment between "!" and "important" still makes it !important.
+    it.each(["red !/**/important", "red ! /* a */ /* b */ important"])("reports !important with a comment in it, in %j", (value) => {
+      const [error] = customErrors("--x", value);
+
+      expect(error).toMatchObject({ value, reason: "`!important` is not supported" });
+    });
   });
 
   it("reports !important", () => {

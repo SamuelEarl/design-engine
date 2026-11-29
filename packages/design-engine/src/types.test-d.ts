@@ -1,6 +1,6 @@
 // Type tests for style objects. tsc checks this file (pnpm typecheck); vitest runs only *.test.ts.
 import { describe, expectTypeOf, it } from "vitest";
-import type { PseudoKey, StyleObjectFor } from "./types.js";
+import type { BaseStyles, PseudoKey, StyleObjectFor } from "./types.js";
 
 type Theme = { atRuleAliases: { "@md": string; "@reducedMotion": string; "@starting": string } };
 type Style = StyleObjectFor<Theme>;
@@ -67,7 +67,25 @@ describe("custom property keys", () => {
   // pattern, which absorbs it in keyof Style, so the check drops the patterns first. Merged into one union with a
   // pattern, the PseudoKey literals would be lost, and the editor would offer no "&" keys (ADR 0005, section 4).
   it("don't stop the editor offering \"&\" keys", () => {
+    // {} extends Record<K, unknown> only when K is a pattern key, which is how the check tells it from a literal.
+    // eslint-disable-next-line @typescript-eslint/no-empty-object-type
     type LiteralKeys<T> = keyof { [K in keyof T as {} extends Record<K, unknown> ? never : K]: T[K] };
     expectTypeOf<Extract<LiteralKeys<Style>, "&:hover">>().toEqualTypeOf<"&:hover">();
+  });
+});
+
+describe("custom property keys in the base styles", () => {
+  it("compile under a selector and inside a nested \"&\" key", () => {
+    ({
+      ":root": { "--headerHeight": "64px" },
+      body: { color: "red", "& p": { "--childColor": "blue" } },
+    }) satisfies BaseStyles;
+  });
+
+  it("fail for a value that isn't a string", () => {
+    // @ts-expect-error a custom property's value is a string
+    ({ ":root": { "--headerHeight": 64 } }) satisfies BaseStyles;
+    // @ts-expect-error a custom property's value is a string, not a style object
+    ({ body: { "& p": { "--childColor": { color: "red" } } } }) satisfies BaseStyles;
   });
 });

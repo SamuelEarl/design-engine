@@ -49,6 +49,17 @@ describe("buildCSS", () => {
     expect(css).toContain("body p{margin-block:0.5rem}");
   });
 
+  it("keeps a custom property's case in the base styles", () => {
+    const css = buildCSS({
+      theme,
+      base: { ":root": { "--headerHeight": "64px", "& p": { "--childColor": theme.colors.ink } } },
+      styles: {},
+    });
+
+    expect(css).toContain(":root{--headerHeight:64px}");
+    expect(css).toContain(":root p{--childColor:oklch(0.2 0 0)}");
+  });
+
   it("names style classes after the given theme's tokens", () => {
     const css = buildCSS({
       theme,
@@ -332,6 +343,18 @@ describe("buildCSS", () => {
       const message = buildError({ theme, base: { "body p": { width: "10pxx" } }, styles: {} });
 
       expect(message).toContain("base selector \"body p\": width: 10pxx");
+    });
+
+    it("fails on a custom property value that would end its declaration, in a style or the base styles", () => {
+      const message = buildError({
+        theme,
+        base: { ":root": { "--headerHeight": "64px}body{display:none" } },
+        styles: { card: { "&:hover": { "--childColor": "red; color: blue" } } },
+      });
+
+      expect(message).toContain("style \"card\" (&:hover): --childColor: red; color: blue");
+      expect(message).toContain("base selector \":root\": --headerHeight: 64px}body{display:none");
+      expect(message).toContain("A custom property value can't hold");
     });
 
     it("fails on an invalid keyframe value and names the keyframe and stop", () => {

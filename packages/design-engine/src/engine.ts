@@ -237,13 +237,19 @@ function pseudoElementParentProblem(parentSelector: string, key: string): string
   return `${reason}. Put the selector key outside the pseudo-element key, as in { "& span": { "&::before": ... } }`;
 }
 
-// A quoted string, with any escaped characters in it. split() keeps it, so the quoted parts are the odd items.
-const quotedString = /("(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*')/;
+// A quoted string, with any escaped characters in it, or a closed comment. split() keeps it, so these are the odd items.
+// A comment is matched so that a quote inside it, as in "/* it's */", doesn't start a string. Its text is outside quotes.
+const quotedStringOrComment = /("(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\/\*[\s\S]*?\*\/)/;
+
+// Splits text into [part, isQuoted] pairs. A comment counts as outside quotes.
+function splitQuoted(text: string): [string, boolean][] {
+  return text.split(quotedStringOrComment).map((part, i) => [part, i % 2 === 1 && !part.startsWith("/*")]);
+}
 
 // Collapses each whitespace run outside quotes into one space and trims the ends, so values that differ only in
 // whitespace make one rule and one class.
 function normalizeWhitespace(text: string): string {
-  return text.split(quotedString).map((part, i) => (i % 2 === 1 ? part : part.replace(/\s+/g, " "))).join("").trim();
+  return splitQuoted(text).map(([part, isQuoted]) => (isQuoted ? part : part.replace(/\s+/g, " "))).join("").trim();
 }
 
 const quotedWhitespaceReason = "A quoted string in a class name can hold spaces but no other whitespace. Write the character as a CSS escape, such as \"\\9 \" for a tab";
@@ -253,9 +259,9 @@ const quotedWhitespaceReason = "A quoted string in a class name can hold spaces 
 // a literal "_" becomes "\_", so "__" outside quotes only joins class parts. Returns undefined when a quoted string
 // holds whitespace other than a space, which has no encoding.
 function encodeClassText(text: string): string | undefined {
-  const parts = normalizeWhitespace(text).split(quotedString);
-  if (parts.some((part, i) => i % 2 === 1 && /[^\S ]/.test(part))) return undefined;
-  return parts.map(part => part.replace(/[\\_]/g, char => `\\${char}`).replace(/ /g, "_")).join("");
+  const parts = splitQuoted(normalizeWhitespace(text));
+  if (parts.some(([part, isQuoted]) => isQuoted && /[^\S ]/.test(part))) return undefined;
+  return parts.map(([part]) => part.replace(/[\\_]/g, char => `\\${char}`).replace(/ /g, "_")).join("");
 }
 
 // A camelCase property becomes kebab-case. A custom property, such as "--childColor", stays as written, because its
@@ -339,6 +345,13 @@ export function createEngine(theme: EngineTheme) {
         // A condition set to undefined or null emits nothing, so `{ "&:hover": isActive ? {...} : undefined }` works.
         if (val === undefined || val === null || !isConditionKey(key)) continue;
         const path = [...scope.path, key];
+        // A string value under a condition key would otherwise be walked one character at a time. A "--" key with "&" in
+        // it is the likely cause, because it reads as a custom property but is a selector.
+        if (!key.startsWith(":") && (typeof val !== "object" || Array.isArray(val))) {
+          const customPropertyHint = key.startsWith("--") ? ". A custom property name can't hold \"&\"" : "";
+          problems.push({ path: scope.path, key, reason: `A key with "&" or "@" is a condition, so its value is a style object, such as { color: "red" }${customPropertyHint}` });
+          continue;
+        }
         if (key.includes("&")) {
           const problem = (encodeClassText(key) === undefined ? quotedWhitespaceReason : undefined)
             ?? nestingSelectorProblem(key)
@@ -457,6 +470,14 @@ export function collectBaseRules(baseObj: Record<string, unknown>): DeclarationB
 
     for (const [key, val] of Object.entries(styles)) {
       if (key.includes("&")) {
+        // A string value would otherwise be walked one character at a time. A "--" key with "&" in it is the likely
+        // cause, because it reads as a custom property but is a selector.
+        if (typeof val !== "object" || val === null || Array.isArray(val)) {
+          const customPropertyHint = key.startsWith("--") ? ". A custom property name can't hold \"&\"" : "";
+          throw new Error(
+            `design-engine: base selector "${selector}": "${key}": A key with "&" is a nested selector, so its value is a style object, such as { color: "red" }${customPropertyHint}.`,
+          );
+        }
         nestedSelectors.push([
           resolveNested(selector, key),
           val as Record<string, unknown>,

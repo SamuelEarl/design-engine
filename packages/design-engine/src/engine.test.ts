@@ -240,6 +240,39 @@ describe("custom property keys", () => {
 
     expect(properties).toEqual(["--gap", "margin", "margin-top"]);
   });
+
+  it("throws on a name with \"&\", which makes the key a selector, and says why", () => {
+    expect(() => generateAtomicCSS([{ "--x&y": "red" }]))
+      .toThrow("design-engine: \"--x&y\": A key with \"&\" or \"@\" is a condition, so its value is a style object, such as { color: \"red\" }. A custom property name can't hold \"&\".");
+  });
+
+  it("throws on a name with \"&\" in the base styles, and says why", () => {
+    expect(() => collectBaseRules({ ":root": { "--x&y": "red" } }))
+      .toThrow("design-engine: base selector \":root\": \"--x&y\": A key with \"&\" is a nested selector, so its value is a style object, such as { color: \"red\" }. A custom property name can't hold \"&\".");
+  });
+
+  // A quote inside a comment is only text, so it doesn't start a string that hides the real one after it.
+  it("keeps the spaces in a string after a comment that holds a quote", () => {
+    const css = generateAtomicCSS([{ "--label": "/* it's */ 'a  b'" }]);
+
+    expect(css).toContain("{--label:/* it's */ 'a  b'}");
+  });
+});
+
+describe("a condition key whose value isn't a style object", () => {
+  it.each([
+    ["&:hover", "red"],
+    ["@md", 5],
+    ["& span", ["red"]],
+  ])("throws for %j", (key, value) => {
+    expect(() => generateAtomicCSS([{ [key]: value }]))
+      .toThrow(`design-engine: "${key}": A key with "&" or "@" is a condition, so its value is a style object, such as { color: "red" }.`);
+  });
+
+  it("throws in the base styles", () => {
+    expect(() => collectBaseRules({ body: { "& p": "red" } }))
+      .toThrow("design-engine: base selector \"body\": \"& p\": A key with \"&\" is a nested selector, so its value is a style object, such as { color: \"red\" }.");
+  });
 });
 
 describe("null and undefined values", () => {

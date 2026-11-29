@@ -801,6 +801,8 @@ export const sidebarLinkStyles = {
 - **It goes anywhere a property goes**: at the top level, or inside an `&` or alias key. It lands in that condition's group in the stylesheet and sorts like a property that no shorthand covers.
 - **It merges like a property.** A later `css()` argument that sets the same custom property under the same condition replaces the earlier one.
 - **A non-string value fails the typecheck**, such as `"--columns": 3`. Write `"--columns": "3"`.
+- **The build checks the name and the value.** The name is `--` and then letters, digits, `-`, `_` or non-ASCII characters (`--` alone is reserved). The value can be almost anything, because the browser doesn't check it until a `var()` reads it. But it must stay inside its declaration: a `;`, `{` or `}` outside quotes and comments, an unclosed quote or `/*` comment, a `(` or `[` that doesn't close, a raw newline inside quotes, or a `\` at the end fails the build. Each of these would end the declaration or the rule, and write CSS that the class name doesn't describe.
+- **`base.ts` takes them too.** Set a variable for the whole page under a selector, such as `":root": { "--headerHeight": "64px" }`. It keeps its case there as well.
 
 ## Editing `atRuleAliases`
 
