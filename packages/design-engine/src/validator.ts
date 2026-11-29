@@ -3,7 +3,7 @@
 import { createRequire } from "node:module";
 import { generate, lexer, parse, walk } from "css-tree";
 import type { Atrule, CssNode } from "css-tree";
-import { forgivingPseudoClasses, pseudoSelectors } from "./mappings.js";
+import { forgivingPseudoClasses, pseudoSelectors, startingStylePattern } from "./mappings.js";
 
 // mdn-data has no JSON module exports, so it is read with require, as css-tree reads it.
 const require = createRequire(import.meta.url);
@@ -162,9 +162,6 @@ export type AtRuleAliasInput = { name: string; value: string; source: string };
 // The at-rules an alias can be: the conditional at-rules that wrap style rules, and @starting-style, which the engine
 // sorts after every other rule (ADR 0005, section 11).
 const aliasAtRules = new Set(["media", "container", "supports", "starting-style"]);
-
-// Matches an alias value that is an @starting-style at-rule, up to the end of its name.
-const startingStylePattern = /^\s*@starting-style(?![\w-])/i;
 
 // The name, "@" included, is the class-name prefix. A class name can't hold whitespace, and "_" would blur the
 // "__" separator, so the name is letters and digits.

@@ -53,6 +53,32 @@ describe("css() class names", () => {
   it("use the token name for a value that differs from the token only in whitespace", () => {
     expect(css({ border: `  ${theme.borders.fieldBorder.replace(/ /g, "   ")} ` })).toBe("border_borders-fieldBorder");
   });
+
+  it("match the samples in ADR 0005, section 8", () => {
+    const { colors, boxShadows } = theme;
+    expect(css({ "&:hover": { color: colors.primaryFillColor } })).toBe("&:hover__color_primaryFillColor");
+    expect(css({ "@md": { "&:hover:not(:disabled)": { boxShadow: boxShadows.surface } } }))
+      .toBe("@md__&:hover:not(:disabled)__boxShadow_boxShadows-surface");
+    expect(css({ "&:where(label:hover *)": { boxShadow: boxShadows.surface } }))
+      .toBe("&:where(label:hover_*)__boxShadow_boxShadows-surface");
+    expect(css({ "@md": { "@reducedMotion": { "label:hover &:not(:disabled)::before": { transform: "scale(1)" } } } }))
+      .toBe("@md__@reducedMotion__label:hover_&:not(:disabled)::before__transform_[scale(1)]");
+  });
+
+  it("make different classes for quoted values that differ only by \"_\" or by spacing", () => {
+    const spaced = css({ content: "'a b'" });
+    expect(spaced).not.toBe(css({ content: "'a_b'" }));
+    expect(spaced).not.toBe(css({ content: "'a  b'" }));
+  });
+
+  it("keep a custom property's case, so the class matches the rule's", () => {
+    expect(css({ "--childColor": "red", "&:hover": { "--childColor": "blue" } }))
+      .toBe("--childColor_[red] &:hover__--childColor_[blue]");
+  });
+
+  it("keep only the later value of a custom property", () => {
+    expect(css({ "--childColor": "red" }, { "--childColor": "blue" })).toBe("--childColor_[blue]");
+  });
 });
 
 // Raw values such as "red" aren't theme tokens, so their class names use the bracketed value: color_[red].

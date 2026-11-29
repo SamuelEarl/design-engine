@@ -36,6 +36,11 @@ export type StyleObjectFor<Theme> = CSSProperties & {
   // signature: TypeScript 5.9 drops an index signature in a generic, recursive intersection, so a key nested two
   // levels deep, such as { "&:hover": { "&::before": ... } }, would fail the excess-property check.
   [K in `${string}&${string}`]?: StyleObjectFor<Theme>;
+} & {
+  // A custom property, such as "--childColor", whose value is a string. It keeps its case in the stylesheet, so a child
+  // can read it with var(--childColor). This is its own mapped type, like the "&" pattern above, so it doesn't merge
+  // with the PseudoKey literals and hide them from the editor.
+  [K in `--${string}`]?: string;
 };
 
 // A style object for any theme. The build uses it, because it reads styles from every app.

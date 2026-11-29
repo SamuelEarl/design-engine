@@ -38,6 +38,19 @@ export type CSSRule = {
 // A key the engine can't turn into rules. `path` holds the keys above it, outermost first.
 export type StyleProblem = { path: string[]; key: string; reason: string };
 
+// What walkStyle returns for one style object.
+export type StyleWalk = { rules: CSSRule[]; problems: StyleProblem[] };
+
+// Returns a walk's rules, or throws on its first problem.
+export function rulesOrThrow({ rules, problems }: StyleWalk): CSSRule[] {
+  const [problem] = problems;
+  if (problem) {
+    const keys = [...problem.path, problem.key].map(key => `"${key}"`).join(" > ");
+    throw new Error(`design-engine: ${keys}: ${problem.reason}.`);
+  }
+  return rules;
+}
+
 // Where the walk is in a style object.
 type Scope = {
   // The keys above, as written.
@@ -195,10 +208,13 @@ function pseudoElementIndex(selector: string): number {
 
 // Native CSS reads a nested item without "&" as a descendant of the parent. The engine asks for the "&", because the
 // item could as well mean an ancestor or the element itself. Returns the reason, or undefined when every item has one.
-function listItemProblem(key: string): string | undefined {
-  const item = splitSelectorList(key).find(listItem => !hasNestingSelector(listItem));
+// A key with one item, such as "[data-x='a&b']", whose only "&" is in a quoted string, needs one too.
+function nestingSelectorProblem(key: string): string | undefined {
+  const items = splitSelectorList(key);
+  const item = items.find(listItem => !hasNestingSelector(listItem));
   if (item === undefined) return undefined;
-  return `Every item in a list key needs "&". Write "& ${item}" for a descendant (what native CSS assumes), "${item} &" for an ancestor, or "&${item}" for the element itself`;
+  const needs = items.length > 1 ? "Every item in a list key needs \"&\"" : "A selector key needs \"&\" outside quotes";
+  return `${needs}. Write "& ${item}" for a descendant (what native CSS assumes), "${item} &" for an ancestor, or "&${item}" for the element itself`;
 }
 
 // A selector key under a pseudo-element matches nothing in native CSS, because "&" can't stand for a pseudo-element
@@ -242,7 +258,10 @@ function encodeClassText(text: string): string | undefined {
   return parts.map(part => part.replace(/[\\_]/g, char => `\\${char}`).replace(/ /g, "_")).join("");
 }
 
+// A camelCase property becomes kebab-case. A custom property, such as "--childColor", stays as written, because its
+// name is case-sensitive and var(--childColor) must find it.
 export function toCSSProperty(prop: string): string {
+  if (prop.startsWith("--")) return prop;
   return prop.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`);
 }
 
@@ -279,7 +298,7 @@ export function createEngine(theme: EngineTheme) {
   // at the top, or the parent "&" key's selector below it. So "&:hover": { "&::before": ... } has the selector
   // template "&:hover::before", the same as the flat key, and both make the same class, because consecutive "&" keys
   // make one class prefix. An alias key wraps its rules in its at-rule and adds its own part to the class prefix.
-  function walkStyle(obj: Record<string, unknown>): { rules: CSSRule[]; problems: StyleProblem[] } {
+  function walkStyle(obj: Record<string, unknown>): StyleWalk {
     // #31 removed the base key. Untyped callers can still pass one, so say so instead of the
     // generic object-value error from flattenEntries.
     if ("base" in obj) {
@@ -292,10 +311,10 @@ export function createEngine(theme: EngineTheme) {
 
     function walk(styles: Record<string, unknown>, scope: Scope): void {
       const props = Object.fromEntries(Object.entries(styles).filter(([k]) => !isConditionKey(k)));
+      // The keys were checked on the way down, so their parts always have an encoding.
+      const prefix = (scope.part ? [...scope.prefix, scope.part] : scope.prefix).map(part => encodeClassText(part)!);
       for (const [prop, rawValue] of flattenEntries(props)) {
         const value = normalizeWhitespace(rawValue);
-        // The keys were checked on the way down, so their parts always have an encoding.
-        const prefix = (scope.part ? [...scope.prefix, scope.part] : scope.prefix).map(part => encodeClassText(part)!);
         const cls = toClassName(prop, value, prefix);
         if (cls === undefined) {
           problems.push({ path: scope.path, key: prop, reason: quotedWhitespaceReason });
@@ -322,7 +341,7 @@ export function createEngine(theme: EngineTheme) {
         const path = [...scope.path, key];
         if (key.includes("&")) {
           const problem = (encodeClassText(key) === undefined ? quotedWhitespaceReason : undefined)
-            ?? listItemProblem(key)
+            ?? nestingSelectorProblem(key)
             ?? (scope.selector && pseudoElementParentProblem(scope.selector, key));
           if (problem) {
             problems.push({ path: scope.path, key, reason: problem });
@@ -366,15 +385,7 @@ export function createEngine(theme: EngineTheme) {
   }
 
   function generateAtomicRules(styleObjs: Record<string, unknown>[]): CSSRule[] {
-    return styleObjs.flatMap((obj) => {
-      const { rules, problems } = walkStyle(obj);
-      const [problem] = problems;
-      if (problem) {
-        const keys = [...problem.path, problem.key].map(key => `"${key}"`).join(" > ");
-        throw new Error(`design-engine: ${keys}: ${problem.reason}.`);
-      }
-      return rules;
-    });
+    return styleObjs.flatMap(obj => rulesOrThrow(walkStyle(obj)));
   }
 
   return { walkStyle, generateAtomicRules };

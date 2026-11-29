@@ -43,3 +43,31 @@ describe("condition keys", () => {
     }) satisfies Style;
   });
 });
+
+describe("custom property keys", () => {
+  it("compile at the top level and inside \"&\" and alias keys", () => {
+    ({
+      "--childColor": "red",
+      "&:hover": { "--childColor": "blue", "@md": { "--childColor": "green" } },
+      "@md": { "--childColor": "green", "&:focus-visible": { "--childColor": "blue" } },
+      "label:hover &": { "--childColor": "blue" },
+    }) satisfies Style;
+  });
+
+  it("fail for a value that isn't a string", () => {
+    // @ts-expect-error a custom property's value is a string
+    ({ "--childColor": 600 }) satisfies Style;
+    // @ts-expect-error a custom property's value is a string, not a style object
+    ({ "&:hover": { "--childColor": { color: "red" } } }) satisfies Style;
+    // @ts-expect-error a custom property's value is a string
+    ({ "@md": { "--columns": 3 } }) satisfies Style;
+  });
+
+  // The editor offers a style object's literal keys, not its patterns. "&:hover" also matches the "${string}&${string}"
+  // pattern, which absorbs it in keyof Style, so the check drops the patterns first. Merged into one union with a
+  // pattern, the PseudoKey literals would be lost, and the editor would offer no "&" keys (ADR 0005, section 4).
+  it("don't stop the editor offering \"&\" keys", () => {
+    type LiteralKeys<T> = keyof { [K in keyof T as {} extends Record<K, unknown> ? never : K]: T[K] };
+    expectTypeOf<Extract<LiteralKeys<Style>, "&:hover">>().toEqualTypeOf<"&:hover">();
+  });
+});

@@ -4,7 +4,7 @@ import { parse } from "css-tree";
 import type { CssNode, List } from "css-tree";
 import { createEngine, toCSSProperty } from "./engine.js";
 import type { CSSRule, EngineTheme, ShorthandTable } from "./engine.js";
-import { forgivingPseudoClasses, pseudoSelectors } from "./mappings.js";
+import { forgivingPseudoClasses, pseudoSelectors, startingStylePattern } from "./mappings.js";
 
 // The groups of a rule's selector, in stylesheet order. The at-rule rules come after all three, and each run of them with
 // the same aliases has the three groups again.
@@ -52,9 +52,6 @@ function buildDepthMap(shorthands: ShorthandTable): Map<string, number> {
   }
   return map;
 }
-
-// Matches an @starting-style at-rule, up to the end of its name.
-const startingStylePattern = /^\s*@starting-style(?![\w-])/i;
 
 function isStartingStyle(rule: CSSRule): boolean {
   return rule.atRules.some(atRule => startingStylePattern.test(atRule));
@@ -133,13 +130,13 @@ export function createAtomicCSS(
   // 4. shorthands before the longhands they cover, so a later css() argument's longhand beats an earlier shorthand;
   // 5. the selector text.
   function sortRules(rules: CSSRule[]): CSSRule[] {
-    const facts = new Map(rules.map(rule => [rule, selectorFacts(rule)]));
+    // Worked out once per rule, not on every comparison.
+    const facts = new Map(rules.map(rule => [rule, { ...selectorFacts(rule), isStarting: isStartingStyle(rule) }]));
     const depth = (rule: CSSRule) => depthMap.get(rule.property) ?? 0;
     return rules.sort((a, b) => {
       const factsA = facts.get(a)!;
       const factsB = facts.get(b)!;
-      const isStartingA = isStartingStyle(a);
-      if (isStartingA !== isStartingStyle(b)) return isStartingA ? 1 : -1;
+      if (factsA.isStarting !== factsB.isStarting) return factsA.isStarting ? 1 : -1;
       const isAtRuleA = a.atRules.length > 0;
       const isAtRuleB = b.atRules.length > 0;
       if (isAtRuleA !== isAtRuleB) return isAtRuleA ? 1 : -1;

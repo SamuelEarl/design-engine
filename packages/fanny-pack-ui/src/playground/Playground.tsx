@@ -344,7 +344,8 @@ function AtRuleAliasesSection() {
 // The styles below show "&" nesting and nested aliases. A plain native checkbox draws its own box: the "&::before"
 // square grows when the box is checked. The nested "&:checked" key adds its condition to the "&::before" key's, so
 // the rule is ".c:checked::before". An alias inside a pseudo-element key, such as "@reducedMotion" here, applies to
-// the pseudo-element.
+// the pseudo-element. The "&:hover:not(:disabled)" key chains two conditions in one key, so the shadow shows on
+// hover only while the box is enabled. The second checkbox below is disabled, so it never gets the shadow.
 const nestedCheckboxStyles = {
   appearance: "none",
   display: "grid",
@@ -364,10 +365,13 @@ const nestedCheckboxStyles = {
     "@reducedMotion": { transition: "none" },
   },
   "&:checked": { "&::before": { transform: "scale(1)" } },
+  "&:hover:not(:disabled)": { boxShadow: theme.boxShadows.surface },
+  "&:disabled": { opacity: "0.5", cursor: "not-allowed" },
 } satisfies StyleObject;
 
-// A nested alias. From the "@md" breakpoint up, the card lifts on hover. The "@reducedMotion" rule nested inside
-// "@md" comes after the "@md" rule, so with reduced motion on the card still lifts, without the transition.
+// A nested alias. From the "@md" breakpoint up, the card lifts on hover. "@reducedMotion" is the outer alias, so its
+// rule sorts with "@reducedMotion", after every breakpoint rule. So with reduced motion on, the card still lifts on wide
+// screens, without the transition. See "How nested aliases sort" in the design-engine README.
 const liftCardStyles = {
   padding: sizes[4],
   border: theme.borders.secondaryBorder,
@@ -375,8 +379,8 @@ const liftCardStyles = {
   "@md": {
     transition: theme.transitions.transform,
     "&:hover": { transform: `translateY(-${sizes[1]})` },
-    "@reducedMotion": { transition: "none" },
   },
+  "@reducedMotion": { "@md": { transition: "none" } },
 } satisfies StyleObject;
 
 // An enter transition. "@starting" is the theme's @starting-style alias: it sets the values the panel starts from
@@ -403,6 +407,10 @@ function NestingSection() {
       <label class={css(themeLabelStyles)}>
         <input type="checkbox" class={css(nestedCheckboxStyles)} />
         Notify me when the Track Jacket is back in stock
+      </label>
+      <label class={css(themeLabelStyles)}>
+        <input type="checkbox" class={css(nestedCheckboxStyles)} disabled />
+        Notify me when the Trail Running Shoes are back in stock (sold out)
       </label>
       <div class={css(liftCardStyles)}>Compression Leggings: this card lifts on hover on wide screens</div>
       <div>

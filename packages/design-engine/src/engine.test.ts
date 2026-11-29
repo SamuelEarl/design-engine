@@ -47,16 +47,16 @@ describe("pseudo-state keys", () => {
     expect(css).toContain(".\\&\\:\\:placeholder__color_\\[blue\\]::placeholder{color:blue}");
   });
 
-  it("emit a rule for a \":\" key that isn't in the pseudo-selector list", () => {
-    const css = generateAtomicCSS([{ "&:last-child": { color: "red" } }]);
+  it("emit a rule for a \"&\" key with a pseudo-class that isn't in the order list", () => {
+    const css = generateAtomicCSS([{ "&:host": { color: "red" } }]);
 
-    expect(css).toBe(".\\&\\:last-child__color_\\[red\\]:last-child{color:red}");
+    expect(css).toBe(".\\&\\:host__color_\\[red\\]:host{color:red}");
   });
 
-  it("put rules for unlisted keys before the listed ones, so :hover wins", () => {
-    const css = generateAtomicCSS([{ "&:hover": { color: "blue" } }, { "&:last-child": { color: "red" } }]);
+  it("put rules for unlisted pseudo-classes before the listed ones, so :hover wins", () => {
+    const css = generateAtomicCSS([{ "&:hover": { color: "blue" } }, { "&:host": { color: "red" } }]);
 
-    expect(css.indexOf(":last-child{")).toBeLessThan(css.indexOf(":hover{"));
+    expect(css.indexOf(":host{")).toBeLessThan(css.indexOf(":hover{"));
   });
 
   it("keep a pseudo-class argument in the selector and the class name", () => {
@@ -135,6 +135,12 @@ describe("\"&\" inside quotes", () => {
     expect(() => generateAtomicCSS([{ "&:hover, [data-size='S&M']": { color: "red" } }]))
       .toThrow("Every item in a list key needs \"&\".");
   });
+
+  it("doesn't count as the \"&\" a key with one selector needs", () => {
+    expect(() => generateAtomicCSS([{ "[data-size='S&M']": { color: "red" } }])).toThrow(
+      "design-engine: \"[data-size='S&M']\": A selector key needs \"&\" outside quotes. Write \"& [data-size='S&M']\" for a descendant (what native CSS assumes), \"[data-size='S&M'] &\" for an ancestor, or \"&[data-size='S&M']\" for the element itself.",
+    );
+  });
 });
 
 describe("list keys", () => {
@@ -203,6 +209,36 @@ describe("at-rule alias keys", () => {
       ".\\&\\:hover__color_\\[red\\]:hover{color:red}",
       "@media (hover: hover){.\\@hover__color_\\[red\\]{color:red}}",
     ]);
+  });
+});
+
+describe("custom property keys", () => {
+  it("keep the name's case in the property and in the class", () => {
+    const css = generateAtomicCSS([{ "--childColor": "red" }]);
+
+    expect(css).toBe(".--childColor_\\[red\\]{--childColor:red}");
+  });
+
+  it("land in the group of their condition: plain, pseudo, then at-rule", () => {
+    const css = generateAtomicCSS([{
+      "@md": { "--childColor": "green" },
+      "&:hover": { "--childColor": "blue" },
+      "--childColor": "red",
+    }]);
+
+    expect(css.split("\n")).toEqual([
+      ".--childColor_\\[red\\]{--childColor:red}",
+      ".\\&\\:hover__--childColor_\\[blue\\]:hover{--childColor:blue}",
+      "@media (width >= 768px){.\\@md__--childColor_\\[green\\]{--childColor:green}}",
+    ]);
+  });
+
+  it("sort like a property that no shorthand covers: with the shorthands, before their longhands", () => {
+    const css = generateAtomicCSS([{ marginTop: "1px", "--gap": "2px", margin: "3px" }]);
+
+    const properties = css.split("\n").map(rule => rule.slice(rule.indexOf("{") + 1, rule.indexOf(":", rule.indexOf("{"))));
+
+    expect(properties).toEqual(["--gap", "margin", "margin-top"]);
   });
 });
 

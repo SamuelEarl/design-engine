@@ -1,12 +1,16 @@
+// The pseudo-classes whose argument is a forgiving selector list. They stand for their argument: they rank by it, and
+// a browser that doesn't know a pseudo in it drops only that argument, not the rule.
+export const forgivingPseudoClasses = new Set(["is", "where"]);
+
+// Matches an @starting-style at-rule, up to the end of its name. The validator lets an alias be one, and the stylesheet
+// writer sorts its rules after every other rule (ADR 0005, section 11).
+export const startingStylePattern = /^\s*@starting-style(?![\w-])/i;
+
 // The pseudo-class order list (ADR 0005, section 6), from first (loses a tie) to last (wins a tie). The browser compares
 // specificity first, so this order only decides between rules with the same specificity for the same property.
 // A functional pseudo-class is written with "()". A rule ranks by its highest-listed pseudo-class: :is() and :where()
 // rank by their argument, :not() ranks first, and :has() keeps its own place whatever its argument. A rule with no
 // listed pseudo-class ranks first. Pseudo-element rules are a group of their own, after the pseudo-class rules.
-// The pseudo-classes whose argument is a forgiving selector list. They stand for their argument: they rank by it, and
-// a browser that doesn't know a pseudo in it drops only that argument, not the rule.
-export const forgivingPseudoClasses = new Set(["is", "where"]);
-
 export const pseudoSelectors = [
   // 1. Structure
   ":root",

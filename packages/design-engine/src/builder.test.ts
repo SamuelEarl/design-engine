@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildCSS, buildRuntimeData } from "./builder.js";
+import { createEngine } from "./engine.js";
+import type { StyleObject } from "./types.js";
 import { buildShorthandTable } from "./shorthands.js";
 import { colorModes as appColorModes, dark as appDark, light as appLight, theme as appTheme } from "../templates/styles/theme.js";
 import { colorVariables } from "./utils.js";
@@ -17,6 +19,12 @@ const theme = {
   },
   keyframes: {},
 };
+
+// A style object with one key the types refuse, so a test can show that the build refuses it too. A computed key typed
+// string could also be a custom property, whose value must be a string, so the object goes through Record first.
+function untypedStyle(key: string, value: Record<string, unknown>): StyleObject {
+  return { [key]: value } as Record<string, unknown> as StyleObject;
+}
 
 // Returns the message buildCSS throws, or fails the test if it doesn't throw.
 function buildError(input: Parameters<typeof buildCSS>[0]): string {
@@ -371,7 +379,7 @@ describe("buildCSS", () => {
     });
 
     it.each(["@media (width >= 900px)", "@media(width>=900px)"])("fails on the raw at-rule key %j, and says to add an alias", (key) => {
-      const message = buildError({ theme, base: {}, styles: { card: { [key]: { color: theme.colors.ink } } } });
+      const message = buildError({ theme, base: {}, styles: { card: untypedStyle(key, { color: theme.colors.ink }) } });
 
       expect(message).toContain(`style "card": ${key}\n    A style can't use an at-rule as a key. Add an alias for it to atRuleAliases in theme.ts, such as "@md": "${key}", and use the alias`);
     });
@@ -382,7 +390,7 @@ describe("buildCSS", () => {
       ["::before", "&::before"],
       [":checked::before", "&:checked::before"],
     ])("fails on the bare key %j and says to write %j", (key, fix) => {
-      const message = buildError({ theme, base: {}, styles: { button: { [key]: { color: theme.colors.ink } } } });
+      const message = buildError({ theme, base: {}, styles: { button: untypedStyle(key, { color: theme.colors.ink }) } });
 
       expect(message).toContain("design-engine: 1 CSS validation error");
       expect(message).toContain(`style "button": ${key}\n    A pseudo-class or pseudo-element key needs "&" in front, as in native CSS nesting. Write "${fix}"`);
@@ -871,5 +879,24 @@ describe("buildRuntimeData", () => {
       borderRadius: table.borderRadius,
       padding: table.padding,
     });
+  });
+
+  it("walks each style object once across buildCSS and buildRuntimeData", () => {
+    // Counts how many times a walk reads the style's "color" value.
+    function countingStyle(): { style: StyleObject; reads: () => number } {
+      let reads = 0;
+      const style: StyleObject = { "&:hover": { borderRadius: theme.sizes[1] } };
+      Object.defineProperty(style, "color", { enumerable: true, get: () => (reads++, theme.colors.ink) });
+      return { style, reads: () => reads };
+    }
+    const once = countingStyle();
+    createEngine(theme).walkStyle(once.style);
+    const build = countingStyle();
+    const styles = { card: build.style };
+
+    buildCSS({ theme, base: {}, styles });
+    buildRuntimeData({ theme, styles });
+
+    expect(build.reads()).toBe(once.reads());
   });
 });

@@ -663,7 +663,7 @@ They are one rule, so `css()` merges them as one key. See [Conditions merge sepa
 
 ### Other selectors
 
-A key can be any selector that contains `&`, not only a pseudo-state. An `&` inside a quoted string, such as the one in `"&[data-size='S&M']"`, is part of the text, as in CSS. Keys that differ only in whitespace, such as `"&  >  li"` and `"& > li"`, are one selector: they make one class and `css()` merges them.
+A key can be any selector that contains `&`, not only a pseudo-state. An `&` inside a quoted string, such as the one in `"&[data-size='S&M']"`, is part of the text, as in CSS. The engine turns each run of whitespace in a key into one space, so `"&  >  li"` and `"& > li"` are one selector: they make one class and `css()` merges them. Whether there is any whitespace still counts, as it does for `"& :hover"` and `"&:hover"`. So `"&>li"` and `"& > li"` make two classes, which `css()` doesn't merge. Write a combinator with one space on each side.
 
 - **A child or sibling**: `"& > li": { marginTop: "4px" }` makes `&_>_li__marginTop_[4px]`:
 
@@ -686,6 +686,8 @@ As in native CSS, `&` stands for the parent selector wrapped in `:is()`. When th
 | `"&:hover, &:focus-visible"` | `"& svg"` | `:is(.c:hover, .c:focus-visible) svg` |
 
 `.c` stands for the atomic class. `:is()` takes the specificity of the most specific selector in its list, so `:is(#nav, a) span` has the specificity of `#nav span`, even on an element that matches only `a`. Native CSS nesting works the same way.
+
+So under a list or a combinator, a nested key and the flat key with the same meaning are two selectors. `"& > li": { "&:hover": … }` gives `:is(.c > li):hover`, but `"& > li:hover"` gives `.c > li:hover`. They make two classes, and `css()` doesn't merge them, so a later argument in one form doesn't override an earlier one in the other. Write both arguments in the same form. Under one compound selector, such as `"&:hover": { "&::before": … }` and `"&:hover::before"`, the two forms make one class and merge.
 
 ### List keys
 
@@ -773,6 +775,32 @@ The injected CSS rule:
 ```
 
 See [Class name format](#class-name-format) for the full encoding.
+
+## Custom properties
+
+A key that starts with `--` sets a CSS custom property, and its value is a string. Use it to restyle a child when its parent changes state: the parent sets a variable, `&:hover` sets it again, and the child reads it with `var()`. Then no `&` selector has to style another element.
+
+```ts
+export const sidebarStyles = {
+  "--childColor": colors.textColor,
+  "&:hover": { "--childColor": colors.primaryFillColor },
+} satisfies StyleObject;
+
+export const sidebarLinkStyles = {
+  color: "var(--childColor)",
+} satisfies StyleObject;
+```
+
+```css
+.--childColor_textColor { --childColor: var(--colors-textColor) }
+.color_\[var\(--childColor\)\] { color: var(--childColor) }
+.\&\:hover__--childColor_primaryFillColor:hover { --childColor: var(--colors-primaryFillColor) }
+```
+
+- **The name keeps its case.** Custom property names are case-sensitive, so the engine writes `--childColor` as it is, without turning it into kebab-case. The `var()` that reads it must spell it the same way.
+- **It goes anywhere a property goes**: at the top level, or inside an `&` or alias key. It lands in that condition's group in the stylesheet and sorts like a property that no shorthand covers.
+- **It merges like a property.** A later `css()` argument that sets the same custom property under the same condition replaces the earlier one.
+- **A non-string value fails the typecheck**, such as `"--columns": 3`. Write `"--columns": "3"`.
 
 ## Editing `atRuleAliases`
 

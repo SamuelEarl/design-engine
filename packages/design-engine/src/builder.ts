@@ -1,7 +1,7 @@
 import type { AtRule } from "csstype";
 import { createAtomicCSS } from "./atomic-css.js";
-import { collectFontFaces, collectBaseRules, collectKeyframes, createEngine, serializeFontFaces, serializeBaseRules, serializeKeyframes } from "./engine.js";
-import type { DeclarationBlock, EngineTheme, KeyframesBlock, ShorthandTable } from "./engine.js";
+import { collectFontFaces, collectBaseRules, collectKeyframes, createEngine, rulesOrThrow, serializeFontFaces, serializeBaseRules, serializeKeyframes } from "./engine.js";
+import type { DeclarationBlock, EngineTheme, KeyframesBlock, ShorthandTable, StyleWalk } from "./engine.js";
 import type { BaseStyles, Keyframes, StyleObject } from "./types.js";
 import { buildShorthandTable, pickShorthands } from "./shorthands.js";
 import { colorVariableName } from "./utils.js";
@@ -28,15 +28,35 @@ export type BuildInput = {
 // The table doesn't depend on the theme, so every engine shares one.
 const shorthandTable = buildShorthandTable();
 
+// The engine calls the builder makes. Each walks a style object into its rules.
+type StyleWalker = Pick<ReturnType<typeof createEngine>, "walkStyle" | "generateAtomicRules">;
+
 // One engine, and one stylesheet writer that uses it, per theme object, so dev rebuilds don't rebuild the token map
 // and alias order.
-type ThemeTools = { engine: ReturnType<typeof createEngine>; atomicCSS: ReturnType<typeof createAtomicCSS> };
+type ThemeTools = { engine: StyleWalker; atomicCSS: ReturnType<typeof createAtomicCSS> };
 const themeTools = new WeakMap<EngineTheme, ThemeTools>();
 
 function toolsFor(theme: EngineTheme): ThemeTools {
   let tools = themeTools.get(theme);
   if (!tools) {
-    const engine = createEngine(theme);
+    const { walkStyle } = createEngine(theme);
+    // A build reads each style object's rules several times: for the key checks, the value checks, the selector
+    // checks, the stylesheet and the runtime data. The cache walks each object once. Each dev rebuild imports new style
+    // objects, so it never returns an old walk, and the WeakMap lets the old ones go. css() in the browser has no
+    // cache, so a style object changed between calls still gets its new classes.
+    const walks = new WeakMap<object, StyleWalk>();
+    const cachedWalk = (style: Record<string, unknown>): StyleWalk => {
+      let walk = walks.get(style);
+      if (!walk) {
+        walk = walkStyle(style);
+        walks.set(style, walk);
+      }
+      return walk;
+    };
+    const engine: StyleWalker = {
+      walkStyle: cachedWalk,
+      generateAtomicRules: styleObjs => styleObjs.flatMap(style => rulesOrThrow(cachedWalk(style))),
+    };
     tools = { engine, atomicCSS: createAtomicCSS(theme, shorthandTable, engine) };
     themeTools.set(theme, tools);
   }
@@ -142,7 +162,7 @@ function atRuleAliasInputs(atRuleAliases: Record<string, string>): AtRuleAliasIn
 
 // The problems the engine finds in a style's keys, such as a bare ":hover" key or an "@" key that isn't an alias. The source names the keys above the
 // bad key, so a nested one can be found.
-function styleProblemErrors(name: string, style: StyleObject, engine: ReturnType<typeof createEngine>): ValidationError[] {
+function styleProblemErrors(name: string, style: StyleObject, engine: StyleWalker): ValidationError[] {
   return engine.walkStyle(style).problems.map(({ path, key, reason }) => ({
     source: path.length > 0 ? `style "${name}" (${path.join(" > ")})` : `style "${name}"`,
     property: key,
@@ -150,7 +170,7 @@ function styleProblemErrors(name: string, style: StyleObject, engine: ReturnType
   }));
 }
 
-function styleDeclarations(styles: Record<string, StyleObject>, engine: ReturnType<typeof createEngine>): Declaration[] {
+function styleDeclarations(styles: Record<string, StyleObject>, engine: StyleWalker): Declaration[] {
   return Object.entries(styles).flatMap(([name, style]) =>
     engine.generateAtomicRules([style]).map(({ property, value, condition }) => ({
       property,
@@ -161,7 +181,7 @@ function styleDeclarations(styles: Record<string, StyleObject>, engine: ReturnTy
 }
 
 // The selector of each rule a style makes, once per selector, so the validator checks the "&" keys after they resolve.
-function styleSelectors(styles: Record<string, StyleObject>, engine: ReturnType<typeof createEngine>): SelectorInput[] {
+function styleSelectors(styles: Record<string, StyleObject>, engine: StyleWalker): SelectorInput[] {
   return Object.entries(styles).flatMap(([name, style]) => {
     const inputs = new Map<string, SelectorInput>();
     for (const { selector, condition } of engine.generateAtomicRules([style])) {
