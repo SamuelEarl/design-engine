@@ -14,6 +14,7 @@ export const docsLinks = {
   nonThemeImport: { anchor: "light-and-dark-mode", section: "Light and dark mode" },
   notStyleModule: { anchor: "style-modules", section: "Style modules" },
   devCheck: { anchor: "the-dev-check", section: "The dev check" },
+  valueFallbacks: { anchor: "value-fallbacks", section: "Value fallbacks" },
 } satisfies Record<string, DocsLink>;
 
 // The last line of an error, such as `See "The dev check" in the @thega/design-engine README: <url>`.

@@ -1,5 +1,6 @@
 import ts from "typescript";
 import { docsLinks, seeDocs } from "./docs-links.js";
+import { firstThatWorks } from "./first-that-works.js";
 import type { StyleObject } from "./types.js";
 
 export type ScanInput = {
@@ -48,6 +49,9 @@ type Binding =
 
 // One entry of an object literal, in source order. A spread has no key.
 type ObjectEntry = { key?: string; values: unknown[] };
+
+// The package's own name. firstThatWorks() imported from it runs at build time.
+const packageName = "@thega/design-engine";
 
 // Reads every css() call and cssOverrides attribute in a file and returns the style objects they can pass, with
 // where each one is written.
@@ -106,6 +110,7 @@ export function scanFile({ source, file, modules, resolveImport, themeFile }: Sc
       return evaluate(node.expression).map((obj) => isUnresolved(obj) ? readFrom(obj, node) : property(obj, node.name.text));
     }
     if (ts.isElementAccessExpression(node)) return evaluateLookup(node);
+    if (ts.isCallExpression(node) && isFirstThatWorksCall(node)) return evaluateFirstThatWorks(node);
     if (ts.isCallExpression(node) && isPropsHelper(node)) {
       return [new Dynamic(node, node.arguments.some((argument) => isFromProps(argument)))];
     }
@@ -119,6 +124,44 @@ export function scanFile({ source, file, modules, resolveImport, themeFile }: Sc
     const binding = findBinding(node.expression);
     return binding?.kind === "import" && binding.specifier === "solid-js"
       && (binding.exportName === "merge" || binding.exportName === "omit");
+  }
+
+  // A call of the package's firstThatWorks(), by any name it's imported as, or through a namespace import.
+  function isFirstThatWorksCall(node: ts.CallExpression): boolean {
+    const callee = node.expression;
+    if (ts.isIdentifier(callee)) {
+      const binding = findBinding(callee);
+      return binding?.kind === "import" && binding.specifier === packageName && binding.exportName === "firstThatWorks";
+    }
+    if (!ts.isPropertyAccessExpression(callee) || callee.name.text !== "firstThatWorks" || !ts.isIdentifier(callee.expression)) {
+      return false;
+    }
+    const binding = findBinding(callee.expression);
+    return binding?.kind === "import" && binding.specifier === packageName && binding.exportName === undefined;
+  }
+
+  // Runs firstThatWorks() at build time, once for every combination of its arguments' values, as evaluateTemplate()
+  // does for a template. An argument only known at runtime makes the whole value a runtime value, so the style value
+  // reports it. A call that throws, such as one with a single value, is reported here, with the message it throws.
+  function evaluateFirstThatWorks(node: ts.CallExpression): unknown[] {
+    let combinations: unknown[][] = [[]];
+    for (const argument of node.arguments) {
+      const values = evaluate(argument);
+      const unresolved = values.find(isUnresolved);
+      if (unresolved) return [unresolved];
+      combinations = combinations.flatMap((before) => values.map((value) => [...before, value]));
+    }
+    try {
+      return combinations.map((values) => firstThatWorks(...(values as [string, string])));
+    }
+    catch (error) {
+      return [report(
+        "fix this firstThatWorks() call",
+        node,
+        (error as Error).message.replace(/^design-engine: /, ""),
+        seeDocs(docsLinks.valueFallbacks),
+      )];
+    }
   }
 
   // Whether an expression reads from a function parameter. It checks the source without evaluating it, so the

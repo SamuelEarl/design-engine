@@ -1,9 +1,10 @@
 import type { AdvancedPseudos, AtRule, Properties, SimplePseudos } from "csstype";
+import type { FirstThatWorks } from "./first-that-works.js";
 
-// Standard CSS properties with camelCase keys. Values are strings only, so numbers such as
-// `fontWeight: 600` and objects such as `theme.borders` fail the typecheck.
+// Standard CSS properties with camelCase keys. Values are strings, or a firstThatWorks() value for fallbacks, so
+// numbers such as `fontWeight: 600`, arrays and objects such as `theme.borders` fail the typecheck.
 export type CSSProperties = {
-  [K in keyof Properties<string>]?: Extract<Properties<string>[K], string>;
+  [K in keyof Properties<string>]?: Extract<Properties<string>[K], string> | FirstThatWorks;
 };
 
 // The "@" keys a theme's atRuleAliases allow. A theme typed only as Record<string, string> allows any "@" key.

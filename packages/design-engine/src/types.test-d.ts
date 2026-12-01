@@ -1,6 +1,9 @@
 // Type tests for style objects. tsc checks this file (pnpm typecheck); vitest runs only *.test.ts.
 import { describe, expectTypeOf, it } from "vitest";
-import type { BaseStyles, PseudoKey, StyleObjectFor } from "./types.js";
+import type { EngineTheme } from "./engine.js";
+import { firstThatWorks } from "./first-that-works.js";
+import type { FirstThatWorks } from "./first-that-works.js";
+import type { BaseStyles, Keyframes, PseudoKey, StyleObjectFor } from "./types.js";
 
 type Theme = { atRuleAliases: { "@md": string; "@reducedMotion": string; "@starting": string } };
 type Style = StyleObjectFor<Theme>;
@@ -87,5 +90,47 @@ describe("custom property keys in the base styles", () => {
     ({ ":root": { "--headerHeight": 64 } }) satisfies BaseStyles;
     // @ts-expect-error a custom property's value is a string, not a style object
     ({ body: { "& p": { "--childColor": { color: "red" } } } }) satisfies BaseStyles;
+  });
+});
+
+describe("firstThatWorks() values", () => {
+  const screenHeight = firstThatWorks("100dvh", "100vh");
+
+  it("compile for a CSS property in a style, a base style, and a keyframe", () => {
+    ({ minHeight: screenHeight, "&:hover": { "@md": { position: firstThatWorks("sticky", "fixed") } } }) satisfies Style;
+    ({ body: { minHeight: screenHeight, "& main": { height: screenHeight } } }) satisfies BaseStyles;
+    ({ grow: { to: { height: screenHeight } } }) satisfies Keyframes;
+  });
+
+  it("compile as a theme size", () => {
+    ({ colors: {}, sizes: { screenHeight }, atRuleAliases: {} }) satisfies EngineTheme;
+  });
+
+  it("fail for an array", () => {
+    // @ts-expect-error an array isn't a CSS value; use firstThatWorks() or longhands
+    ({ minHeight: ["100dvh", "100vh"] }) satisfies Style;
+  });
+
+  it("fail for fewer than two values, or a value that isn't a string", () => {
+    // @ts-expect-error firstThatWorks() needs at least two values
+    firstThatWorks("100dvh");
+    // @ts-expect-error each value is a string
+    firstThatWorks("100dvh", 100);
+    // @ts-expect-error a fallback can't hold another fallback
+    firstThatWorks(screenHeight, "100vh");
+  });
+
+  it("fail on a custom property, which accepts any value", () => {
+    // @ts-expect-error a custom property's value is a string
+    ({ "--screenHeight": screenHeight }) satisfies Style;
+    // @ts-expect-error a custom property's value is a string
+    ({ ":root": { "--screenHeight": screenHeight } }) satisfies BaseStyles;
+  });
+
+  it("are neither a string nor an array, and a plain object isn't one", () => {
+    expectTypeOf<FirstThatWorks>().not.toExtend<string>();
+    expectTypeOf<FirstThatWorks>().not.toExtend<readonly unknown[]>();
+    expectTypeOf<{ values: [string, string] }>().not.toExtend<FirstThatWorks>();
+    expectTypeOf<string>().not.toExtend<FirstThatWorks>();
   });
 });

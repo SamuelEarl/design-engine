@@ -256,6 +256,8 @@ export const colors = colorVariables(light);
 
 The class holds the variable, not the raw color. Dark mode only sets the variables to other values, so class names don't change between modes and every class gets the new color.
 
+A color token can't hold a `firstThatWorks()` fallback, and a fallback can only use a color token as its last value. See [Fallbacks and color tokens](#fallbacks-and-color-tokens).
+
 ### Light and dark mode
 
 The `tokens` layer has three blocks:
@@ -804,6 +806,144 @@ export const sidebarLinkStyles = {
 - **The build checks the name and the value.** The name is `--` and then letters, digits, `-`, `_` or non-ASCII characters (`--` alone is reserved). The value can be almost anything, because the browser doesn't check it until a `var()` reads it. But it must stay inside its declaration: a `;`, `{` or `}` outside quotes and comments, an unclosed quote or `/*` comment, a `(` or `[` that doesn't close, a raw newline inside quotes, or a `\` at the end fails the build. Each of these would end the declaration or the rule, and write CSS that the class name doesn't describe.
 - **`base.ts` takes them too.** Set a variable for the whole page under a selector, such as `":root": { "--headerHeight": "64px" }`. It keeps its case there as well.
 
+## Value fallbacks
+
+Some values aren't supported in every browser, such as `100dvh`. `firstThatWorks()` gives a value with fallbacks: the preferred value comes first, and each later value is a fallback for the ones before it. Import it from `@thega/design-engine`:
+
+```ts
+import { firstThatWorks } from "@thega/design-engine";
+
+export const pageStyles = {
+  minHeight: firstThatWorks("100dvh", "100vh"),
+} satisfies StyleObject;
+```
+
+```css
+.minHeight_\[firstThatWorks\(100dvh\,_100vh\)\] { min-height: 100vh; min-height: 100dvh }
+```
+
+The engine writes one class with one declaration per value. The CSS lists the values in reverse, so the preferred value comes last. A browser keeps the last declaration it understands, so it uses `100dvh` where it can and `100vh` where it can't.
+
+- **The order is the same as StyleX's `stylex.firstThatWorks()` and Panda's `firstThatWorks()`**: the preferred value first. Only the CSS is reversed.
+- **It takes two or more string values.** `firstThatWorks("100dvh")`, a number, or a nested `firstThatWorks()` fails the typecheck, and the call throws if untyped code still passes one.
+- **The scanner reads it in `css()` calls**, the same as a string. Its arguments can be strings, consts, template strings or ternaries the scanner can resolve. Import it by name (also renamed, such as `{ firstThatWorks as ftw }`) or as a namespace from `@thega/design-engine`. A value the build can't know fails the same way as any other [dynamic value](#dynamic-values).
+- **It merges like any value.** A later `css()` argument that sets the same property replaces a fallback, and a fallback replaces an earlier plain value.
+- **`base.ts`, keyframes and theme tokens take it too.** In `base.ts`, `body: { minHeight: firstThatWorks("100dvh", "100vh") }` writes `body { min-height: 100vh; min-height: 100dvh }`.
+- **The build checks each value**, and names the one that is invalid.
+- **A custom property can't take it.** A `--` property accepts any value, so the browser always keeps the last declaration, and the build fails. Use `firstThatWorks()` with plain values on the property itself instead, such as `minHeight: firstThatWorks("100dvh", "100vh")`.
+- **Only the last value can use `var()`**, and so only the last value can be a color token. See [Fallbacks and `var()`](#fallbacks-and-var) and [Fallbacks and color tokens](#fallbacks-and-color-tokens).
+- **An array is an error**, such as `padding: ["1rem", "2rem"]`. For a fallback, use `firstThatWorks()`. For a value per side, use longhands, such as `paddingBlock` and `paddingInline`.
+
+A fallback can be a theme token. Then the class uses the token's name:
+
+```ts
+// styles/theme.ts
+import { firstThatWorks } from "@thega/design-engine";
+
+export const sizes = {
+  // ...
+  screenHeight: firstThatWorks("100dvh", "100vh"),
+};
+```
+
+```ts
+css({ minHeight: sizes.screenHeight })
+// → "minHeight_size-screenHeight"
+```
+
+```css
+.minHeight_size-screenHeight { min-height: 100vh; min-height: 100dvh }
+```
+
+A `firstThatWorks()` call with the same values also finds the token. A plain string token never does, so `"100dvh, 100vh"` in the theme doesn't name a fallback's class. The class name holds the call as `[firstThatWorks(...)]`, so a fallback never shares a class with a plain value. See [Class name format](#class-name-format).
+
+### Fallbacks and `var()`
+
+Only the last value of a `firstThatWorks()` call can use `var()`. A value before it fails the build:
+
+```ts
+minHeight: firstThatWorks("var(--screenHeight)", "100vh") // ✗ fails the build
+```
+
+This is how the browser reads custom properties, not a rule of the engine. That call would write:
+
+```css
+{ min-height: 100vh; min-height: var(--screenHeight) }
+```
+
+A fallback works because the browser drops a declaration it can't read, such as `min-height: 100dvh` in a browser without `dvh`, and keeps the one before it. But the browser can't check a value with `var()` in it until it reads the variable, so it always keeps that declaration and drops `100vh`. If `--screenHeight` then holds a value the browser doesn't support, `min-height` gets its initial value instead of `100vh`. The fallback never applies.
+
+The last value can use `var()`, because it is the final fallback and has nothing after it to lose:
+
+```ts
+minHeight: firstThatWorks("100dvh", "var(--screenHeight)") // ✓
+```
+
+```css
+.minHeight_\[firstThatWorks\(100dvh\,_var\(--screenHeight\)\)\] { min-height: var(--screenHeight); min-height: 100dvh }
+```
+
+A browser without `dvh` drops `100dvh` and uses the variable.
+
+`var()`'s own fallback, such as `var(--screenHeight, 100vh)`, doesn't replace `firstThatWorks()`. It applies only when the variable isn't set at all, not when the variable holds a value the browser doesn't support.
+
+### Fallbacks and color tokens
+
+A color token can't hold a fallback, and a fallback can't start with a color token. Both follow from how [color tokens](#color-tokens) work: the colors are in the `light` and `dark` color modes, the build writes each one as a CSS variable on `:root`, and `theme.colors` holds only the variables:
+
+```ts
+// styles/theme.ts
+export const light = { textColor: palette.zinc[800], /* ... */ };
+export const colors = colorVariables(light);
+// colors.textColor === "var(--colors-textColor)"
+```
+
+```css
+:root { --colors-textColor: oklch(0.274 0.006 286.033) }
+.color_textColor { color: var(--colors-textColor) }
+```
+
+**A fallback in a color mode fails the typecheck:**
+
+```ts
+export const light = {
+  textColor: firstThatWorks("oklch(0.25 0 0)", "#222222"), // ✗ fails the typecheck
+};
+```
+
+`colorVariables()` takes string values only. A fallback there would do nothing anyway: it would become the variable `--colors-textColor`, and [a custom property can't take a fallback](#value-fallbacks), because the browser keeps its last value without checking it.
+
+**A fallback that starts with a color token fails the build:**
+
+```ts
+css({ color: firstThatWorks(colors.textColor, "#222222") }) // ✗ fails the build
+css({ backgroundColor: firstThatWorks(`color-mix(in oklch, ${colors.primaryFillColor} 80%, white)`, colors.primaryFillColor) }) // ✗
+```
+
+Each color token is a `var()` value, and only the last value can use `var()`. See [Fallbacks and `var()`](#fallbacks-and-var).
+
+**What works:**
+
+- A color token as the last value, after a raw color the browser may not support:
+
+  ```ts
+  css({ color: firstThatWorks("color(display-p3 0.1 0.1 0.1)", colors.textColor) }) // ✓
+  ```
+
+  The raw color doesn't change in dark mode, so use this only for a color that is the same in both modes.
+
+- Raw colors only:
+
+  ```ts
+  css({ color: firstThatWorks("oklch(0.25 0 0)", "#222222") }) // ✓
+  ```
+
+  ```css
+  .color_\[firstThatWorks\(oklch\(0\.25_0_0\)\,_\#222222\)\] { color: #222222; color: oklch(0.25 0 0) }
+  ```
+
+  These don't change in dark mode either. For a color that should follow the mode, add a token to `light` and `dark` with a value that every browser you support can read.
+
 ## Editing `atRuleAliases`
 
 `theme.atRuleAliases` in your app's `styles/theme.ts` maps each `@` key a style can use to a full at-rule:
@@ -1169,6 +1309,7 @@ A class name is the style's keys in the order you wrote them, joined by a double
 
 - If the value matches a theme token, it is replaced with the token name. Token path segments are joined with hyphens: `size-4`, `boxShadows-surface`. A color token uses its own name, such as `canvasBackgroundColor`, because `theme.colors` holds `var(--colors-canvasBackgroundColor)`. The lookup collapses each run of whitespace first, so a value with extra spaces still finds its token.
 - If the value has no matching token, it is wrapped in square brackets: `[0.25rem_0.75rem]`. Each run of whitespace (spaces, tabs, or newlines) becomes one space, the ends are trimmed, and the result is encoded as below. The generated CSS uses the same cleaned-up value, so a value written across several lines in a template string gets a valid class name and a one-line declaration.
+- A `firstThatWorks()` value is named by its call, the values joined by `, `: `minHeight_[firstThatWorks(100dvh,_100vh)]`. A plain string can't be the text `firstThatWorks(...)`, and the build fails if it is. So `fontFamily: "Inter, Arial"` makes `fontFamily_[Inter,_Arial]` and `fontFamily: firstThatWorks("Inter", "Arial")` makes `fontFamily_[firstThatWorks(Inter,_Arial)]`: one declaration and two declarations never share a class. A fallback that matches a theme token uses the token name, such as `minHeight_size-screenHeight`. See [Value fallbacks](#value-fallbacks).
 
 **Keys**
 
@@ -1202,6 +1343,7 @@ Examples from the project:
 | `"&:hover": { outlineWidth: "1px" }` | `&:hover__outlineWidth_borders-borderWidth` |
 | `"&:focus-visible": { backgroundColor: "transparent" }` | `&:focus-visible__backgroundColor_[transparent]` |
 | `"@md": { paddingInline: sizes[6] }` | `@md__paddingInline_size-6` |
+| `minHeight: firstThatWorks("100dvh", "100vh")` | `minHeight_[firstThatWorks(100dvh,_100vh)]` |
 | `"label:hover &": { boxShadow: theme.boxShadows.surface }` | `label:hover_&__boxShadow_boxShadows-surface` |
 
 *NOTE: The `tokenMap` uses first-write-wins, so `"1px"` enters the map via `borders.borderWidth` before `outlines.outlineWidth` is processed. Writing `outlineWidth: "1px"` and `outlineWidth: theme.outlines.outlineWidth` both produce `outlineWidth_borders-borderWidth` — same value, same class name.* 

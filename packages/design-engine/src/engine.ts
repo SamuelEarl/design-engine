@@ -1,10 +1,11 @@
 import type { AtRule } from "csstype";
+import { callText, cssOrder, type FirstThatWorks, isFirstThatWorks } from "./first-that-works.js";
 
 // The parts of a theme the engine reads. Other top-level groups (borders, boxShadows, ...)
 // only feed the token map, so any extra keys are allowed.
 export type EngineTheme = {
   colors: Record<string, unknown>;
-  sizes: Record<string, string>;
+  sizes: Record<string, string | FirstThatWorks>;
   // Alias → full at-rule, such as "@md": "@media (width >= 768px)". The "@" keys of a style object are aliases.
   atRuleAliases: Record<string, string>;
   [group: string]: unknown;
@@ -22,7 +23,9 @@ export type CSSRule = {
   // The property as written in the style object, such as "marginTop".
   key: string;
   property: string;
-  value: string;
+  // The values in CSS order. A plain value has one. A firstThatWorks() value has one per argument, the preferred value
+  // last, so the browser keeps the last one it understands.
+  values: string[];
   // The at-rules that wrap the rule, outermost first, such as ["@media (width >= 768px)"]. Only alias rules have any.
   atRules: string[];
   // The "&" selector template or "@" key the rule came from. Plain rules have none.
@@ -74,23 +77,40 @@ export function cssEscape(str: string): string {
   return str.replace(/([^a-zA-Z0-9_-])/g, "\\$1");
 }
 
+type TokenMaps = { plain: Map<string, string>; fallback: Map<string, string> };
+
+// The fallback token map's key for a firstThatWorks() value's normalized values.
+function fallbackKey(values: readonly string[]): string {
+  return JSON.stringify(values);
+}
+
+// A theme value that can be a token: a string or a firstThatWorks() value.
+function isTokenValue(value: unknown): value is string | FirstThatWorks {
+  return typeof value === "string" || isFirstThatWorks(value);
+}
+
 // Reverse map: raw CSS value, with its whitespace normalized → human-readable token name.
 // First-write-wins so short names from colors/sizes always beat longer paths.
 // colors holds var(--colors-<name>) values, so a color class takes its token's name.
 // keyframes is skipped. Its values are frame declarations, not tokens, so `opacity: "0"` in a keyframe would
 // otherwise name every class whose value is "0".
-function buildTokenMap(theme: EngineTheme): Map<string, string> {
-  const map = new Map<string, string>();
+// firstThatWorks() tokens have their own map, keyed by their normalized values as JSON, so "100dvh, 100vh" in a theme
+// never names a firstThatWorks("100dvh", "100vh") class, or the other way round.
 
-  function addToken(value: string, name: string): void {
-    const normalized = normalizeWhitespace(value);
-    if (!map.has(normalized)) map.set(normalized, name);
+function buildTokenMap(theme: EngineTheme): TokenMaps {
+  const maps: TokenMaps = { plain: new Map(), fallback: new Map() };
+
+  function addToken(value: string | FirstThatWorks, name: string): void {
+    const [map, key] = isFirstThatWorks(value)
+      ? [maps.fallback, fallbackKey(value.values.map(normalizeWhitespace))]
+      : [maps.plain, normalizeWhitespace(value)];
+    if (!map.has(key)) map.set(key, name);
   }
 
   function walk(obj: Record<string, unknown>, prefix: string): void {
     for (const [key, val] of Object.entries(obj)) {
       const path = prefix ? `${prefix}-${key}` : key;
-      if (typeof val === "string") addToken(val, path);
+      if (isTokenValue(val)) addToken(val, path);
       else if (typeof val === "object" && val !== null && !Array.isArray(val)) {
         walk(val as Record<string, unknown>, path);
       }
@@ -99,7 +119,7 @@ function buildTokenMap(theme: EngineTheme): Map<string, string> {
 
   walk(theme.colors, "");
   for (const [key, val] of Object.entries(theme.sizes)) {
-    addToken(val, `size-${key}`);
+    if (isTokenValue(val)) addToken(val, `size-${key}`);
   }
   for (const [topKey, topVal] of Object.entries(theme)) {
     if (topKey === "colors" || topKey === "sizes" || topKey === "keyframes") continue;
@@ -108,7 +128,7 @@ function buildTokenMap(theme: EngineTheme): Map<string, string> {
     }
   }
 
-  return map;
+  return maps;
 }
 
 // "&" keys are nested selectors, ":" keys are pseudo-states and "@" keys are at-rule aliases. Every other key in a
@@ -272,29 +292,41 @@ export function toCSSProperty(prop: string): string {
 }
 
 // Turns a declarations object into [property, value] pairs. Null and undefined values are
-// skipped so conditional styles emit nothing. Object and array values throw.
-export function flattenEntries(obj: Record<string, unknown>): [string, string][] {
-  return Object.entries(obj).flatMap(([key, val]): [string, string][] => {
+// skipped so conditional styles emit nothing. A firstThatWorks() value passes through. Other object and array values throw.
+export function flattenEntries(obj: Record<string, unknown>): [string, string | FirstThatWorks][] {
+  return Object.entries(obj).flatMap(([key, val]): [string, string | FirstThatWorks][] => {
     if (val === null || val === undefined) return [];
+    if (isFirstThatWorks(val)) return [[key, val]];
+    if (Array.isArray(val)) {
+      throw new Error(
+        `design-engine: "${key}" has an array value. For a fallback, use firstThatWorks(), such as minHeight: firstThatWorks("100dvh", "100vh"). For a value per side, use longhands, such as paddingBlock and paddingInline.`,
+      );
+    }
     if (typeof val === "object") {
       throw new Error(
-        `design-engine: "${key}" has an object or array value. Use standard CSS properties with string values, such as paddingBlock and paddingInline instead of { v, h }.`,
+        `design-engine: "${key}" has an object value. Use standard CSS properties with string values, such as paddingBlock and paddingInline instead of { v, h }.`,
       );
     }
     return [[key, String(val)]];
   });
 }
 
+// A plain value that reads as a firstThatWorks() call would share a class with the call, so it's refused.
+const fallbackTextReason = "A value can't be the text \"firstThatWorks(...)\". Import firstThatWorks from \"@thega/design-engine\" and call it, such as minHeight: firstThatWorks(\"100dvh\", \"100vh\")";
+
+const customPropertyFallbackReason = "A custom property accepts any value, so the browser always keeps the last declaration and firstThatWorks() has no effect. Use firstThatWorks() with plain values on the property itself instead, such as minHeight: firstThatWorks(\"100dvh\", \"100vh\")";
+
 // Builds the theme-dependent engine functions. Class names take their token names
 // from this theme, and "@" keys resolve against its atRuleAliases. The browser's css() imports this, so it has no
 // css-tree. atomic-css.ts writes and sorts the stylesheet in Node.
 export function createEngine(theme: EngineTheme) {
-  const tokenMap = buildTokenMap(theme);
-  // The class name for a property and a normalized value, after the encoded class prefix parts. Undefined when the value
-  // has no encoding.
-  function toClassName(prop: string, value: string, prefix: string[]): string | undefined {
-    const tokenName = tokenMap.get(value);
-    const encodedValue = tokenName === undefined ? encodeClassText(value) : tokenName;
+  const tokenMaps = buildTokenMap(theme);
+  // The class name for a property and its normalized values, as written, after the encoded class prefix parts. A
+  // firstThatWorks() value is named by its call, such as "[firstThatWorks(100dvh,_100vh)]", so it never shares a class
+  // with a plain value such as "Inter, Arial". Undefined when a value has no encoding.
+  function toClassName(prop: string, values: string[], isFallback: boolean, prefix: string[]): string | undefined {
+    const tokenName = isFallback ? tokenMaps.fallback.get(fallbackKey(values)) : tokenMaps.plain.get(values[0]);
+    const encodedValue = tokenName === undefined ? encodeClassText(isFallback ? callText(values) : values[0]) : tokenName;
     if (encodedValue === undefined) return undefined;
     return [...prefix, `${prop}_${tokenName ?? `[${encodedValue}]`}`].join("__");
   }
@@ -320,8 +352,17 @@ export function createEngine(theme: EngineTheme) {
       // The keys were checked on the way down, so their parts always have an encoding.
       const prefix = (scope.part ? [...scope.prefix, scope.part] : scope.prefix).map(part => encodeClassText(part)!);
       for (const [prop, rawValue] of flattenEntries(props)) {
-        const value = normalizeWhitespace(rawValue);
-        const cls = toClassName(prop, value, prefix);
+        const isFallback = isFirstThatWorks(rawValue);
+        const values = isFallback ? rawValue.values.map(normalizeWhitespace) : [normalizeWhitespace(rawValue)];
+        if (isFallback && prop.startsWith("--")) {
+          problems.push({ path: scope.path, key: prop, reason: customPropertyFallbackReason });
+          continue;
+        }
+        if (!isFallback && values[0].startsWith("firstThatWorks(")) {
+          problems.push({ path: scope.path, key: prop, reason: fallbackTextReason });
+          continue;
+        }
+        const cls = toClassName(prop, values, isFallback, prefix);
         if (cls === undefined) {
           problems.push({ path: scope.path, key: prop, reason: quotedWhitespaceReason });
           continue;
@@ -333,7 +374,7 @@ export function createEngine(theme: EngineTheme) {
           selector: scope.selector ? replaceNestingSelector(scope.selector, classSelector) : classSelector,
           key: prop,
           property: toCSSProperty(prop),
-          value,
+          values: isFallback ? cssOrder(values) : values,
           atRules: scope.atRules,
           condition: scope.condition,
           aliases: scope.aliases,
@@ -418,8 +459,11 @@ export type KeyframesBlock = {
 // Keyframes keyed by animation name, then by stop.
 type KeyframesInput = Record<string, Record<string, Record<string, unknown> | undefined>>;
 
+// A firstThatWorks() value writes one declaration per value, in CSS order.
 function toDeclarations(props: Record<string, unknown>): [string, string][] {
-  return flattenEntries(props).map(([prop, value]) => [toCSSProperty(prop), value]);
+  return flattenEntries(props).flatMap(([prop, value]) =>
+    (isFirstThatWorks(value) ? cssOrder(value.values) : [value]).map((v): [string, string] => [toCSSProperty(prop), v]),
+  );
 }
 
 function serializeDeclarations(declarations: [string, string][]): string {

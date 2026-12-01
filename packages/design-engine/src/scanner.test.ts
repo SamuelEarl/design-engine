@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
+import { firstThatWorks, isFirstThatWorks } from "./first-that-works.js";
 import { scanFile } from "./scanner.js";
 import type { ScanInput } from "./scanner.js";
 
@@ -485,6 +486,116 @@ describe("scanFile", () => {
       expect(errors).toHaveLength(2);
       expect(errors[0]).toContain("The value depends on c, which is only known at runtime.");
       expect(errors[1]).toContain("The value depends on c, which is only known at runtime.");
+    });
+  });
+
+  describe("firstThatWorks()", () => {
+    // The fallback values each scanned style holds for a key.
+    function fallbackValues(source: string, key: string): unknown[] {
+      return stylesOf(source).map((style) => {
+        const value = (style as Record<string, unknown>)[key];
+        return isFirstThatWorks(value) ? value.values : value;
+      });
+    }
+
+    it("builds a fallback from a call imported from the package, under any name or through a namespace", () => {
+      const source = `
+        import { firstThatWorks, firstThatWorks as ftw } from "@thega/design-engine";
+        import * as engine from "@thega/design-engine";
+        css({ minHeight: firstThatWorks("100dvh", "100vh") });
+        css({ position: ftw("sticky", "-webkit-sticky", "fixed") });
+        css({ marginTop: engine.firstThatWorks("1lh", "1rem") });
+      `;
+      const [first, second, third] = stylesOf(source) as Record<string, unknown>[];
+
+      expect(first).toEqual({ minHeight: firstThatWorks("100dvh", "100vh") });
+      expect(isFirstThatWorks(first.minHeight)).toBe(true);
+      expect(isFirstThatWorks(second.position) && second.position.values).toEqual(["sticky", "-webkit-sticky", "fixed"]);
+      expect(isFirstThatWorks(third.marginTop) && third.marginTop.values).toEqual(["1lh", "1rem"]);
+    });
+
+    it("reads its values from theme tokens, consts, templates, and both branches of a ternary", () => {
+      const source = `
+        import { firstThatWorks } from "@thega/design-engine";
+        import { theme } from "@/design-engine";
+        const fallback = "100vh";
+        function Page(props: { short: boolean }) {
+          return <main class={css({ minHeight: firstThatWorks(props.short ? \`\${theme.sizes[2]}\` : "100dvh", fallback) })} />;
+        }
+      `;
+
+      expect(fallbackValues(source, "minHeight")).toEqual([["0.5rem", "100vh"], ["100dvh", "100vh"]]);
+    });
+
+    it("resolves a fallback held in a const", () => {
+      const source = `
+        import { firstThatWorks } from "@thega/design-engine";
+        const screenHeight = firstThatWorks("100dvh", "100vh");
+        css({ minHeight: screenHeight, "&:hover": { height: screenHeight } });
+      `;
+
+      expect(stylesOf(source)).toEqual([{ minHeight: screenHeight(), "&:hover": { height: screenHeight() } }]);
+
+      function screenHeight() {
+        return firstThatWorks("100dvh", "100vh");
+      }
+    });
+
+    it("fails on a value only known at runtime, and names it", () => {
+      const source = [
+        "import { firstThatWorks } from \"@thega/design-engine\";",
+        "function Page(props: { h: string }) {",
+        "  return <main class={css({ minHeight: firstThatWorks(props.h, \"100vh\") })} />;",
+        "}",
+      ].join("\n");
+
+      const { errors } = scan(source);
+
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toContain("  The value depends on props.h, which is only known at runtime.");
+    });
+
+    it("fails on a call with one value or a value that isn't a string, with the file and line", () => {
+      const source = [
+        "import { firstThatWorks } from \"@thega/design-engine\";",
+        "css({ minHeight: firstThatWorks(\"100dvh\") });",
+        "css({ width: firstThatWorks(\"10rem\", 160) });",
+      ].join("\n");
+
+      const { styles, errors } = scan(source);
+
+      expect(styles.map(({ style }) => style)).toEqual([{}, {}]);
+      expect(errors).toEqual([
+        [
+          "design-engine: fix this firstThatWorks() call",
+          "  src/Test.tsx:2:18",
+          "  firstThatWorks(\"100dvh\")",
+          "  firstThatWorks() needs at least two values, the preferred value first and then its fallbacks, such as firstThatWorks(\"100dvh\", \"100vh\").",
+          "  See \"Value fallbacks\" in the @thega/design-engine README: https://www.npmjs.com/package/@thega/design-engine#value-fallbacks",
+        ].join("\n"),
+        expect.stringContaining("  firstThatWorks() takes string values only, and value 2 is 160."),
+      ]);
+    });
+
+    it("fails on var() in a value before the last", () => {
+      const source = [
+        "import { firstThatWorks } from \"@thega/design-engine\";",
+        "css({ color: firstThatWorks(\"var(--colors-textColor)\", \"#222222\") });",
+      ].join("\n");
+
+      const { errors } = scan(source);
+
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toContain("  firstThatWorks() value 1 is var(--colors-textColor), and only the last value can use var().");
+    });
+
+    it("treats a firstThatWorks() that isn't the package's as a runtime value", () => {
+      const source = `
+        import { firstThatWorks } from "./local";
+        css({ minHeight: firstThatWorks("100dvh", "100vh") });
+      `;
+
+      expect(scan(source).errors[0]).toContain("which is only known at runtime");
     });
   });
 

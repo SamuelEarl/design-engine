@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { createCSS, createCSSFunction, refillRuntimeCopies } from "./css.js";
+import { firstThatWorks } from "./first-that-works.js";
 import { buildShorthandTable } from "./shorthands.js";
 import type { StyleObject } from "./types.js";
 import { theme } from "../templates/styles/theme.js";
@@ -190,6 +191,23 @@ describe("css() merge", () => {
 });
 
 // The merge works like plain CSS with every declaration written into one rule in argument order.
+describe("css() firstThatWorks() values", () => {
+  const screenHeight = firstThatWorks("100dvh", "100vh");
+
+  it("return one class named after the call", () => {
+    expect(css({ minHeight: screenHeight })).toBe("minHeight_[firstThatWorks(100dvh,_100vh)]");
+  });
+
+  it("are replaced by a later plain value, and replace an earlier one", () => {
+    expect(css({ minHeight: screenHeight }, { minHeight: "50vh" })).toBe("minHeight_[50vh]");
+    expect(css({ minHeight: "50vh" }, { minHeight: screenHeight })).toBe("minHeight_[firstThatWorks(100dvh,_100vh)]");
+  });
+
+  it("are dropped by a later shorthand that covers them", () => {
+    expect(css({ marginTop: firstThatWorks("1lh", "1rem") }, { margin: "0" })).toBe("margin_[0]");
+  });
+});
+
 describe("css() shorthands and longhands", () => {
   it("drops an earlier longhand that a later shorthand covers", () => {
     expect(css({ backgroundColor: "red" }, { background: "blue" })).toBe("background_[blue]");

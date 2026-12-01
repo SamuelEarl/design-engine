@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildCSS, buildRuntimeData } from "./builder.js";
 import { createEngine } from "./engine.js";
+import { firstThatWorks } from "./first-that-works.js";
 import type { StyleObject } from "./types.js";
 import { buildShorthandTable } from "./shorthands.js";
 import { colorModes as appColorModes, dark as appDark, light as appLight, theme as appTheme } from "../templates/styles/theme.js";
@@ -654,6 +655,46 @@ describe("buildCSS", () => {
           },
         })).not.toThrow();
       });
+    });
+  });
+
+  describe("firstThatWorks() values", () => {
+    it("writes one declaration per value in a style, a base style, and a keyframe, in CSS order", () => {
+      const css = buildCSS({
+        theme: { ...theme, keyframes: { grow: { to: { height: firstThatWorks("100dvh", "100vh") } } } },
+        base: { body: { minHeight: firstThatWorks("100dvh", "100vh") } },
+        styles: { page: { minHeight: firstThatWorks("100dvh", "100vh") } },
+      });
+
+      expect(css).toContain(".minHeight_\\[firstThatWorks\\(100dvh\\,_100vh\\)\\]{min-height:100vh;min-height:100dvh}");
+      expect(css).toContain("body{min-height:100vh;min-height:100dvh}");
+      expect(css).toContain("@keyframes grow{to{height:100vh;height:100dvh}}");
+    });
+
+    it("checks every value, and names the bad one", () => {
+      const message = buildError({
+        theme: { ...theme, keyframes: { grow: { to: { height: firstThatWorks("3pxx", "100vh") } } } },
+        base: { body: { minHeight: firstThatWorks("2pxx", "100vh") } },
+        styles: { page: { minHeight: firstThatWorks("100dvh", "1pxx") } },
+      });
+
+      expect(message).toContain("style \"page\": min-height: 1pxx");
+      expect(message).toContain("base selector \"body\": min-height: 2pxx");
+      expect(message).toContain("keyframe \"grow\" at \"to\": height: 3pxx");
+      expect(message).not.toContain("100dvh");
+    });
+
+    it("names the class after a theme token that holds the same call", () => {
+      const tokenTheme = { ...theme, sizes: { ...theme.sizes, screenHeight: firstThatWorks("100dvh", "100vh") } };
+      const css = buildCSS({ theme: tokenTheme, base: {}, styles: { page: { minHeight: tokenTheme.sizes.screenHeight } } });
+
+      expect(css).toContain(".minHeight_size-screenHeight{min-height:100vh;min-height:100dvh}");
+    });
+
+    it("lists the class in the runtime data", () => {
+      const { classNames } = buildRuntimeData({ theme, styles: { page: { minHeight: firstThatWorks("100dvh", "100vh") } } });
+
+      expect(classNames).toEqual(["minHeight_[firstThatWorks(100dvh,_100vh)]"]);
     });
   });
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createAtomicCSS } from "./atomic-css.js";
-import { collectBaseRules, collectKeyframes, serializeBaseRules, serializeKeyframes } from "./engine.js";
+import { collectBaseRules, collectKeyframes, createEngine, serializeBaseRules, serializeKeyframes } from "./engine.js";
+import { firstThatWorks } from "./first-that-works.js";
 import { buildShorthandTable } from "./shorthands.js";
 import { theme } from "../templates/styles/theme.js";
 
@@ -298,8 +299,20 @@ describe("nested value objects", () => {
     expect(() => collectBaseRules({ hr: { margin: { v: sizes[8], h: sizes[0] } } })).toThrow(/margin/);
   });
 
-  it("throw for array values too", () => {
-    expect(() => generateAtomicCSS([{ padding: [sizes[2], sizes[6]] }])).toThrow(/"padding" has an object or array value/);
+  it("throw for an object value, and suggest longhands", () => {
+    expect(() => generateAtomicCSS([{ padding: { v: sizes[2], h: sizes[6] } }])).toThrow(
+      "design-engine: \"padding\" has an object value. Use standard CSS properties with string values, such as paddingBlock and paddingInline instead of { v, h }.",
+    );
+  });
+
+  it("throw for an array value, and point to firstThatWorks() and to longhands", () => {
+    expect(() => generateAtomicCSS([{ padding: [sizes[2], sizes[6]] }])).toThrow(
+      "design-engine: \"padding\" has an array value. For a fallback, use firstThatWorks(), such as minHeight: firstThatWorks(\"100dvh\", \"100vh\"). For a value per side, use longhands, such as paddingBlock and paddingInline.",
+    );
+  });
+
+  it("throw for an array value in base rules too", () => {
+    expect(() => collectBaseRules({ hr: { margin: [sizes[8], sizes[0]] } })).toThrow(/"margin" has an array value/);
   });
 
   it("throw in keyframes and name the property", () => {
@@ -343,5 +356,92 @@ describe("keyframe values", () => {
     const css = generateAtomicCSS([{ margin: "0" }]);
 
     expect(css).toBe(".margin_\\[0\\]{margin:0}");
+  });
+});
+
+describe("firstThatWorks() values", () => {
+  it("make one class with one declaration per value, in CSS order", () => {
+    const css = generateAtomicCSS([{ minHeight: firstThatWorks("100dvh", "100vh") }]);
+
+    expect(css).toBe(".minHeight_\\[firstThatWorks\\(100dvh\\,_100vh\\)\\]{min-height:100vh;min-height:100dvh}");
+  });
+
+  it("keep every fallback, last argument first in the CSS", () => {
+    const css = generateAtomicCSS([{ position: firstThatWorks("sticky", "-webkit-sticky", "fixed") }]);
+
+    expect(css).toContain("{position:fixed;position:-webkit-sticky;position:sticky}");
+  });
+
+  it("name the class with the call, so a comma value and a fallback make different classes", () => {
+    const { walkStyle } = createEngine(theme);
+    const [plain] = walkStyle({ fontFamily: "Inter, Arial" }).rules;
+    const [fallback] = walkStyle({ fontFamily: firstThatWorks("Inter", "Arial") }).rules;
+
+    expect(plain.cls).toBe("fontFamily_[Inter,_Arial]");
+    expect(fallback.cls).toBe("fontFamily_[firstThatWorks(Inter,_Arial)]");
+    expect(fallback.values).toEqual(["Arial", "Inter"]);
+  });
+
+  it("collapse whitespace in each value, as plain values do", () => {
+    const { walkStyle } = createEngine(theme);
+    const [rule] = walkStyle({ minHeight: firstThatWorks("  100dvh ", "100vh\n") }).rules;
+
+    expect(rule.cls).toBe("minHeight_[firstThatWorks(100dvh,_100vh)]");
+    expect(rule.values).toEqual(["100vh", "100dvh"]);
+  });
+
+  it("work under a selector key and an alias", () => {
+    const css = generateAtomicCSS([{ "@md": { "&:hover": { minHeight: firstThatWorks("100dvh", "100vh") } } }]);
+
+    expect(css).toContain(".\\@md__\\&\\:hover__minHeight_\\[firstThatWorks\\(100dvh\\,_100vh\\)\\]:hover{min-height:100vh;min-height:100dvh}");
+  });
+
+  it("take the token name when a theme token holds the same call", () => {
+    const tokenTheme = { ...theme, sizes: { ...theme.sizes, screenHeight: firstThatWorks("100dvh", "100vh") } };
+    const { generateAtomicCSS } = createAtomicCSS(tokenTheme, buildShorthandTable());
+
+    expect(generateAtomicCSS([{ minHeight: tokenTheme.sizes.screenHeight }]))
+      .toBe(".minHeight_size-screenHeight{min-height:100vh;min-height:100dvh}");
+    // The same call written in a style finds the token too, as a plain value does.
+    expect(generateAtomicCSS([{ minHeight: firstThatWorks("100dvh", " 100vh") }]))
+      .toBe(".minHeight_size-screenHeight{min-height:100vh;min-height:100dvh}");
+  });
+
+  it("take the token name from any theme group", () => {
+    const tokenTheme = { ...theme, layout: { header: { position: firstThatWorks("sticky", "fixed") } } };
+    const { walkStyle } = createEngine(tokenTheme);
+
+    expect(walkStyle({ position: tokenTheme.layout.header.position }).rules[0].cls).toBe("position_layout-header-position");
+  });
+
+  it("never match a plain token with the same values", () => {
+    const tokenTheme = { ...theme, sizes: { ...theme.sizes, both: "100dvh, 100vh" } };
+    const { walkStyle } = createEngine(tokenTheme);
+
+    expect(walkStyle({ minHeight: firstThatWorks("100dvh", "100vh") }).rules[0].cls).toBe("minHeight_[firstThatWorks(100dvh,_100vh)]");
+  });
+
+  it("can't be written as text, so a string never shares a class with a call", () => {
+    expect(() => generateAtomicCSS([{ minHeight: "firstThatWorks(100dvh, 100vh)" }])).toThrow(
+      "design-engine: \"minHeight\": A value can't be the text \"firstThatWorks(...)\". Import firstThatWorks from \"@thega/design-engine\" and call it, such as minHeight: firstThatWorks(\"100dvh\", \"100vh\").",
+    );
+  });
+
+  it("can't be set on a custom property, because it accepts any value", () => {
+    expect(() => generateAtomicCSS([{ "--screenHeight": firstThatWorks("100dvh", "100vh") }])).toThrow(
+      "design-engine: \"--screenHeight\": A custom property accepts any value, so the browser always keeps the last declaration and firstThatWorks() has no effect. Use firstThatWorks() with plain values on the property itself instead, such as minHeight: firstThatWorks(\"100dvh\", \"100vh\").",
+    );
+  });
+
+  it("write every declaration in base rules, in CSS order", () => {
+    const css = serializeBaseRules(collectBaseRules({ body: { minHeight: firstThatWorks("100dvh", "100vh"), margin: "0" } }));
+
+    expect(css).toBe("body{min-height:100vh;min-height:100dvh;margin:0}");
+  });
+
+  it("write every declaration in keyframes, in CSS order", () => {
+    const css = serializeKeyframes(collectKeyframes({ grow: { to: { height: firstThatWorks("100dvh", "100vh") } } }));
+
+    expect(css).toBe("@keyframes grow{to{height:100vh;height:100dvh}}");
   });
 });

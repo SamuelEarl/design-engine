@@ -4,6 +4,8 @@ export { createCSS } from "./css.js";
 export type { CSSFunction } from "./css.js";
 export { defineConfig } from "./config.js";
 export type { DesignEngineConfig } from "./config.js";
+export { firstThatWorks } from "./first-that-works.js";
+export type { FirstThatWorks } from "./first-that-works.js";
 export { colorVariables, serializeBoxShadow } from "./utils.js";
 export type { ColorVariables } from "./utils.js";
 export type { EngineTheme } from "./engine.js";

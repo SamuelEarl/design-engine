@@ -263,9 +263,9 @@ describe("one class, one rule", () => {
   // The class-name encoding gives different rules different classes, so only a broken encoder can reach this check.
   // The test passes rules that share a class to show what the build does if that ever happens.
   it("fails when two different rules make the same class", () => {
-    const rule = { cls: "color_red", classSelector: ".color_red", selector: ".color_red", key: "color", property: "color", value: "red", atRules: [], aliases: [], mergeKey: "" };
+    const rule = { cls: "color_red", classSelector: ".color_red", selector: ".color_red", key: "color", property: "color", values: ["red"], atRules: [], aliases: [], mergeKey: "" };
     const { generateAtomicCSS: generateClashing } = createAtomicCSS(theme, buildShorthandTable(), {
-      generateAtomicRules: () => [rule, { ...rule, value: "rgb(255 0 0)" }],
+      generateAtomicRules: () => [rule, { ...rule, values: ["rgb(255 0 0)"] }],
     });
 
     expect(() => generateClashing([])).toThrow(

@@ -78,6 +78,13 @@ describe("error docs links", () => {
     );
   });
 
+  it("links a firstThatWorks() call with one value to Value fallbacks", () => {
+    const error = scanError("import { firstThatWorks } from \"@thega/design-engine\";\ncss({ minHeight: firstThatWorks(\"100dvh\") });");
+    expect(error).toContain(
+      "  See \"Value fallbacks\" in the @thega/design-engine README: https://www.npmjs.com/package/@thega/design-engine#value-fallbacks",
+    );
+  });
+
   it("links the dev check error to The dev check", () => {
     expect(devCheckError()).toContain(
       "  See \"The dev check\" in the @thega/design-engine README: https://www.npmjs.com/package/@thega/design-engine#the-dev-check",

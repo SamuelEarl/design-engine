@@ -172,11 +172,12 @@ function styleProblemErrors(name: string, style: StyleObject, engine: StyleWalke
 
 function styleDeclarations(styles: Record<string, StyleObject>, engine: StyleWalker): Declaration[] {
   return Object.entries(styles).flatMap(([name, style]) =>
-    engine.generateAtomicRules([style]).map(({ property, value, condition }) => ({
+    // A firstThatWorks() rule has one declaration per value, and each is checked.
+    engine.generateAtomicRules([style]).flatMap(({ property, values, condition }) => values.map(value => ({
       property,
       value,
       source: condition ? `style "${name}" (${condition})` : `style "${name}"`,
-    })),
+    }))),
   );
 }
 

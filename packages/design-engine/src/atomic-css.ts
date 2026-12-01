@@ -64,7 +64,7 @@ function isStartingStyle(rule: CSSRule): boolean {
 function serializeRule(rule: CSSRule): string {
   const { classSelector } = rule;
   const selector = isStartingStyle(rule) ? rule.selector.split(classSelector).join(`${classSelector}:not(#\\#)`) : rule.selector;
-  const decl = `${selector}{${rule.property}:${rule.value}}`;
+  const decl = `${selector}{${rule.values.map(value => `${rule.property}:${value}`).join(";")}}`;
   return rule.atRules.reduceRight((inner, atRule) => `${atRule}{${inner}}`, decl);
 }
 
