@@ -25,6 +25,12 @@ export default defineConfig({
   },
   css: {
     transformer: "lightningcss",
+    // The same browsers as build.cssTarget, in Lightning CSS's format, where a version is major << 16. Lightning CSS
+    // processes the CSS for these in dev and build and removes any firstThatWorks() fallback none of them needs.
+    // Keep the two lists the same: the minifier uses only build.cssTarget.
+    lightningcss: {
+      targets: { chrome: 100 << 16, edge: 100 << 16, firefox: 100 << 16, safari: 15 << 16, ios_saf: 15 << 16 },
+    },
   },
   test: {
     environment: "jsdom",
@@ -33,6 +39,9 @@ export default defineConfig({
   },
   build: {
     target: "esnext",
+    // The browsers the CSS supports, iOS and Safari 15 and up. Lightning CSS minifies the CSS for these and removes any
+    // firstThatWorks() fallback that none of them needs. Keep css.lightningcss.targets the same. The JS stays on esnext.
+    cssTarget: ["chrome100", "edge100", "firefox100", "safari15", "ios15"],
     assetsInlineLimit: 0,
   },
 });

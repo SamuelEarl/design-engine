@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cssOrder, firstThatWorks, isFirstThatWorks } from "./first-that-works.js";
+import { cssOrder, firstThatWorks, isFirstThatWorks, usesFallbacks } from "./first-that-works.js";
 
 describe("firstThatWorks()", () => {
   it("keeps the values in the order written, preferred first", () => {
@@ -57,8 +57,70 @@ describe("firstThatWorks()", () => {
     );
   });
 
+  it("throws for env() in any value but the last, as for var()", () => {
+    expect(() => firstThatWorks("env(safe-area-inset-top)", "20px")).toThrow(
+      "design-engine: firstThatWorks() value 1 is env(safe-area-inset-top), and only the last value can use env(). A browser accepts any value with env() in it without checking it, so the values after it are never used. Write the values before the last without env(), such as firstThatWorks(\"100dvh\", \"100vh\").",
+    );
+    expect(() => firstThatWorks("max(1rem, ENV(safe-area-inset-left))", "1rem")).toThrow(
+      "value 1 is max(1rem, ENV(safe-area-inset-left)), and only the last value can use env()",
+    );
+  });
+
+  it("allows env() in the last value, and a name that only ends in env", () => {
+    expect(firstThatWorks("20px", "env(safe-area-inset-top)").values).toHaveLength(2);
+    expect(firstThatWorks("--my-env(1)", "1rem").values).toHaveLength(2);
+  });
+
+  it("throws for attr() and if() in any value but the last, which the browser also reads without checking", () => {
+    expect(() => firstThatWorks("attr(data-size type(<length>))", "1rem")).toThrow(
+      "design-engine: firstThatWorks() value 1 is attr(data-size type(<length>)), and only the last value can use attr(). A browser accepts any value with attr() in it without checking it",
+    );
+    expect(() => firstThatWorks("if(media(width >= 600px): 2rem; else: 1rem)", "1rem")).toThrow(
+      "value 1 is if(media(width >= 600px): 2rem; else: 1rem), and only the last value can use if()",
+    );
+    expect(firstThatWorks("1rem", "attr(data-size type(<length>))").values).toHaveLength(2);
+    expect(firstThatWorks("--motif(1)", "--my-attr(1)", "1rem").values).toHaveLength(3);
+  });
+
   it("allows var() in the last value, the fallback used when nothing before it works", () => {
     expect(firstThatWorks("100dvh", "var(--screenHeight)").values).toEqual(["100dvh", "var(--screenHeight)"]);
     expect(firstThatWorks("100dvh", "--var-name", "100vh").values).toHaveLength(3);
+  });
+});
+
+describe("a firstThatWorks() value in a string", () => {
+  const message = "design-engine: firstThatWorks(100dvh, 100vh) can't go inside a string, such as `calc(${sizes.screenHeight} - 4rem)`, because it holds more than one value. Write the whole value in each argument instead, such as firstThatWorks(\"calc(100dvh - 4rem)\", \"calc(100vh - 4rem)\").";
+
+  it("throws in a template string and in string concatenation, instead of writing [object Object]", () => {
+    const fallback = firstThatWorks("100dvh", "100vh");
+
+    expect(() => `calc(${String(fallback)} - 4rem)`).toThrow(message);
+    expect(() => `calc(${fallback as unknown as string} - 4rem)`).toThrow(message);
+    expect(() => "calc(" + (fallback as unknown as string)).toThrow(message);
+  });
+
+  it("still reads as JSON and as its values, which don't hold the string conversion", () => {
+    const fallback = firstThatWorks("100dvh", "100vh");
+
+    expect(JSON.stringify(fallback)).toBe("{\"values\":[\"100dvh\",\"100vh\"]}");
+    expect(Object.keys(fallback)).toEqual(["values"]);
+  });
+});
+
+describe("usesFallbacks()", () => {
+  it("finds a fallback at any depth, in objects and arrays", () => {
+    expect(usesFallbacks({ card: { "@md": { minHeight: firstThatWorks("100dvh", "100vh") } } })).toBe(true);
+    expect(usesFallbacks([{}, { body: { minHeight: firstThatWorks("100dvh", "100vh") } }])).toBe(true);
+  });
+
+  it("is false when there is no fallback", () => {
+    expect(usesFallbacks({ card: { minHeight: "100vh", "@md": { padding: "1rem" } } })).toBe(false);
+    expect(usesFallbacks([undefined, null, "100vh"])).toBe(false);
+  });
+
+  it("stops at an object it has already seen", () => {
+    const style: Record<string, unknown> = { padding: "1rem" };
+    style.self = style;
+    expect(usesFallbacks(style)).toBe(false);
   });
 });

@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import type { ResolvedConfig, UserConfig } from "vite";
+import { createLogger, resolveConfig } from "vite";
+import type { Plugin, ResolvedConfig, UserConfig } from "vite";
 import { designEnginePlugin } from "./vite-plugin.js";
 
 // These tests build small apps in a temp folder with the real file system, so they check which files the plugin
@@ -54,14 +55,19 @@ function fakeConfig(root: string) {
     { find: "@thega/design-engine", replacement: packageIndex },
     { find: "@", replacement: resolve(root, "src") },
   ];
-  return { command: "build", mode: "production", root, resolve: { alias }, logger: { error: vi.fn() } };
+  // build and css are the CSS setup Vite resolves for an app with a real cssTarget and PostCSS.
+  const build = { cssMinify: "lightningcss", cssTarget: ["chrome100", "safari15"] };
+  const css = { transformer: "postcss" };
+  return { command: "build", mode: "production", root, build, css, resolve: { alias }, logger: { error: vi.fn(), warn: vi.fn() } };
 }
 
-// Runs the plugin's hooks in the order Vite calls them in pnpm build.
+// Runs the plugin's hooks in the order Vite calls them in pnpm build, for the client environment.
 async function build(root: string): Promise<void> {
   const plugin = designEnginePlugin();
-  await (plugin.configResolved as (config: ResolvedConfig) => Promise<void>)(fakeConfig(root) as unknown as ResolvedConfig);
-  await (plugin.buildStart as () => Promise<void>)();
+  const config = fakeConfig(root);
+  await (plugin.configResolved as (config: ResolvedConfig) => Promise<void>)(config as unknown as ResolvedConfig);
+  const context = { environment: { config: { consumer: "client", build: config.build } } };
+  await (plugin.buildStart as (this: unknown) => Promise<void>).call(context);
 }
 
 describe("designEnginePlugin's Vite config", () => {
@@ -70,12 +76,69 @@ describe("designEnginePlugin's Vite config", () => {
   it("keeps the package out of pre-bundling and bundles it in SSR", () => {
     const plugin = designEnginePlugin();
 
-    const config = (plugin.config as () => UserConfig)();
+    const config = configHook(plugin)({});
 
     expect(config.optimizeDeps?.exclude).toContain("@thega/design-engine");
     expect(config.ssr?.noExternal).toContain("@thega/design-engine");
   });
+
+  // The plugin reads css.lightningcss.targets in its config hook, before Vite fills in its default. Its hook runs after
+  // the other plugins' hooks, so it also sees targets that another plugin sets.
+  describe("the removed fallbacks warning, with Vite's own config resolution", () => {
+    const setsTargets: Plugin = {
+      name: "sets-targets",
+      config: () => ({ css: { lightningcss: { targets: { safari: 15 << 16 } } } }),
+    };
+
+    // Resolves the app's config with Vite, as pnpm build does, then runs buildStart for the client environment.
+    async function resolveAndBuild(root: string, plugins: Plugin[]): Promise<ReturnType<typeof vi.fn>> {
+      const warn = vi.fn();
+      const customLogger = { ...createLogger("silent"), warn };
+      const config = await resolveConfig({
+        root,
+        configFile: false,
+        customLogger,
+        plugins,
+        resolve: { alias: fakeConfig(root).resolve.alias },
+        css: { transformer: "lightningcss" },
+        build: { cssTarget: ["chrome100", "safari15"] },
+      }, "build");
+      const plugin = config.plugins.find((p) => p.name === "design-engine")!;
+      const context = { environment: { config: { consumer: "client", build: config.build } } };
+      await (plugin.buildStart as (this: unknown) => Promise<void>).call(context);
+      return warn;
+    }
+
+    function fallbackApp(): string {
+      return createApp({
+        ...engineFiles("src/design-engine"),
+        "src/App.tsx": [
+          "import { firstThatWorks } from \"@thega/design-engine\";",
+          "import { css } from \"@/design-engine\";",
+          "export const a = css({ minHeight: firstThatWorks(\"100dvh\", \"100vh\") });",
+          "",
+        ].join("\n"),
+      });
+    }
+
+    it("warns when nothing sets css.lightningcss.targets", async () => {
+      const warn = await resolveAndBuild(fallbackApp(), [designEnginePlugin()]);
+
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("css.lightningcss.targets isn't set"));
+    });
+
+    it("doesn't warn when a plugin listed after it sets css.lightningcss.targets", async () => {
+      const warn = await resolveAndBuild(fallbackApp(), [designEnginePlugin(), setsTargets]);
+
+      expect(warn).not.toHaveBeenCalled();
+    });
+  });
 });
+
+// The plugin's config hook, which is an object with a handler so it can run after the other plugins' hooks.
+function configHook(plugin: Plugin): (config: UserConfig) => UserConfig {
+  return (plugin.config as unknown as { handler: (config: UserConfig) => UserConfig }).handler;
+}
 
 describe("designEnginePlugin's engine folder", () => {
   it("uses src/design-engine when the app has no design-engine.config.ts", async () => {

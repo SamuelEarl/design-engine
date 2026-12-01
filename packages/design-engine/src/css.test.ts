@@ -297,6 +297,12 @@ describe("css() dev check", () => {
     ].join("\n"));
   });
 
+  it("shows a firstThatWorks() value as its call in the error", () => {
+    expect(() => checked({ minHeight: firstThatWorks("100dvh", "100vh") })).toThrow(
+      "  css({\"minHeight\":\"firstThatWorks(100dvh, 100vh)\"})",
+    );
+  });
+
   it("checks only the classes left after the merge", () => {
     expect(checked({ width: "37%" }, { width: "10px" })).toBe("width_[10px]");
   });

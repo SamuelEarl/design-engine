@@ -6,6 +6,7 @@ import { classNames, shorthands } from "virtual:design-engine";
 import { missingClassEvent } from "./dev-events.js";
 import type { MissingClassData } from "./dev-events.js";
 import { docsLinks, seeDocs } from "./docs-links.js";
+import { describeValue, isFirstThatWorks } from "./first-that-works.js";
 import { createEngine } from "./engine.js";
 import type { CSSRule, EngineTheme, ShorthandTable } from "./engine.js";
 import type { ClassNames, StyleObject, StyleObjectFor } from "./types.js";
@@ -67,7 +68,10 @@ export function createCSSFunction({ theme, shorthands, classNames }: CSSFunction
     // false, so it drops this branch and the error text.
     const missing = import.meta.env.DEV && classNames && classes.find(cls => !classNames.has(cls));
     if (missing) {
-      const call = args.map(arg => (arg ? JSON.stringify(arg) : String(arg))).join(", ");
+      // A fallback shows as its call, such as "firstThatWorks(100dvh, 100vh)". JSON.stringify alone would show it as
+      // {"values":[...]}.
+      const readable = (_key: string, value: unknown) => (isFirstThatWorks(value) ? describeValue(value) : value);
+      const call = args.map(arg => (arg ? JSON.stringify(arg, readable) : String(arg))).join(", ");
       const message = [
         `design-engine: class "${missing}" has no rule in the generated stylesheet.`,
         `  css(${call})`,

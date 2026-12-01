@@ -16,12 +16,13 @@ export type FirstThatWorks = {
   readonly values: readonly [string, string, ...string[]];
 };
 
-// A var() call anywhere in a value. CSS function names ignore case, so VAR( counts too.
-const usesVar = /(?<![\w-])var\(/i;
+// A call anywhere in a value of a function the browser substitutes only when it reads the value, with the function's
+// name in group 1: var(), env(), attr() and if(). CSS function names ignore case, so VAR( counts too.
+const usesVar = /(?<![\w-])(var|env|attr|if)\(/i;
 
 // How a value reads in an error message: a fallback as its call, anything else as String() gives it.
-function describeValue(value: unknown): string {
-  return isFirstThatWorks(value) ? callText(value.values) : String(value);
+export function describeValue(value: unknown): string {
+  return isFirstThatWorks(value) ? `firstThatWorks(${value.values.join(", ")})` : String(value);
 }
 
 // Returns a value with fallbacks, the preferred value first, such as firstThatWorks("100dvh", "100vh").
@@ -37,16 +38,32 @@ export function firstThatWorks(...values: [string, string, ...string[]]): FirstT
       `design-engine: firstThatWorks() takes string values only, and value ${index + 1} is ${describeValue(values[index])}. Write each value as a string, such as "100vh".`,
     );
   }
-  // A browser can't check a value with var() in it until the variable is read, so it keeps that declaration and drops
-  // the ones before it in the CSS: the fallbacks, which come after it in the call. Only the last value, which has no
-  // fallbacks, can use var().
+  // A browser can't check a value with var(), env(), attr() or if() in it until it reads the value, so it keeps that
+  // declaration and drops the ones before it in the CSS: the fallbacks, which come after it in the call. Only the last
+  // value, which has no fallbacks, can use these functions.
   const varIndex = values.slice(0, -1).findIndex(value => usesVar.test(value));
   if (varIndex !== -1) {
+    const name = `${values[varIndex].match(usesVar)![1].toLowerCase()}()`;
     throw new Error(
-      `design-engine: firstThatWorks() value ${varIndex + 1} is ${values[varIndex]}, and only the last value can use var(). A browser accepts any value with var() in it without checking it, so the values after it are never used. Write the values before the last without var(), such as firstThatWorks(\"100dvh\", \"100vh\").`,
+      `design-engine: firstThatWorks() value ${varIndex + 1} is ${values[varIndex]}, and only the last value can use ${name}. A browser accepts any value with ${name} in it without checking it, so the values after it are never used. Write the values before the last without ${name}, such as firstThatWorks(\"100dvh\", \"100vh\").`,
     );
   }
-  return Object.freeze({ [brand]: true, values: Object.freeze([...values]) }) as unknown as FirstThatWorks;
+  const fallback = { [brand]: true, values: Object.freeze([...values]) };
+  // A template string such as `calc(${sizes.screenHeight} - 4rem)` would otherwise read a theme token that holds a
+  // fallback as "[object Object]", which the build can't tell from a real value. The conversion isn't enumerable, so
+  // JSON.stringify() and Object.values() still see only the values.
+  Object.defineProperty(fallback, Symbol.toPrimitive, {
+    value: () => {
+      throw new Error(`design-engine: ${inStringMessage(fallback as unknown as FirstThatWorks)}`);
+    },
+  });
+  return Object.freeze(fallback) as unknown as FirstThatWorks;
+}
+
+// Why a fallback can't go inside a string. The scanner reports it for a template string it evaluates, and a fallback
+// throws it when code running in the app converts it to a string.
+export function inStringMessage(fallback: FirstThatWorks): string {
+  return `${describeValue(fallback)} can't go inside a string, such as \`calc(\${sizes.screenHeight} - 4rem)\`, because it holds more than one value. Write the whole value in each argument instead, such as firstThatWorks("calc(100dvh - 4rem)", "calc(100vh - 4rem)").`;
 }
 
 // Whether a value was made by firstThatWorks(), in this copy of the module or another one.
@@ -59,8 +76,20 @@ export function cssOrder(values: readonly string[]): string[] {
   return [...values].reverse();
 }
 
-// The call as written, such as "firstThatWorks(100dvh, 100vh)". The class name holds it, so a fallback never shares a
-// class with a plain value such as "Inter, Arial".
+// The call as the class name holds it, such as "firstThatWorks(100dvh, 100vh)", so a fallback never shares a class with
+// a plain value such as "Inter, Arial". Each "\" in a value becomes "\\" and then each "," becomes "\,", so the
+// only bare commas separate the values. firstThatWorks("Inter, Arial", "serif") reads as
+// "firstThatWorks(Inter\, Arial, serif)" and firstThatWorks("Inter", "Arial, serif") as
+// "firstThatWorks(Inter, Arial\, serif)", and the two get different classes.
 export function callText(values: readonly string[]): string {
-  return `firstThatWorks(${values.join(", ")})`;
+  return `firstThatWorks(${values.map(value => value.replace(/[\\,]/g, char => `\\${char}`)).join(", ")})`;
+}
+
+// Whether a firstThatWorks() value appears anywhere in a value, such as the style objects of a build. The plugin uses
+// it to warn when Vite's CSS minifier would remove the fallbacks.
+export function usesFallbacks(value: unknown, seen = new Set<object>()): boolean {
+  if (isFirstThatWorks(value)) return true;
+  if (typeof value !== "object" || value === null || seen.has(value)) return false;
+  seen.add(value);
+  return Object.values(value).some(child => usesFallbacks(child, seen));
 }

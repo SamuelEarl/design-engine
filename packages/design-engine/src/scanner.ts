@@ -1,6 +1,6 @@
 import ts from "typescript";
 import { docsLinks, seeDocs } from "./docs-links.js";
-import { firstThatWorks } from "./first-that-works.js";
+import { firstThatWorks, inStringMessage, isFirstThatWorks } from "./first-that-works.js";
 import type { StyleObject } from "./types.js";
 
 export type ScanInput = {
@@ -191,6 +191,9 @@ export function scanFile({ source, file, modules, resolveImport, themeFile }: Sc
       const values = evaluate(span.expression);
       const unresolved = values.find(isUnresolved);
       if (unresolved) return [unresolved];
+      // A fallback holds several values, so it can't be part of one string.
+      const fallback = values.find(isFirstThatWorks);
+      if (fallback) return [report("fix this template string", node, inStringMessage(fallback), seeDocs(docsLinks.valueFallbacks))];
       results = results.flatMap((prefix) => values.map((value) => `${prefix}${value}${span.literal.text}`));
     }
     return results;

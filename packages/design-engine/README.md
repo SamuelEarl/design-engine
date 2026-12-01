@@ -833,6 +833,7 @@ The engine writes one class with one declaration per value. The CSS lists the va
 - **A custom property can't take it.** A `--` property accepts any value, so the browser always keeps the last declaration, and the build fails. Use `firstThatWorks()` with plain values on the property itself instead, such as `minHeight: firstThatWorks("100dvh", "100vh")`.
 - **Only the last value can use `var()`**, and so only the last value can be a color token. See [Fallbacks and `var()`](#fallbacks-and-var) and [Fallbacks and color tokens](#fallbacks-and-color-tokens).
 - **An array is an error**, such as `padding: ["1rem", "2rem"]`. For a fallback, use `firstThatWorks()`. For a value per side, use longhands, such as `paddingBlock` and `paddingInline`.
+- **It can't go inside a string.** A fallback holds more than one value, so `` `calc(${sizes.screenHeight} - 4rem)` `` fails the build when `sizes.screenHeight` is a `firstThatWorks()` token. Write the whole value in each argument instead: `firstThatWorks("calc(100dvh - 4rem)", "calc(100vh - 4rem)")`.
 
 A fallback can be a theme token. Then the class uses the token's name:
 
@@ -859,7 +860,7 @@ A `firstThatWorks()` call with the same values also finds the token. A plain str
 
 ### Fallbacks and `var()`
 
-Only the last value of a `firstThatWorks()` call can use `var()`. A value before it fails the build:
+Only the last value of a `firstThatWorks()` call can use `var()`, `env()`, `attr()` or `if()`. A value before it fails the build:
 
 ```ts
 minHeight: firstThatWorks("var(--screenHeight)", "100vh") // ✗ fails the build
@@ -873,7 +874,9 @@ This is how the browser reads custom properties, not a rule of the engine. That 
 
 A fallback works because the browser drops a declaration it can't read, such as `min-height: 100dvh` in a browser without `dvh`, and keeps the one before it. But the browser can't check a value with `var()` in it until it reads the variable, so it always keeps that declaration and drops `100vh`. If `--screenHeight` then holds a value the browser doesn't support, `min-height` gets its initial value instead of `100vh`. The fallback never applies.
 
-The last value can use `var()`, because it is the final fallback and has nothing after it to lose:
+`env()`, `attr()` and `if()` fail for the same reason: the browser can't check `env(safe-area-inset-top)`, `attr(data-size type(<length>))` or `if(media(width >= 600px): 2rem; else: 1rem)` until it reads the value, so it never falls back from it.
+
+The last value can use any of these functions, because it is the final fallback and has nothing after it to lose:
 
 ```ts
 minHeight: firstThatWorks("100dvh", "var(--screenHeight)") // ✓
@@ -943,6 +946,44 @@ Each color token is a `var()` value, and only the last value can use `var()`. Se
   ```
 
   These don't change in dark mode either. For a color that should follow the mode, add a token to `light` and `dark` with a value that every browser you support can read.
+
+### Production builds
+
+The engine writes every declaration of a fallback to `generated.css`. [Lightning CSS](https://lightningcss.dev/) then removes a fallback that none of your target browsers needs. It can run twice, and each run reads its browsers from a different setting in `vite.config.ts`:
+
+| Step | When it runs | Its browsers |
+| --- | --- | --- |
+| Processing | `pnpm dev` and `pnpm build`, when `css.transformer` is `"lightningcss"` | `css.lightningcss.targets`. When you don't set them, Vite uses its own default browsers, which read most fallback values, so most fallbacks are removed. |
+| Minifying | `pnpm build`, with the default `build.cssMinify` | `build.cssTarget`. It defaults to `build.target`, and `"esnext"` means no browsers, so every fallback is removed. The minifier ignores `css.lightningcss.targets`. |
+
+A fallback reaches the browser only when neither step removes it. For example, `minHeight: firstThatWorks("100dvh", "100vh")` minified for these `build.cssTarget` values:
+
+| `build.cssTarget` | In the built CSS |
+| --- | --- |
+| `["chrome111", "safari16.4"]`: every target reads `dvh` | `min-height: 100dvh` |
+| `["chrome100", "safari15"]`: Chrome 100 doesn't | `min-height: 100vh; min-height: 100dvh` |
+| `"esnext"`: no targets | `min-height: 100dvh` |
+
+So set `build.cssTarget` to the browsers you support, and, when `css.transformer` is `"lightningcss"`, set `css.lightningcss.targets` to the same browsers. Keep the two lists the same. Lightning CSS writes a version as `major << 16`. Set `cssTarget` on its own to keep `esnext` for the JavaScript:
+
+```ts
+// vite.config.ts
+css: {
+  transformer: "lightningcss",
+  lightningcss: {
+    targets: { chrome: 100 << 16, edge: 100 << 16, firefox: 100 << 16, safari: 15 << 16, ios_saf: 15 << 16 },
+  },
+},
+build: {
+  target: "esnext",
+  cssTarget: ["chrome100", "edge100", "firefox100", "safari15", "ios15"],
+},
+```
+
+`pnpm build` warns when a style uses `firstThatWorks()` and either step has no browsers of your own: `build.cssTarget` has none, or `css.transformer` is `"lightningcss"` without `css.lightningcss.targets`.
+
+- **A fallback for a font is always removed**, such as `fontFamily: firstThatWorks("Inter", "Arial")`, because every browser reads any font name. Put the fonts in one value instead: `fontFamily: "Inter, Arial"`.
+- **`build.cssMinify: "esbuild"` keeps every declaration** when it minifies. The minifying step then doesn't remove fallbacks, with any targets, and neither does `cssMinify: false`. The processing step still does, when `css.transformer` is `"lightningcss"`.
 
 ## Editing `atRuleAliases`
 

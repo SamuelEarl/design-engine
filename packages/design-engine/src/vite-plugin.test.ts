@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { runnerImport, type ResolvedConfig, type ViteDevServer } from "vite";
+import { runnerImport, type ResolvedConfig, type UserConfig, type ViteDevServer } from "vite";
 import { resolve } from "node:path";
 import { readFileSync, writeFileSync } from "node:fs";
 import { buildShorthandTable } from "./shorthands.js";
@@ -43,7 +43,18 @@ function scanFixture(name: string): Parameters<typeof designEnginePlugin>[0] {
 
 type WsHandler = (data: unknown, client: { send: (payload: unknown) => void }) => void;
 
-function fakeConfig(command: "serve" | "build", mode: string) {
+type FakeBuild = { cssMinify: boolean | "lightningcss" | "esbuild"; cssTarget: string | string[] | false };
+type FakeCSS = { transformer: "postcss" | "lightningcss"; lightningcss?: { targets?: Record<string, number> } };
+
+// build and css hold the settings that decide whether Lightning CSS keeps the fallbacks. Vite's defaults minify with
+// Lightning CSS for the browsers in build.target, which these tests set to a real list unless they check the fallback
+// warning. css is also what the tests pass to the config hook as the app's own config.
+function fakeConfig(
+  command: "serve" | "build",
+  mode: string,
+  build: FakeBuild = { cssMinify: "lightningcss", cssTarget: ["chrome100", "safari15"] },
+  css: FakeCSS = { transformer: "postcss" },
+) {
   // The aliases in the array form Vite resolves them to. The package alias stands in for the workspace link, and
   // "@/design-engine" points at the templates, as the fixture app's folder.
   const alias = [
@@ -51,7 +62,7 @@ function fakeConfig(command: "serve" | "build", mode: string) {
     { find: "@/design-engine", replacement: templates },
     { find: "@", replacement: resolve(root, "src") },
   ];
-  return { command, mode, root, resolve: { alias }, logger: { error: vi.fn() } };
+  return { command, mode, root, build, css, resolve: { alias }, logger: { error: vi.fn(), warn: vi.fn() } };
 }
 
 function fakeServer() {
@@ -70,6 +81,21 @@ function fakeServer() {
   };
 }
 
+// Calls buildStart as Vite does, for one environment of the build. Its build options are the config's.
+function buildStart(
+  plugin: ReturnType<typeof designEnginePlugin>,
+  config: ReturnType<typeof fakeConfig>,
+  consumer: "client" | "server" = "client",
+): Promise<void> {
+  const context = { environment: { config: { consumer, build: config.build } } };
+  return (plugin.buildStart as (this: unknown) => Promise<void>).call(context);
+}
+
+// The plugin's config hook, which is an object with a handler so it can run after the other plugins' hooks.
+function configHook(plugin: ReturnType<typeof designEnginePlugin>): (config: UserConfig) => void {
+  return (plugin.config as { handler: (config: UserConfig) => void }).handler;
+}
+
 // Runs the plugin's hooks in the order Vite calls them.
 async function startPlugin(
   config: ReturnType<typeof fakeConfig>,
@@ -77,9 +103,10 @@ async function startPlugin(
   options: Parameters<typeof designEnginePlugin>[0] = { styleModulesGlob: badModulesGlob },
 ): Promise<ReturnType<typeof designEnginePlugin>> {
   const plugin = designEnginePlugin(options);
+  configHook(plugin)({ css: config.css } as UserConfig);
   await (plugin.configResolved as (config: ResolvedConfig) => Promise<void>)(config as unknown as ResolvedConfig);
   if (server) (plugin.configureServer as (server: ViteDevServer) => void)(server as unknown as ViteDevServer);
-  await (plugin.buildStart as () => Promise<void>)();
+  await buildStart(plugin, config);
   return plugin;
 }
 
@@ -338,10 +365,9 @@ describe("designEnginePlugin", () => {
 
     it("waits for the build that is running", async () => {
       const plugin = designEnginePlugin(defaultGlob);
-      await (plugin.configResolved as (config: ResolvedConfig) => Promise<void>)(
-        fakeConfig("serve", "test") as unknown as ResolvedConfig,
-      );
-      const build = (plugin.buildStart as () => Promise<void>)();
+      const config = fakeConfig("serve", "test");
+      await (plugin.configResolved as (config: ResolvedConfig) => Promise<void>)(config as unknown as ResolvedConfig);
+      const build = buildStart(plugin, config);
 
       const { classNames } = await loadRuntimeModule(plugin);
 
@@ -459,6 +485,102 @@ describe("designEnginePlugin", () => {
       const darkRule = generatedCSS().match(/\[data-theme="dark"\]\{[^}]*\}/)?.[0];
       expect(darkRule).toContain("color-scheme:dark");
       expect(darkRule).toContain(`--colors-canvasBackgroundColor:${dark.canvasBackgroundColor}`);
+    });
+  });
+
+  // Lightning CSS keeps a fallback only when a browser in its list needs it. It can run twice: css.transformer
+  // "lightningcss" processes the CSS for css.lightningcss.targets, which Vite fills with its own default browsers when
+  // the app doesn't set them, and the minifier uses build.cssTarget, where "esnext" means no browsers.
+  describe("the removed fallbacks warning", () => {
+    const fallback = scanFixture("fallback.fixture.tsx");
+    const esnext: FakeBuild = { cssMinify: "lightningcss", cssTarget: "esnext" };
+    const transformer: FakeCSS = { transformer: "lightningcss" };
+    const transformerWithTargets: FakeCSS = { transformer: "lightningcss", lightningcss: { targets: { safari: 15 << 16 } } };
+    const header = "design-engine: this build removes firstThatWorks() fallbacks from the CSS.";
+    const transformerReason = "  - css.transformer is \"lightningcss\" and css.lightningcss.targets isn't set, so Lightning CSS processes "
+      + "the CSS for Vite's default browsers and removes every fallback they don't need.";
+    const minifierReason = "  - build.cssTarget has no browser targets, so Vite's CSS minifier removes every fallback.";
+    const footer = [
+      "  Set build.cssTarget in vite.config.ts to the browsers you support, such as [\"chrome100\", \"edge100\", \"firefox100\", \"safari15\", \"ios15\"],",
+      "  and css.lightningcss.targets to the same browsers when css.transformer is \"lightningcss\".",
+      "  See \"Production builds\" in the @thega/design-engine README: https://www.npmjs.com/package/@thega/design-engine#production-builds",
+    ];
+
+    it("warns in pnpm build when a fallback is used and cssTarget is esnext", async () => {
+      const config = fakeConfig("build", "production", esnext);
+      await startPlugin(config, undefined, fallback);
+
+      expect(config.logger.warn).toHaveBeenCalledOnce();
+      expect(config.logger.warn).toHaveBeenCalledWith([header, minifierReason, ...footer].join("\n"));
+    });
+
+    it("warns when css.transformer is lightningcss and the app doesn't set css.lightningcss.targets", async () => {
+      const config = fakeConfig("build", "production", undefined, transformer);
+      await startPlugin(config, undefined, fallback);
+
+      expect(config.logger.warn).toHaveBeenCalledOnce();
+      expect(config.logger.warn).toHaveBeenCalledWith([header, transformerReason, ...footer].join("\n"));
+    });
+
+    it("lists both reasons in one warning when both steps remove the fallbacks", async () => {
+      const config = fakeConfig("build", "production", esnext, transformer);
+      await startPlugin(config, undefined, fallback);
+
+      expect(config.logger.warn).toHaveBeenCalledOnce();
+      expect(config.logger.warn).toHaveBeenCalledWith([header, transformerReason, minifierReason, ...footer].join("\n"));
+    });
+
+    it("warns when cssMinify is true, which Vite resolves to Lightning CSS", async () => {
+      const config = fakeConfig("build", "production", { cssMinify: true, cssTarget: ["esnext"] });
+      await startPlugin(config, undefined, fallback);
+
+      expect(config.logger.warn).toHaveBeenCalledOnce();
+    });
+
+    // `vite build --watch` runs buildStart again on every rebuild.
+    it("warns once when buildStart runs again", async () => {
+      const config = fakeConfig("build", "production", esnext);
+      const plugin = await startPlugin(config, undefined, fallback);
+      await buildStart(plugin, config);
+
+      expect(config.logger.warn).toHaveBeenCalledOnce();
+    });
+
+    // Vite loads vite.config.ts once per environment, so the SSR build has its own copy of the plugin.
+    it("doesn't warn from the SSR build, whose CSS doesn't reach the browser", async () => {
+      const config = fakeConfig("build", "production", esnext, transformer);
+      const plugin = designEnginePlugin(fallback);
+      configHook(plugin)({ css: config.css } as UserConfig);
+      await (plugin.configResolved as (config: ResolvedConfig) => Promise<void>)(config as unknown as ResolvedConfig);
+      await buildStart(plugin, config, "server");
+
+      expect(config.logger.warn).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["cssTarget lists browsers", { cssMinify: "lightningcss" as const, cssTarget: ["esnext", "safari15"] }, undefined],
+      ["cssMinify is esbuild", { cssMinify: "esbuild" as const, cssTarget: "esnext" }, undefined],
+      ["the CSS isn't minified", { cssMinify: false, cssTarget: "esnext" }, undefined],
+      ["the app sets both lists", undefined, transformerWithTargets],
+    ])("doesn't warn when %s", async (_name, build, css) => {
+      const config = fakeConfig("build", "production", build, css);
+      await startPlugin(config, undefined, fallback);
+
+      expect(config.logger.warn).not.toHaveBeenCalled();
+    });
+
+    it("doesn't warn when nothing uses firstThatWorks()", async () => {
+      const config = fakeConfig("build", "production", esnext, transformer);
+      await startPlugin(config, undefined, scanFixture("theme-import.fixture.tsx"));
+
+      expect(config.logger.warn).not.toHaveBeenCalled();
+    });
+
+    it("doesn't warn in pnpm dev", async () => {
+      const config = fakeConfig("serve", "development", esnext, transformer);
+      await startPlugin(config, fakeServer(), fallback);
+
+      expect(config.logger.warn).not.toHaveBeenCalled();
     });
   });
 });

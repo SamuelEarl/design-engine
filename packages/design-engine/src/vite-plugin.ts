@@ -5,6 +5,8 @@ import type { ErrorPayload, Plugin, ResolvedConfig, ViteDevServer } from "vite";
 import { buildCSS, buildRuntimeData } from "./builder.js";
 import type { BuildInput, RuntimeData } from "./builder.js";
 import { configFileName, defaultDesignEngineDirectory } from "./config.js";
+import { docsLinks, seeDocs } from "./docs-links.js";
+import { usesFallbacks } from "./first-that-works.js";
 import type { DesignEngineConfig } from "./config.js";
 import { isConditionKey } from "./engine.js";
 import { scanFile } from "./scanner.js";
@@ -299,6 +301,43 @@ export type DesignEngineOptions = {
   sourceExclude?: string[];
 };
 
+// Whether Vite's CSS minifier would remove every firstThatWorks() fallback in a build. The default minifier, Lightning
+// CSS, keeps a fallback only when a browser in build.cssTarget needs it. Vite gives it no browsers when every
+// cssTarget entry is "esnext", so it keeps only the last declaration of each property. cssMinify true means Lightning
+// CSS, and esbuild keeps every declaration.
+function minifierRemovesFallbacks({ cssMinify, cssTarget }: ResolvedConfig["build"]): boolean {
+  if (cssMinify !== true && cssMinify !== "lightningcss") return false;
+  return !cssTarget || [cssTarget].flat().every((target) => target === "esnext");
+}
+
+// The warning for a build whose CSS loses its firstThatWorks() fallbacks, or undefined when it keeps them. Lightning
+// CSS can run twice, and each run has its own browser list:
+// - css.transformer "lightningcss" processes the CSS in dev and build for css.lightningcss.targets. When the app
+//   doesn't set them, Vite uses its own default browsers, which already support most fallback values.
+// - The minifier uses build.cssTarget and ignores css.lightningcss.targets.
+function removedFallbacksWarning(
+  build: ResolvedConfig["build"],
+  css: ResolvedConfig["css"],
+  setsTransformTargets: boolean,
+): string | undefined {
+  const reasons: string[] = [];
+  if (css.transformer === "lightningcss" && !setsTransformTargets) {
+    reasons.push("css.transformer is \"lightningcss\" and css.lightningcss.targets isn't set, so Lightning CSS processes "
+      + "the CSS for Vite's default browsers and removes every fallback they don't need.");
+  }
+  if (minifierRemovesFallbacks(build)) {
+    reasons.push("build.cssTarget has no browser targets, so Vite's CSS minifier removes every fallback.");
+  }
+  if (reasons.length === 0) return undefined;
+  return [
+    "design-engine: this build removes firstThatWorks() fallbacks from the CSS.",
+    ...reasons.map((reason) => `  - ${reason}`),
+    "  Set build.cssTarget in vite.config.ts to the browsers you support, such as [\"chrome100\", \"edge100\", \"firefox100\", \"safari15\", \"ios15\"],",
+    "  and css.lightningcss.targets to the same browsers when css.transformer is \"lightningcss\".",
+    `  ${seeDocs(docsLinks.productionBuilds)}`,
+  ].join("\n");
+}
+
 export function designEnginePlugin({
   styleModulesGlob,
   sourceGlob = "src/**/*.{ts,tsx}",
@@ -323,6 +362,13 @@ export function designEnginePlugin({
   // True after hotUpdate held back Vite's update because a rebuild failed. The browser then has older code than
   // the files on disk, so the save that fixes the build reloads the page.
   let heldBackUpdate = false;
+  // Whether the app's vite.config.ts, or another plugin, sets css.lightningcss.targets. Vite fills in its own default
+  // once the config is resolved, so the config hook reads it before that.
+  let setsTransformTargets = false;
+  // True when the last pnpm build's styles use firstThatWorks(). Dev doesn't check.
+  let buildUsesFallbacks = false;
+  // True once the build warned that the fallbacks are removed. `vite build --watch` runs buildStart on every rebuild.
+  let warnedRemovedFallbacks = false;
 
   function isStyleModule(file: RootPath): boolean {
     return styleModulesGlobs.some((glob) => matchesGlob(file, glob));
@@ -355,6 +401,9 @@ export function designEnginePlugin({
       const allStyles = { ...styles, ...scanSources(config, sources, modules, folder.themeFile) };
       // Skips an unchanged write, so saving a file with no style changes doesn't send a CSS update.
       writeIfChanged(generatedCSSPath, buildCSS({ theme, colorModes, base, styles: allStyles }));
+      // The theme's tokens only name classes, so only what the stylesheet writes counts: the styles, base.ts and the
+      // keyframes. A style that reads a fallback token holds the fallback itself.
+      buildUsesFallbacks = config.command === "build" && usesFallbacks([allStyles, base, theme.keyframes]);
       runtimeModule = serializeRuntimeModule(buildRuntimeData({ theme, styles: allStyles }));
       lastError = undefined;
     }
@@ -380,11 +429,17 @@ export function designEnginePlugin({
     // The package imports the virtual module, which only this plugin serves. So Vite must not pre-bundle it, and an
     // SSR build must bundle it rather than leave it to Node, which can't load a virtual module. In the workspace
     // Vite already bundles it because it is linked, but an installed copy sits in node_modules.
-    config() {
-      return {
-        optimizeDeps: { exclude: ["@thega/design-engine"] },
-        ssr: { noExternal: ["@thega/design-engine"] },
-      };
+    // The hook runs after the other plugins' config hooks, so the config it gets holds any css.lightningcss.targets
+    // they set as well as the app's own.
+    config: {
+      order: "post",
+      handler(userConfig) {
+        setsTransformTargets = userConfig.css?.lightningcss?.targets !== undefined;
+        return {
+          optimizeDeps: { exclude: ["@thega/design-engine"] },
+          ssr: { noExternal: ["@thega/design-engine"] },
+        };
+      },
     },
 
     // Saving design-engine.config.ts takes a server restart, because the folder is read here.
@@ -404,6 +459,16 @@ export function designEnginePlugin({
 
     async buildStart() {
       await rebuild();
+      // Vite loads vite.config.ts once per environment, so an app with an SSR build has a copy of this plugin for
+      // each one. Only the client build's CSS reaches the browser, so only its copy warns. buildUsesFallbacks is false
+      // outside pnpm build, so dev and tests that call this hook directly never read the environment.
+      if (!buildUsesFallbacks || warnedRemovedFallbacks) return;
+      const { consumer, build } = this.environment.config;
+      if (consumer !== "client") return;
+      const warning = removedFallbacksWarning(build, config.css, setsTransformTargets);
+      if (!warning) return;
+      warnedRemovedFallbacks = true;
+      config.logger.warn(warning);
     },
 
     resolveId: resolveRuntimeModuleId,

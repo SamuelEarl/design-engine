@@ -382,6 +382,25 @@ describe("firstThatWorks() values", () => {
     expect(fallback.values).toEqual(["Arial", "Inter"]);
   });
 
+  it("escape commas inside a value, so calls that split the same text differently make different classes", () => {
+    const { walkStyle } = createEngine(theme);
+    const [first] = walkStyle({ fontFamily: firstThatWorks("Inter, Arial", "sans-serif") }).rules;
+    const [second] = walkStyle({ fontFamily: firstThatWorks("Inter", "Arial, sans-serif") }).rules;
+
+    expect(first.cls).toBe("fontFamily_[firstThatWorks(Inter\\\\,_Arial,_sans-serif)]");
+    expect(second.cls).toBe("fontFamily_[firstThatWorks(Inter,_Arial\\\\,_sans-serif)]");
+  });
+
+  it("write a rule for each of two calls that split the same text differently", () => {
+    const css = generateAtomicCSS([
+      { fontFamily: firstThatWorks("Inter, Arial", "sans-serif") },
+      { fontFamily: firstThatWorks("Inter", "Arial, sans-serif") },
+    ]);
+
+    expect(css).toContain("{font-family:sans-serif;font-family:Inter, Arial}");
+    expect(css).toContain("{font-family:Arial, sans-serif;font-family:Inter}");
+  });
+
   it("collapse whitespace in each value, as plain values do", () => {
     const { walkStyle } = createEngine(theme);
     const [rule] = walkStyle({ minHeight: firstThatWorks("  100dvh ", "100vh\n") }).rules;

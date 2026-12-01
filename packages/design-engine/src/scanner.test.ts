@@ -589,6 +589,27 @@ describe("scanFile", () => {
       expect(errors[0]).toContain("  firstThatWorks() value 1 is var(--colors-textColor), and only the last value can use var().");
     });
 
+    it("fails on a fallback inside a template string, with the file and line", () => {
+      const source = [
+        "import { firstThatWorks } from \"@thega/design-engine\";",
+        "const screenHeight = firstThatWorks(\"100dvh\", \"100vh\");",
+        "css({ minHeight: `calc(${screenHeight} - 4rem)`, color: \"red\" });",
+      ].join("\n");
+
+      const { styles, errors } = scan(source);
+
+      expect(styles.map(({ style }) => style)).toEqual([{ color: "red" }]);
+      expect(errors).toEqual([
+        [
+          "design-engine: fix this template string",
+          "  src/Test.tsx:3:18",
+          "  `calc(${screenHeight} - 4rem)`",
+          "  firstThatWorks(100dvh, 100vh) can't go inside a string, such as `calc(${sizes.screenHeight} - 4rem)`, because it holds more than one value. Write the whole value in each argument instead, such as firstThatWorks(\"calc(100dvh - 4rem)\", \"calc(100vh - 4rem)\").",
+          "  See \"Value fallbacks\" in the @thega/design-engine README: https://www.npmjs.com/package/@thega/design-engine#value-fallbacks",
+        ].join("\n"),
+      ]);
+    });
+
     it("treats a firstThatWorks() that isn't the package's as a runtime value", () => {
       const source = `
         import { firstThatWorks } from "./local";
