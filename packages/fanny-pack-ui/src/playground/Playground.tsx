@@ -157,8 +157,9 @@ const sectionHeadingStyles = {
   fontSize: sizes[5],
   // The sidebar links and the URL hash scroll to this heading. Below @xl, the margin keeps it out from under the
   // sticky header. The header gets taller as its title and Theme select wrap, so PlaygroundLayout measures it into
-  // --playground-header-height. From @xl up, the header doesn't cover the content, so a small gap is enough.
-  scrollMarginTop: "calc(var(--playground-header-height) + 1rem)",
+  // --playground-header-height, which is 0px until the first measurement. From @xl up, the header doesn't cover the
+  // content, so a small gap is enough.
+  scrollMarginTop: "calc(var(--playground-header-height, 0px) + 1rem)",
   "@xl": { scrollMarginTop: sizes[4] },
 } satisfies StyleObject;
 
@@ -541,7 +542,8 @@ function readSections(nodes: unknown[]): RenderedSection[] {
   return nodes
     .filter((node): node is HTMLElement => node instanceof HTMLElement && node.localName === "section")
     .map((element) => {
-      const heading = element.querySelector("h2")!;
+      // Only the section's own heading, not an h2 that a component inside the section renders.
+      const heading = element.querySelector(":scope > h2")!;
       return {
         element,
         name: heading.textContent ?? "",
@@ -550,6 +552,17 @@ function readSections(nodes: unknown[]): RenderedSection[] {
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// The id in a URL hash, such as "playground-tables" in "#playground-tables". A hash that isn't valid percent-encoding,
+// such as "#%E0%A4", can't name a heading, so it gives "".
+function decodeHash(hash: string) {
+  try {
+    return decodeURIComponent(hash.slice(1));
+  }
+  catch {
+    return "";
+  }
 }
 
 // Lays out the page: a header, a sidebar of links to the sections, and the sections. The sections come in as
@@ -572,6 +585,7 @@ function PlaygroundLayout(props: { children: JSX.Element }) {
   let headerEl!: HTMLElement;
   let drawerEl!: HTMLElement;
   let navEl!: HTMLElement;
+  let menuButtonEl!: HTMLButtonElement;
   let closeButtonEl!: HTMLButtonElement;
 
   onSettled(() => {
@@ -595,8 +609,7 @@ function PlaygroundLayout(props: { children: JSX.Element }) {
       pageEl.style.setProperty("--playground-header-height", `${entry.borderBoxSize[0].blockSize}px`);
       if (!isFirstReport) return;
       isFirstReport = false;
-      const hash = window.location.hash;
-      const target = hash && document.getElementById(decodeURIComponent(hash.slice(1)));
+      const target = document.getElementById(decodeHash(window.location.hash));
       if (target) target.scrollIntoView();
     });
     headerObserver.observe(headerEl);
@@ -619,8 +632,7 @@ function PlaygroundLayout(props: { children: JSX.Element }) {
       const originalOverflow = document.body.style.overflow;
       document.body.style.overflow = "hidden";
 
-      // Moves focus into the drawer and remembers the element that opened it, which is the menu button.
-      const opener = document.activeElement as HTMLElement | null;
+      // Moves focus into the drawer.
       closeButtonEl.focus();
 
       const handleKeyDown = (event: KeyboardEvent) => {
@@ -632,9 +644,10 @@ function PlaygroundLayout(props: { children: JSX.Element }) {
       return () => {
         document.body.style.overflow = originalOverflow;
         document.removeEventListener("keydown", handleKeyDown);
-        // Returns focus to the menu button, unless the user already moved focus somewhere else.
+        // Returns focus to the menu button, unless the user already moved focus somewhere else. It focuses the button
+        // itself rather than the element that had focus on open, because Safari doesn't focus a button you click.
         const active = document.activeElement;
-        if (!active || active === document.body || navEl.contains(active)) opener?.focus();
+        if (!active || active === document.body || navEl.contains(active)) menuButtonEl.focus();
       };
     },
     { name: "Playground.mobileMenu" },
@@ -646,7 +659,8 @@ function PlaygroundLayout(props: { children: JSX.Element }) {
     if (!isMobileMenuOpen()) return;
     event.preventDefault();
     flush(() => setIsMenuOpen(false));
-    window.history.pushState(null, "", `#${section.headingId}`);
+    // Clicking the link to the section already in the URL adds no history entry, the same as a browser does.
+    if (window.location.hash !== `#${section.headingId}`) window.history.pushState(null, "", `#${section.headingId}`);
     document.getElementById(section.headingId)?.scrollIntoView();
   }
 
@@ -656,6 +670,7 @@ function PlaygroundLayout(props: { children: JSX.Element }) {
       <header ref={headerEl} inert={isMobileMenuOpen()} class={css(headerStyles)}>
         <div class={css(headerTitleStyles)}>
           <button
+            ref={menuButtonEl}
             type="button"
             aria-label="Sections menu"
             aria-expanded={isMenuOpen() ? "true" : "false"}

@@ -157,6 +157,15 @@ describe("Playground sidebar nav", () => {
     expect(scrolledTo).toEqual([document.getElementById("playground-tables")]);
   });
 
+  it("ignores a URL hash that isn't valid percent-encoding", () => {
+    window.history.replaceState(null, "", "/#%E0%A4");
+    expect(() => {
+      render(() => <Playground />);
+      flush();
+    }).not.toThrow();
+    expect(scrolledTo).toEqual([]);
+  });
+
   it("waits for the header's height before it scrolls to the section in the URL hash", () => {
     // This ResizeObserver holds its report until the test sends it, the way a browser reports after layout.
     let report = (_height: number) => {};
@@ -229,6 +238,31 @@ describe("Playground sidebar nav", () => {
       expect(menuButton()).toHaveFocus();
     });
 
+    // Safari doesn't focus a button when you click it, so the menu button isn't the active element when the drawer
+    // opens. fireEvent.click doesn't focus it either.
+    it("returns focus to the menu button on close even when clicking it didn't focus it", () => {
+      openDrawer();
+      fireEvent.keyDown(document, { key: "Escape" });
+      flush();
+      expect(menuButton()).toHaveFocus();
+    });
+
+    it("adds one history entry when you click the link to the section already in the URL", () => {
+      openDrawer();
+      fireEvent.click(within(group("Components")).getByRole("link", { name: "modals" }));
+      flush();
+      const length = window.history.length;
+      fireEvent.click(menuButton());
+      flush();
+      fireEvent.click(within(group("Components")).getByRole("link", { name: "modals" }));
+      flush();
+      expect(window.history.length).toBe(length);
+      expect(scrolledTo).toEqual([
+        document.getElementById("playground-modals"),
+        document.getElementById("playground-modals"),
+      ]);
+    });
+
     it("closes when you click a link, then scrolls to the section and puts it in the URL", () => {
       openDrawer();
       fireEvent.click(within(group("Components")).getByRole("link", { name: "modals" }));
@@ -257,7 +291,7 @@ describe("Playground sidebar nav", () => {
       const page = document.querySelector("header")!.parentElement!;
       expect(page.style.getPropertyValue("--playground-header-height")).toBe("168px");
       expect([...document.getElementById("playground-tables")!.classList]).toContain(
-        css({ scrollMarginTop: "calc(var(--playground-header-height) + 1rem)" }),
+        css({ scrollMarginTop: "calc(var(--playground-header-height, 0px) + 1rem)" }),
       );
     });
 
