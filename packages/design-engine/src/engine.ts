@@ -1,5 +1,6 @@
 import type { AtRule } from "csstype";
 import { callText, cssOrder, type FirstThatWorks, isFirstThatWorks } from "./first-that-works.js";
+import { startingStylePattern } from "./mappings.js";
 
 // The parts of a theme the engine reads. Other top-level groups (borders, boxShadows, ...)
 // only feed the token map, so any extra keys are allowed.
@@ -145,6 +146,44 @@ function unknownAliasReason(key: string, atRuleAliases: Record<string, string>):
   return rawAtRuleKey.test(key)
     ? `A style can't use an at-rule as a key. Add an alias for it to atRuleAliases in theme.ts, such as "@md": "${key}", and use the alias`
     : `"${key}" is not in atRuleAliases. Use one of ${Object.keys(atRuleAliases).join(", ")}, or add it to atRuleAliases in theme.ts`;
+}
+
+// Why an "@" key can't be used, or undefined when it is an alias in atRuleAliases. Style objects and base styles share
+// it, so both give the same error. Object.hasOwn keeps a key such as "@toString" from reading the prototype.
+function aliasProblem(key: string, atRuleAliases: Record<string, string>): string | undefined {
+  return Object.hasOwn(atRuleAliases, key) ? undefined : unknownAliasReason(key, atRuleAliases);
+}
+
+// True when one of a rule's at-rules is @starting-style.
+export function isStartingStyle(atRules: string[]): boolean {
+  return atRules.some(atRule => startingStylePattern.test(atRule));
+}
+
+// Wraps a rule's text in its at-rules, outermost first, as in @media (width >= 768px){@media print{…}}. The atomic
+// classes and the base styles both use it, so their at-rules nest the same way.
+export function wrapInAtRules(atRules: string[], rule: string): string {
+  return atRules.reduceRight((inner, atRule) => `${atRule}{${inner}}`, rule);
+}
+
+// The order of alias rules for an atRuleAliases, shared by the atomic classes and the base styles (ADR 0005, sections
+// 10 and 11). Starting-style rules sort after every other rule, so their aliases don't take part in the alias order.
+export function createAliasOrder(atRuleAliases: Record<string, string>): (aliasesA: string[], aliasesB: string[]) => number {
+  const aliasIndex = new Map(Object.keys(atRuleAliases).map((alias, index) => [alias, index]));
+  const startingAliases = new Set(
+    Object.entries(atRuleAliases).filter(([, value]) => startingStylePattern.test(value)).map(([alias]) => alias),
+  );
+
+  // Compares two alias lists, leaving out the starting-style aliases: by the place of each alias in atRuleAliases,
+  // outer alias first, and a list that stops sooner comes first (the tie rule).
+  return (aliasesA, aliasesB) => {
+    const a = aliasesA.filter(alias => !startingAliases.has(alias));
+    const b = aliasesB.filter(alias => !startingAliases.has(alias));
+    for (let i = 0; i < Math.min(a.length, b.length); i++) {
+      const difference = (aliasIndex.get(a[i]) ?? -1) - (aliasIndex.get(b[i]) ?? -1);
+      if (difference !== 0) return difference;
+    }
+    return a.length - b.length;
+  };
 }
 
 // Calls onChar for each character of a selector that is outside quotes, isn't escaped, and isn't a parenthesis or
@@ -415,9 +454,9 @@ export function createEngine(theme: EngineTheme) {
           problems.push({ path: scope.path, key, reason: `A pseudo-class or pseudo-element key needs "&" in front, as in native CSS nesting. Write "&${key}", or "& ${key}" for a descendant` });
         }
         else if (key.startsWith("@")) {
-          // Object.hasOwn keeps a key such as "@toString" from reading the prototype.
-          if (!Object.hasOwn(theme.atRuleAliases, key)) {
-            problems.push({ path: scope.path, key, reason: unknownAliasReason(key, theme.atRuleAliases) });
+          const aliasReason = aliasProblem(key, theme.atRuleAliases);
+          if (aliasReason) {
+            problems.push({ path: scope.path, key, reason: aliasReason });
             continue;
           }
           // The alias is its own class part, so a "&" key after it starts a new part. The selector carries on.
@@ -501,55 +540,94 @@ export function serializeFontFaces(fontFaces: [string, string][][]): string {
   return fontFaces.map(descriptors => `@font-face{${serializeDeclarations(descriptors)}}`).join("\n");
 }
 
-// Turns selector-keyed base styles (base.ts) into one block per selector.
-// Top-level keys are CSS selectors. Nested keys containing "&" are resolved
-// against the parent selector; everything else is a CSS property.
-// A selector with only nested selectors still gets a block, with no declarations, so the validator can check it.
-export function collectBaseRules(baseObj: Record<string, unknown>): DeclarationBlock[] {
-  const blocks: DeclarationBlock[] = [];
+// A base rule: its selector, its declarations, and the at-rules of the aliases above it, outermost first.
+export type BaseBlock = DeclarationBlock & {
+  atRules: string[];
+  // The alias keys above the rule, in the order written. Plain base rules have none.
+  aliases: string[];
+};
 
-  function processSelector(selector: string, styles: Record<string, unknown>): void {
+// Turns selector-keyed base styles (base.ts) into one block per selector.
+// Top-level keys are CSS selectors. Nested keys containing "&" are resolved against the parent selector, and "@" keys
+// are aliases from atRuleAliases, which wrap their rules in the alias's at-rule. Everything else is a CSS property.
+// A selector with only nested keys still gets a block, with no declarations, so the validator can check it.
+// The plain rules come first, in the order written. The alias rules follow, sorted as the atomic alias rules are: by
+// their aliases, outer alias first, with starting-style rules last. Rules with the same aliases keep the order written,
+// because a later base rule wins a tie.
+export function collectBaseRules(baseObj: Record<string, unknown>, atRuleAliases: Record<string, string>): BaseBlock[] {
+  const blocks: BaseBlock[] = [];
+
+  function processSelector(selector: string, styles: Record<string, unknown>, atRules: string[], aliases: string[]): void {
     const directProps: Record<string, unknown> = {};
-    const nestedSelectors: [string, Record<string, unknown>][] = [];
+    const nested: [string, Record<string, unknown>][] = [];
 
     for (const [key, val] of Object.entries(styles)) {
-      if (key.includes("&")) {
-        // A string value would otherwise be walked one character at a time. A "--" key with "&" in it is the likely
-        // cause, because it reads as a custom property but is a selector.
-        if (typeof val !== "object" || val === null || Array.isArray(val)) {
-          const customPropertyHint = key.startsWith("--") ? ". A custom property name can't hold \"&\"" : "";
-          throw new Error(
-            `design-engine: base selector "${selector}": "${key}": A key with "&" is a nested selector, so its value is a style object, such as { color: "red" }${customPropertyHint}.`,
-          );
-        }
-        nestedSelectors.push([
-          resolveNested(selector, key),
-          val as Record<string, unknown>,
-        ]);
-      }
-      else {
+      const isSelector = key.includes("&");
+      if (!isSelector && !key.startsWith("@")) {
         directProps[key] = val;
+        continue;
       }
+      const fail = (reason: string) => new Error(`design-engine: base selector "${selector}": "${key}": ${reason}.`);
+      // A string value would otherwise be walked one character at a time. For an "&" key, a "--" key with "&" in it
+      // is the likely cause, because it reads as a custom property but is a selector.
+      if (typeof val !== "object" || val === null || Array.isArray(val)) {
+        const customPropertyHint = key.startsWith("--") ? ". A custom property name can't hold \"&\"" : "";
+        const kind = isSelector ? "A key with \"&\" is a nested selector" : "A key with \"@\" is an alias";
+        throw fail(`${kind}, so its value is a style object, such as { color: "red" }${customPropertyHint}`);
+      }
+      if (!isSelector) {
+        const problem = aliasProblem(key, atRuleAliases);
+        if (problem) throw fail(problem);
+      }
+      nested.push([key, val as Record<string, unknown>]);
     }
 
-    blocks.push({ selector, declarations: toDeclarations(directProps) });
+    blocks.push({ selector, declarations: toDeclarations(directProps), atRules, aliases });
 
-    for (const [nestedSelector, nestedStyles] of nestedSelectors) {
-      processSelector(nestedSelector, nestedStyles);
+    for (const [key, nestedStyles] of nested) {
+      if (key.includes("&")) processSelector(resolveNested(selector, key), nestedStyles, atRules, aliases);
+      else processSelector(selector, nestedStyles, [...atRules, atRuleAliases[key]], [...aliases, key]);
     }
   }
 
   for (const [selector, styles] of Object.entries(baseObj)) {
-    processSelector(selector, styles as Record<string, unknown>);
+    // An alias or a raw at-rule here would be read as a selector and give a misleading error.
+    if (selector.startsWith("@")) {
+      throw new Error(
+        `design-engine: base selector "${selector}": A top-level key in base styles is a selector, so an "@" key goes inside one, such as nav: { "@print": { display: "none" } }.`,
+      );
+    }
+    processSelector(selector, styles as Record<string, unknown>, [], []);
   }
 
-  return blocks;
+  const compareAliases = createAliasOrder(atRuleAliases);
+  const aliasBlocks = blocks
+    .filter(block => block.aliases.length > 0)
+    .map(block => ({ block, isStarting: isStartingStyle(block.atRules) }))
+    // Array.prototype.sort is stable, so equal blocks keep the order written.
+    .sort((a, b) => Number(a.isStarting) - Number(b.isStarting) || compareAliases(a.block.aliases, b.block.aliases))
+    .map(({ block }) => block);
+  return [...blocks.filter(block => block.aliases.length === 0), ...aliasBlocks];
+}
+
+// A base starting-style rule gets ":not(#\\#)" at the end of each selector in its list, before any pseudo-element, as
+// an atomic one does after its class (ADR 0005, section 11). It matches the same elements and gains an ID's
+// specificity, so a starting value beats a more specific base rule, such as "dialog[open]" over "dialog".
+function withStartingBoost(selector: string): string {
+  return splitSelectorList(selector).map((item) => {
+    const index = pseudoElementIndex(item);
+    return index === -1 ? `${item}:not(#\\#)` : `${item.slice(0, index)}:not(#\\#)${item.slice(index)}`;
+  }).join(", ");
 }
 
 // Generates CSS text for the collected base rules. Skips blocks with no declarations.
-export function serializeBaseRules(blocks: DeclarationBlock[]): string {
+// An alias rule is wrapped in its at-rules, outermost first, and a starting-style rule gets the boost above.
+export function serializeBaseRules(blocks: BaseBlock[]): string {
   return blocks
     .filter(block => block.declarations.length > 0)
-    .map(block => `${block.selector}{${serializeDeclarations(block.declarations)}}`)
+    .map((block) => {
+      const selector = isStartingStyle(block.atRules) ? withStartingBoost(block.selector) : block.selector;
+      return wrapInAtRules(block.atRules, `${selector}{${serializeDeclarations(block.declarations)}}`);
+    })
     .join("\n");
 }

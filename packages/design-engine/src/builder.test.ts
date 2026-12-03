@@ -109,6 +109,27 @@ describe("buildCSS", () => {
       ].join("\n"));
     });
 
+    it("puts base alias rules in base, after the plain base rules and before the keyframes", () => {
+      const css = buildCSS({
+        theme: { ...theme, keyframes: { fade: { from: { opacity: "0" } } } },
+        base: {
+          html: { scrollBehavior: "smooth", "@reducedMotion": { scrollBehavior: "auto" } },
+          body: { color: theme.colors.ink },
+        },
+        styles: {},
+      });
+
+      expect(css).toBe([
+        "@layer reset, base, tokens, atomic-classes;",
+        "@layer base{",
+        "html{scroll-behavior:smooth}",
+        "body{color:oklch(0.2 0 0)}",
+        "@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}",
+        "@keyframes fade{from{opacity:0}}",
+        "}",
+      ].join("\n"));
+    });
+
     it("orders style classes as plain rules, then pseudo-state rules, then breakpoint rules", () => {
       // Each style lists its keys in the reverse of the expected order. Rules that tie on everything else sort by
       // their selector text.
@@ -344,6 +365,18 @@ describe("buildCSS", () => {
       const message = buildError({ theme, base: { "body p": { width: "10pxx" } }, styles: {} });
 
       expect(message).toContain("base selector \"body p\": width: 10pxx");
+    });
+
+    it("fails on an invalid value under an alias in the base styles and names the alias", () => {
+      const message = buildError({ theme, base: { "body p": { "@md": { width: "10pxx" } } }, styles: {} });
+
+      expect(message).toContain("base selector \"body p\" (@md): width: 10pxx");
+    });
+
+    it("fails on a raw at-rule key in the base styles", () => {
+      const message = buildError({ theme, base: { nav: { "@media print": { display: "none" } } }, styles: {} });
+
+      expect(message).toContain("base selector \"nav\": \"@media print\": A style can't use an at-rule as a key.");
     });
 
     it("fails on a custom property value that would end its declaration, in a style or the base styles", () => {

@@ -93,6 +93,21 @@ describe("custom property keys in the base styles", () => {
   });
 });
 
+describe("alias keys in the base styles", () => {
+  it("compile at the top of a selector, inside a nested \"&\" key, and stacked", () => {
+    ({
+      html: { scrollBehavior: "smooth", "@reducedMotion": { scrollBehavior: "auto" } },
+      body: { "& p": { "@md": { fontSize: "18px" } } },
+      nav: { "@md": { "& a": { color: "red" }, "@reducedMotion": { transition: "none" } } },
+    }) satisfies BaseStyles;
+  });
+
+  it("fail for a value that isn't a style object", () => {
+    // @ts-expect-error an alias key's value is a style object
+    ({ html: { "@reducedMotion": "auto" } }) satisfies BaseStyles;
+  });
+});
+
 describe("firstThatWorks() values", () => {
   const screenHeight = firstThatWorks("100dvh", "100vh");
 

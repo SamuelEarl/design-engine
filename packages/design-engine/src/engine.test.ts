@@ -21,7 +21,7 @@ describe("block and inline properties", () => {
   });
 
   it("pass through unchanged in base rules", () => {
-    const css = serializeBaseRules(collectBaseRules({ td: { paddingBlock: sizes[2], paddingInline: sizes[6] } }));
+    const css = serializeBaseRules(collectBaseRules({ td: { paddingBlock: sizes[2], paddingInline: sizes[6] } }, theme.atRuleAliases));
 
     expect(css).toBe("td{padding-block:0.5rem;padding-inline:1.5rem}");
   });
@@ -92,7 +92,7 @@ describe("\"&\" keys", () => {
 
 // Native nesting reads "&" as :is(<parent>). The engine writes the plain parent only when it is one compound selector.
 describe("\"&\" under a parent that isn't one compound selector", () => {
-  const baseCSS = (base: Record<string, unknown>) => serializeBaseRules(collectBaseRules(base));
+  const baseCSS = (base: Record<string, unknown>) => serializeBaseRules(collectBaseRules(base, theme.atRuleAliases));
 
   it("is the parent wrapped in :is() for a list parent in base styles", () => {
     expect(baseCSS({ "h1, h2": { "& span": { color: "red" } } })).toBe(":is(h1, h2) span{color:red}");
@@ -128,7 +128,7 @@ describe("\"&\" inside quotes", () => {
   });
 
   it("stays as written in an attribute value, in base styles", () => {
-    expect(serializeBaseRules(collectBaseRules({ "a, b": { "&[data-size='S&M']": { color: "red" } } })))
+    expect(serializeBaseRules(collectBaseRules({ "a, b": { "&[data-size='S&M']": { color: "red" } } }, theme.atRuleAliases)))
       .toBe(":is(a, b)[data-size='S&M']{color:red}");
   });
 
@@ -248,7 +248,7 @@ describe("custom property keys", () => {
   });
 
   it("throws on a name with \"&\" in the base styles, and says why", () => {
-    expect(() => collectBaseRules({ ":root": { "--x&y": "red" } }))
+    expect(() => collectBaseRules({ ":root": { "--x&y": "red" } }, theme.atRuleAliases))
       .toThrow("design-engine: base selector \":root\": \"--x&y\": A key with \"&\" is a nested selector, so its value is a style object, such as { color: \"red\" }. A custom property name can't hold \"&\".");
   });
 
@@ -271,7 +271,7 @@ describe("a condition key whose value isn't a style object", () => {
   });
 
   it("throws in the base styles", () => {
-    expect(() => collectBaseRules({ body: { "& p": "red" } }))
+    expect(() => collectBaseRules({ body: { "& p": "red" } }, theme.atRuleAliases))
       .toThrow("design-engine: base selector \"body\": \"& p\": A key with \"&\" is a nested selector, so its value is a style object, such as { color: \"red\" }.");
   });
 });
@@ -296,7 +296,7 @@ describe("nested value objects", () => {
   });
 
   it("throw in base rules and name the property", () => {
-    expect(() => collectBaseRules({ hr: { margin: { v: sizes[8], h: sizes[0] } } })).toThrow(/margin/);
+    expect(() => collectBaseRules({ hr: { margin: { v: sizes[8], h: sizes[0] } } }, theme.atRuleAliases)).toThrow(/margin/);
   });
 
   it("throw for an object value, and suggest longhands", () => {
@@ -312,7 +312,7 @@ describe("nested value objects", () => {
   });
 
   it("throw for an array value in base rules too", () => {
-    expect(() => collectBaseRules({ hr: { margin: [sizes[8], sizes[0]] } })).toThrow(/"margin" has an array value/);
+    expect(() => collectBaseRules({ hr: { margin: [sizes[8], sizes[0]] } }, theme.atRuleAliases)).toThrow(/"margin" has an array value/);
   });
 
   it("throw in keyframes and name the property", () => {
@@ -453,7 +453,7 @@ describe("firstThatWorks() values", () => {
   });
 
   it("write every declaration in base rules, in CSS order", () => {
-    const css = serializeBaseRules(collectBaseRules({ body: { minHeight: firstThatWorks("100dvh", "100vh"), margin: "0" } }));
+    const css = serializeBaseRules(collectBaseRules({ body: { minHeight: firstThatWorks("100dvh", "100vh"), margin: "0" } }, theme.atRuleAliases));
 
     expect(css).toBe("body{min-height:100vh;min-height:100dvh;margin:0}");
   });
@@ -462,5 +462,128 @@ describe("firstThatWorks() values", () => {
     const css = serializeKeyframes(collectKeyframes({ grow: { to: { height: firstThatWorks("100dvh", "100vh") } } }));
 
     expect(css).toBe("@keyframes grow{to{height:100vh;height:100dvh}}");
+  });
+});
+
+describe("aliases in base styles", () => {
+  const atRuleAliases = {
+    "@md": "@media (width >= 768px)",
+    "@lg": "@media (width >= 1024px)",
+    "@touch": "@media (pointer: coarse)",
+    "@reducedMotion": "@media (prefers-reduced-motion: reduce)",
+    "@print": "@media print",
+    "@starting": "@starting-style",
+  };
+  const baseCSS = (base: Record<string, unknown>) => serializeBaseRules(collectBaseRules(base, atRuleAliases));
+
+  it("emit the rule inside the alias's at-rule, after the plain base rules", () => {
+    expect(baseCSS({
+      html: { scrollBehavior: "smooth", "@reducedMotion": { scrollBehavior: "auto" } },
+      "nav, footer": { "@print": { display: "none" } },
+      body: { margin: "0" },
+    })).toBe([
+      "html{scroll-behavior:smooth}",
+      "body{margin:0}",
+      "@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}",
+      "@media print{nav, footer{display:none}}",
+    ].join("\n"));
+  });
+
+  it("resolve \"&\" inside an alias and an alias inside \"&\" to the same selector", () => {
+    expect(baseCSS({ a: { "@md": { "&:hover": { color: "red" } } } })).toBe("@media (width >= 768px){a:hover{color:red}}");
+    expect(baseCSS({ a: { "&:hover": { "@md": { color: "red" } } } })).toBe("@media (width >= 768px){a:hover{color:red}}");
+  });
+
+  it("wrap a selector list parent in :is() under an alias", () => {
+    expect(baseCSS({ "h1, h2": { "@print": { "& span": { color: "black" } } } }))
+      .toBe("@media print{:is(h1, h2) span{color:black}}");
+  });
+
+  it("nest stacked aliases in the order written", () => {
+    expect(baseCSS({ html: { "@md": { "@reducedMotion": { scrollBehavior: "auto" } } } }))
+      .toBe("@media (width >= 768px){@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}}");
+  });
+
+  it("sort by the outer alias's place in atRuleAliases, not by the order written", () => {
+    expect(baseCSS({
+      p: { "@lg": { color: "blue" } },
+      a: { "@reducedMotion": { "@md": { transition: "none" } } },
+      b: { "@md": { color: "red" } },
+    })).toBe([
+      "@media (width >= 768px){b{color:red}}",
+      "@media (width >= 1024px){p{color:blue}}",
+      "@media (prefers-reduced-motion: reduce){@media (width >= 768px){a{transition:none}}}",
+    ].join("\n"));
+  });
+
+  it("put a plain parent before its nested alias rule (ADR 0005, section 10, case A)", () => {
+    expect(baseCSS({ div: { "@md": { "@reducedMotion": { transition: "none" }, transition: "transform 300ms" } } })).toBe([
+      "@media (width >= 768px){div{transition:transform 300ms}}",
+      "@media (width >= 768px){@media (prefers-reduced-motion: reduce){div{transition:none}}}",
+    ].join("\n"));
+  });
+
+  it("sort two nested rules by their next alias (ADR 0005, section 10, case B)", () => {
+    expect(baseCSS({ div: { "@md": { "@reducedMotion": { transition: "none" }, "@touch": { transition: "transform 150ms" } } } })).toBe([
+      "@media (width >= 768px){@media (pointer: coarse){div{transition:transform 150ms}}}",
+      "@media (width >= 768px){@media (prefers-reduced-motion: reduce){div{transition:none}}}",
+    ].join("\n"));
+  });
+
+  it("keep the order written for rules with the same aliases", () => {
+    expect(baseCSS({ b: { "@md": { color: "red" } }, a: { "@md": { color: "blue" } } })).toBe([
+      "@media (width >= 768px){b{color:red}}",
+      "@media (width >= 768px){a{color:blue}}",
+    ].join("\n"));
+  });
+
+  it("put starting-style rules after every other alias rule", () => {
+    expect(baseCSS({ dialog: { "@starting": { opacity: "0" }, "@print": { display: "none" } } })).toBe([
+      "@media print{dialog{display:none}}",
+      "@starting-style{dialog:not(#\\#){opacity:0}}",
+    ].join("\n"));
+  });
+
+  it("give a starting-style rule an ID's specificity, so it beats a more specific base rule", () => {
+    expect(baseCSS({
+      dialog: { "@starting": { opacity: "0" } },
+      "dialog[open]": { opacity: "1" },
+    })).toBe([
+      "dialog[open]{opacity:1}",
+      "@starting-style{dialog:not(#\\#){opacity:0}}",
+    ].join("\n"));
+  });
+
+  it("add the boost to each item of a selector list, before any pseudo-element", () => {
+    expect(baseCSS({ "dialog::backdrop, [popover]": { "@starting": { opacity: "0" } } }))
+      .toBe("@starting-style{dialog:not(#\\#)::backdrop, [popover]:not(#\\#){opacity:0}}");
+    expect(baseCSS({ "ul > li": { "@md": { "@starting": { opacity: "0" } } } }))
+      .toBe("@media (width >= 768px){@starting-style{ul > li:not(#\\#){opacity:0}}}");
+  });
+
+  it("fail on a raw at-rule key, as in style objects", () => {
+    expect(() => baseCSS({ nav: { "@media print": { display: "none" } } })).toThrow(
+      "design-engine: base selector \"nav\": \"@media print\": A style can't use an at-rule as a key. Add an alias for it to atRuleAliases in theme.ts, such as \"@md\": \"@media print\", and use the alias.",
+    );
+  });
+
+  it("fail on an \"@\" key that isn't in atRuleAliases", () => {
+    expect(() => baseCSS({ nav: { "@prnt": { display: "none" } } }))
+      .toThrow("design-engine: base selector \"nav\": \"@prnt\": \"@prnt\" is not in atRuleAliases.");
+  });
+
+  it("fail on an \"@\" key in place of a selector, because an alias goes inside a selector", () => {
+    expect(() => baseCSS({ "@print": { nav: { display: "none" } } })).toThrow(
+      "design-engine: base selector \"@print\": A top-level key in base styles is a selector, so an \"@\" key goes inside one, such as nav: { \"@print\": { display: \"none\" } }.",
+    );
+    expect(() => baseCSS({ "@media print": { display: "none" } })).toThrow(
+      "design-engine: base selector \"@media print\": A top-level key in base styles is a selector",
+    );
+  });
+
+  it("fail on an alias whose value isn't a style object", () => {
+    expect(() => baseCSS({ nav: { "@print": "none" } })).toThrow(
+      "design-engine: base selector \"nav\": \"@print\": A key with \"@\" is an alias, so its value is a style object, such as { color: \"red\" }.",
+    );
   });
 });

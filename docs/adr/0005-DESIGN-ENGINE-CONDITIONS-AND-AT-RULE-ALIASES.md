@@ -479,6 +479,14 @@ Planning #118 against the current CSS specs found places where the decisions abo
 
 **A6. README "Changing a winner"** (amends section 6's README note). It leads with the one rule a developer needs: to make a rule win, make it more specific (nest it, and not inside `:where()`). Then it lists what happens on an exact tie: groups, then the section 6 list, then more conditions, then shorthands before longhands, then the selector text. It ends: if you rely on the last three steps, make the rule more specific instead. The "Merging and overrides" section says to merge with `css(a, b)`, never by joining two `css()` strings.
 
+### 15. Amendment (#121, 3 Dec 2026)
+
+**A7. The section 11 boost covers base styles too.** A base starting-style rule gets `:not(#\#)` at the end of each selector in its list, before any pseudo-element, as an atomic one does after its class. Without it, a more specific base rule such as `"dialog[open]"` beats a starting value on `"dialog"` and nothing animates. With it, `dialog` (0,0,1) becomes `dialog:not(#\#)` (1,0,1). Base starting-style rules also sort last in `@layer base`, as section 11 says.
+
+```css
+@starting-style{dialog:not(#\#){opacity:0}}
+```
+
 ## Considered options
 
 The options for each decision are in its section above. In short:

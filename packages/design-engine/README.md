@@ -196,7 +196,7 @@ css({ backgroundColor: colors.canvasBackgroundColor, paddingInline: sizes[3] })
 ```
 
 - `reset` holds `preflight.css`. `main.css` imports it with `layer(reset)`.
-- `base` holds the base styles from `base.ts` and the theme's keyframes.
+- `base` holds the base styles from `base.ts` and the theme's keyframes. Base styles can use `@` aliases. See [Aliases in base styles](#aliases-in-base-styles).
 - `tokens` holds the color token variables for light and dark mode. See [Color tokens](#color-tokens).
 - `atomic-classes` holds the atomic classes.
 
@@ -1076,6 +1076,39 @@ css({
 On a wide touch screen with reduced motion on, both match and `@reducedMotion` wins because it comes later in `atRuleAliases`. If `@touch` came after `@reducedMotion`, the touch transition would win instead.
 
 > **Roadmap:** the outer alias decides the order, so a `@reducedMotion` nested inside `@md` loses to a plain `"@lg"` rule for the same property on screens where both match. To make reduced motion win at every screen size, write it at the outer level, such as `"@reducedMotion": { "@md": { … } }`, or on its own. This design may be revisited.
+
+### Aliases in base styles
+
+`base.ts` takes the same `@` keys as `css()`, so a global reduced-motion or print rule uses the same named condition as a component:
+
+```ts
+export const base = {
+  html: {
+    scrollBehavior: "smooth",
+    "@reducedMotion": { scrollBehavior: "auto" },
+  },
+  "nav, footer": {
+    "@print": { display: "none" },
+  },
+} satisfies BaseStyles;
+```
+
+`@print` isn't in the template's `atRuleAliases`. Add `"@print": "@media print"` to use it. The build writes:
+
+```css
+@layer base{
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+@media print{nav, footer{display:none}}
+}
+```
+
+- **Alias rules come after the plain base rules**, wherever you wrote them, so an alias value wins over a plain one for the same selector.
+- **They sort like atomic alias rules**: by the outer alias in the order of `atRuleAliases`, then by the next alias, with a rule whose aliases stop sooner first (see [How nested aliases sort](#how-nested-aliases-sort)). Rules with the same aliases keep the order you wrote them in.
+- **A starting style always wins**, as in `css()`. Starting-style rules come last, and the engine adds `:not(#\#)` to each selector, before any pseudo-element, so `@starting-style{dialog:not(#\#){…}}` beats a more specific base rule such as `dialog[open]`. See [`@starting-style`](#starting-style).
+- **Aliases nest** inside `&` keys, and `&` keys nest inside aliases. Stacked aliases nest their at-rules in the order you wrote them. A parent that is a selector list becomes `:is()`, as in a style (see [When `&` becomes `:is()`](#when--becomes-is)).
+- **An `@` key goes inside a selector**, never at the top level of `base`.
+- **A raw at-rule key fails the build**, such as `"@media print": { … }`. Add an alias for it instead. An unknown alias fails the build too. The `BaseStyles` type accepts any `@` key, so only the build catches these.
 
 ### `@starting-style`
 

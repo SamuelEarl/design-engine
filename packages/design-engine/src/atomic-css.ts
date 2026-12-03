@@ -2,9 +2,9 @@
 // css-tree, so it runs only in Node. The browser's css() uses engine.ts, which has no css-tree.
 import { parse } from "css-tree";
 import type { CssNode, List } from "css-tree";
-import { createEngine, toCSSProperty } from "./engine.js";
+import { createAliasOrder, createEngine, isStartingStyle, toCSSProperty, wrapInAtRules } from "./engine.js";
 import type { CSSRule, EngineTheme, ShorthandTable } from "./engine.js";
-import { forgivingPseudoClasses, pseudoSelectors, startingStylePattern } from "./mappings.js";
+import { forgivingPseudoClasses, pseudoSelectors } from "./mappings.js";
 
 // The groups of a rule's selector, in stylesheet order. The at-rule rules come after all three, and each run of them with
 // the same aliases has the three groups again.
@@ -53,19 +53,15 @@ function buildDepthMap(shorthands: ShorthandTable): Map<string, number> {
   return map;
 }
 
-function isStartingStyle(rule: CSSRule): boolean {
-  return rule.atRules.some(atRule => startingStylePattern.test(atRule));
-}
-
 // A starting-style rule gets ":not(#\#)" right after each atomic class in its selector. Every element without
 // id="#" matches it, so the rule matches the same elements and gains an ID's specificity, and a starting value beats
 // every rule made of classes and pseudo-classes (ADR 0005, section 11). Putting it right after the class, not at the
 // end, keeps a pseudo-element last, as in ".c:not(#\#)::backdrop".
 function serializeRule(rule: CSSRule): string {
   const { classSelector } = rule;
-  const selector = isStartingStyle(rule) ? rule.selector.split(classSelector).join(`${classSelector}:not(#\\#)`) : rule.selector;
+  const selector = isStartingStyle(rule.atRules) ? rule.selector.split(classSelector).join(`${classSelector}:not(#\\#)`) : rule.selector;
   const decl = `${selector}{${rule.values.map(value => `${rule.property}:${value}`).join(";")}}`;
-  return rule.atRules.reduceRight((inner, atRule) => `${atRule}{${inner}}`, decl);
+  return wrapInAtRules(rule.atRules, decl);
 }
 
 // Builds the stylesheet writer for a theme. Alias rules sort by the place of their aliases in its atRuleAliases, and
@@ -77,13 +73,7 @@ export function createAtomicCSS(
   engine: Pick<ReturnType<typeof createEngine>, "generateAtomicRules"> = createEngine(theme),
 ) {
   const depthMap = buildDepthMap(shorthands);
-  const aliasIndex = new Map(Object.keys(theme.atRuleAliases).map((alias, index) => [alias, index]));
-  // The aliases that are @starting-style. Starting-style rules sort after every other rule, so these aliases don't
-  // take part in the alias order.
-  const startingAliases = new Set(
-    Object.entries(theme.atRuleAliases).filter(([, value]) => startingStylePattern.test(value)).map(([alias]) => alias),
-  );
-  const orderedAliases = (rule: CSSRule) => rule.aliases.filter(alias => !startingAliases.has(alias));
+  const compareAliases = createAliasOrder(theme.atRuleAliases);
 
   function selectorFacts(rule: CSSRule): SelectorFacts {
     const { classSelector } = rule;
@@ -111,16 +101,6 @@ export function createAtomicCSS(
     };
   }
 
-  // Compares two alias lists: by the place of each alias in atRuleAliases, outer alias first, and a list that stops
-  // sooner comes first (ADR 0005, section 10).
-  function compareAliases(a: string[], b: string[]): number {
-    for (let i = 0; i < Math.min(a.length, b.length); i++) {
-      const difference = (aliasIndex.get(a[i]) ?? -1) - (aliasIndex.get(b[i]) ?? -1);
-      if (difference !== 0) return difference;
-    }
-    return a.length - b.length;
-  }
-
   // Sorts rules so that a tie always goes the same way, whatever order the files were read in:
   // 1. the groups: plain, selector, pseudo-element, then at-rule rules, which sort by their aliases first and then
   //    by the first three groups. Starting-style rules come after all of them, and sort among themselves the same
@@ -131,7 +111,7 @@ export function createAtomicCSS(
   // 5. the selector text.
   function sortRules(rules: CSSRule[]): CSSRule[] {
     // Worked out once per rule, not on every comparison.
-    const facts = new Map(rules.map(rule => [rule, { ...selectorFacts(rule), isStarting: isStartingStyle(rule) }]));
+    const facts = new Map(rules.map(rule => [rule, { ...selectorFacts(rule), isStarting: isStartingStyle(rule.atRules) }]));
     const depth = (rule: CSSRule) => depthMap.get(rule.property) ?? 0;
     return rules.sort((a, b) => {
       const factsA = facts.get(a)!;
@@ -140,7 +120,7 @@ export function createAtomicCSS(
       const isAtRuleA = a.atRules.length > 0;
       const isAtRuleB = b.atRules.length > 0;
       if (isAtRuleA !== isAtRuleB) return isAtRuleA ? 1 : -1;
-      return compareAliases(orderedAliases(a), orderedAliases(b))
+      return compareAliases(a.aliases, b.aliases)
         || factsA.group - factsB.group
         || factsA.rank - factsB.rank
         || factsA.conditionCount - factsB.conditionCount

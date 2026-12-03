@@ -1,7 +1,7 @@
 import type { AtRule } from "csstype";
 import { createAtomicCSS } from "./atomic-css.js";
 import { collectFontFaces, collectBaseRules, collectKeyframes, createEngine, rulesOrThrow, serializeFontFaces, serializeBaseRules, serializeKeyframes } from "./engine.js";
-import type { DeclarationBlock, EngineTheme, KeyframesBlock, ShorthandTable, StyleWalk } from "./engine.js";
+import type { BaseBlock, EngineTheme, KeyframesBlock, ShorthandTable, StyleWalk } from "./engine.js";
 import type { BaseStyles, Keyframes, StyleObject } from "./types.js";
 import { buildShorthandTable, pickShorthands } from "./shorthands.js";
 import { colorVariableName } from "./utils.js";
@@ -63,13 +63,15 @@ function toolsFor(theme: EngineTheme): ThemeTools {
   return tools;
 }
 
-function baseSource(selector: string): string {
-  return `base selector "${selector}"`;
+// Names a base rule in an error: its selector, and its aliases when it has any, as in base selector "html" (@print).
+function baseSource({ selector, aliases }: BaseBlock): string {
+  const suffix = aliases.length > 0 ? ` (${aliases.join(" ")})` : "";
+  return `base selector "${selector}"${suffix}`;
 }
 
-function baseDeclarations(blocks: DeclarationBlock[]): Declaration[] {
-  return blocks.flatMap(({ selector, declarations }) =>
-    declarations.map(([property, value]) => ({ property, value, source: baseSource(selector) })),
+function baseDeclarations(blocks: BaseBlock[]): Declaration[] {
+  return blocks.flatMap(block =>
+    block.declarations.map(([property, value]) => ({ property, value, source: baseSource(block) })),
   );
 }
 
@@ -228,7 +230,7 @@ function formatErrors(errors: ValidationError[]): string {
 // package paths and the @ and ~ aliases when it processes the stylesheet.
 export function buildCSS({ theme, colorModes, base, styles }: BuildInput): string {
   const { engine, atomicCSS: atomicCSSWriter } = toolsFor(theme);
-  const baseRules = collectBaseRules(base);
+  const baseRules = collectBaseRules(base, theme.atRuleAliases);
   const keyframes = collectKeyframes(theme.keyframes);
   const fontFaces = collectFontFaces(theme.fontFaces ?? []);
   const colorTokens = colorModeEntries(colorModes);
@@ -252,7 +254,7 @@ export function buildCSS({ theme, colorModes, base, styles }: BuildInput): strin
       ...styleDeclarations(checkedStyles, engine),
     ],
     selectors: [
-      ...baseRules.map(({ selector }) => ({ selector, source: baseSource(selector) })),
+      ...baseRules.map(block => ({ selector: block.selector, source: baseSource(block) })),
       ...styleSelectors(checkedStyles, engine),
     ],
     keyframeStops: keyframeStops(keyframes),

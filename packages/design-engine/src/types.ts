@@ -49,8 +49,11 @@ export type StyleObject = StyleObjectFor<unknown>;
 
 // A base style rule. Keys that contain "&" are nested selectors resolved against the parent selector. A "--" key sets a
 // custom property with a string value, such as ":root": { "--headerHeight": "64px" }, and keeps its case, as in a style.
+// An "@" key is an atRuleAliases key, such as "@reducedMotion": { … }. The build checks that the alias exists.
 export type BaseStyle = CSSProperties & {
   [selector: `${string}&${string}`]: BaseStyle;
+} & {
+  [K in `@${string}`]?: BaseStyle;
 } & {
   [K in `--${string}`]?: string;
 };
