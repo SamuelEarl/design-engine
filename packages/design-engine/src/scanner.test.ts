@@ -72,7 +72,7 @@ describe("scanFile", () => {
     it("generates every key of a lookup whose key is only known at runtime", () => {
       const source = `
         css(
-          { primary: { color: "black" }, secondary: { color: "white" } }[props.color],
+          { primary: { color: "black" }, secondary: { color: "white" } }[props.variant],
           { padding: { sm: "4px", md: "8px" }[props.size ?? "md"] },
         );
       `;
@@ -108,9 +108,9 @@ describe("scanFile", () => {
           secondary: { color: "white" },
         };
 
-        export function Button(props: { color: keyof typeof btnStyles; hollow?: boolean }) {
+        export function Button(props: { variant: keyof typeof btnStyles; hollow?: boolean }) {
           const gap = "4px";
-          return <button class={css(btnBaseStyles, btnStyles[props.color], { gap })} />;
+          return <button class={css(btnBaseStyles, btnStyles[props.variant], { gap })} />;
         }
       `;
 
@@ -119,6 +119,34 @@ describe("scanFile", () => {
         { color: "black" },
         { color: "white" },
         { gap: "4px" },
+      ]);
+    });
+
+    // Button picks its variant this way, so a call as a key must generate every key instead of failing the build.
+    it("generates every key of a lookup whose key is a call, such as variant()", () => {
+      const source = `
+        import { css } from "@/design-engine";
+
+        const btnStyles = {
+          primary: { color: "black" },
+          secondary: { color: "white" },
+        };
+        const hollowStyles = {
+          primary: { backgroundColor: "transparent" },
+          secondary: { backgroundColor: "white" },
+        };
+
+        export function Button(props: { variant?: keyof typeof btnStyles; hollow?: boolean }) {
+          const variant = () => props.variant ?? "primary";
+          return <button class={css(btnStyles[variant()], props.hollow && hollowStyles[variant()])} />;
+        }
+      `;
+
+      expect(stylesOf(source)).toEqual([
+        { color: "black" },
+        { color: "white" },
+        { backgroundColor: "transparent" },
+        { backgroundColor: "white" },
       ]);
     });
 

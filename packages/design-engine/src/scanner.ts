@@ -199,7 +199,7 @@ export function scanFile({ source, file, modules, resolveImport, themeFile }: Sc
     return results;
   }
 
-  // A key that is only known at runtime, such as `btnVariantStyles[props.color]`, gives every value of the object.
+  // A key that is only known at runtime, such as `btnVariantStyles[props.variant]`, gives every value of the object.
   function evaluateLookup(node: ts.ElementAccessExpression): unknown[] {
     const keys = evaluate(node.argumentExpression);
     if (keys.some((key) => key instanceof Reported)) return [new Reported()];

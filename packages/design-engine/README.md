@@ -285,8 +285,8 @@ This section uses `Button` as its running example. `Button` passes its style obj
 ```tsx
 class={css(
   btnBaseStyles,
-  btnVariantStyles[props.color],
-  props.hollow && hollowBtnStyles[props.color],
+  btnVariantStyles[variant()],
+  props.hollow && hollowBtnStyles[variant()],
   elementStyles.buttonSizes[props.size ?? "md"],
   props.width && elementStyles.widthStyles[props.width],
   props.isLoading && loadingStyles,
@@ -466,7 +466,7 @@ The scanner works out every value a style can have at build time. A style can us
 - exports of style modules
 - `const` values declared in the same file, including destructured ones
 - ternaries, `&&`, `||`, and `??`. The scanner generates every branch.
-- a lookup on an object literal or a same-file `const`, such as `btnVariantStyles[props.color]`. A key that is only known at runtime generates every key of the object.
+- a lookup on an object literal or a same-file `const`, such as `btnVariantStyles[variant()]`. A key that is only known at runtime generates every key of the object.
 
 The scanner doesn't follow other imports or calls to helper functions. The build fails on:
 
@@ -548,6 +548,8 @@ const cellPadding = {
 
 To share the object between files, move it to a style module. `widthStyles` in `elements.styles.ts` is a lookup object that `Button` and `TextInput` share.
 
+A component's variants use the same pattern. See [Variants](#variants).
+
 ### Whole styles and `cssOverrides`
 
 A whole style object passed to `css()`, spread into a style, or passed as `cssOverrides` is only allowed when the build can see where it was written. A whole style from a helper call or a signal fails, because no file writes it out, so nothing generates its classes:
@@ -595,6 +597,124 @@ design-engine: class "width_[37%]" has no rule in the generated stylesheet.
 The error shows in the browser console, in the terminal, and in Vite's error overlay. The scanner fails the build on every runtime value it reads, so this error means a style reached `css()` from somewhere the scanner doesn't read, such as a file that matches a `sourceExclude` glob.
 
 `pnpm build` drops the check and the class list from the bundle. Unit tests skip the check, because component tests pass styles from test files, which the scanner skips. `css.test.ts` tests the check through `createCSS`.
+
+## Variants
+
+A component with variants, such as a primary, secondary and tertiary button, keeps one style per variant in a lookup object and passes the chosen one to `css()`. StyleX defines variants with the same pattern. This section uses `Button` from Fanny Pack UI as the example.
+
+### The variant lookup object
+
+`Button.styles.ts` keys one style by each variant name:
+
+```ts
+// Button.styles.ts
+export const btnVariantStyles = {
+  primary: {
+    backgroundColor: colors.primaryFillColor,
+    borderColor: colors.primaryFillColor,
+    color: colors.primaryTextColor,
+    "&:hover": {
+      backgroundColor: colors.primaryFillColorHovered,
+      boxShadow: theme.boxShadows.surface,
+    },
+    "&:active": { /* ... */ },
+    "&:focus-visible": { /* ... */ },
+  },
+  secondary: { /* ... */ },
+  tertiary: { /* ... */ },
+} satisfies Record<string, StyleObject>;
+```
+
+`satisfies` checks each variant as a `StyleObject` and keeps the object's own keys in its type. A type annotation such as `const btnVariantStyles: Record<string, StyleObject>` would widen the keys to `string`.
+
+The prop's type comes from those keys:
+
+```tsx
+// Button.tsx
+type ButtonProps = Omit<ComponentProps<"button">, "class"> & {
+  variant?: keyof typeof btnVariantStyles;
+  size?: keyof typeof elementStyles.buttonSizes;
+  hollow?: boolean;
+  // ...
+};
+```
+
+`variant` is `"primary" | "secondary" | "tertiary"`. A new key in `btnVariantStyles` is a new variant, and the type follows with no other change.
+
+### Shared size styles
+
+A lookup object doesn't have to live in the component's own style module. `Button` takes its sizes from `elementStyles.buttonSizes` in `elements.styles.ts`, which `ButtonLink` uses too, so the two stay the same size:
+
+```ts
+// elements.styles.ts
+export const buttonSizes = {
+  xs: { fontSize: sizes[3], paddingBlock: sizes[0], paddingInline: sizes[4], gap: sizes[3] },
+  sm: { /* ... */ },
+  md: { /* ... */ },
+  lg: { /* ... */ },
+  xl: { /* ... */ },
+  xsIcon: { /* ... */ },
+  // ... an icon size for each text size
+} satisfies Record<string, StyleObject>;
+```
+
+The `size` prop is `keyof typeof elementStyles.buttonSizes`, the same way `variant` is typed, so it takes the icon sizes too.
+
+### Default variants
+
+The component sets the defaults, with `??`:
+
+```tsx
+const variant = () => props.variant ?? "primary";
+// ...
+elementStyles.buttonSizes[props.size ?? "md"],
+```
+
+`variant` is a function, not a `const` set once, because a Solid component runs once. The function reads `props.variant` each time `css()` runs, so the class changes when the prop does. `variant()` is used twice, so the default is written once.
+
+### Compound variants
+
+A style for a combination of props is a conditional argument. `hollowBtnStyles` is a second lookup object keyed by variant, and it applies only when `hollow` is set:
+
+```ts
+// Button.styles.ts
+export const hollowBtnStyles = {
+  primary: { backgroundColor: "transparent", color: colors.primaryFillColor },
+  secondary: { backgroundColor: "transparent", color: colors.secondaryFillColor },
+  tertiary: { backgroundColor: "transparent", color: colors.tertiaryFillColor },
+} satisfies Record<string, CSSProperties>;
+```
+
+```tsx
+props.hollow && hollowBtnStyles[variant()],
+```
+
+When `hollow` isn't set, the argument is `false` or `undefined`, and `css()` skips it. When it is set, it comes after `btnVariantStyles[variant()]`, so its `backgroundColor` and `color` replace the variant's. The variant's `"&:hover"` styles stay, because conditions merge separately. See [Conditions merge separately](#conditions-merge-separately).
+
+### Overrides go last
+
+`Button` passes every style to one `css()` call. A later argument wins, and `cssOverrides` goes last:
+
+```tsx
+class={css(
+  btnBaseStyles,
+  btnVariantStyles[variant()],
+  props.hollow && hollowBtnStyles[variant()],
+  elementStyles.buttonSizes[props.size ?? "md"],
+  props.width && elementStyles.widthStyles[props.width],
+  props.isLoading && loadingStyles,
+  // Last, so a parent's override always wins.
+  props.cssOverrides,
+)}
+```
+
+So a parent's `cssOverrides` beats every variant, size, and state style. See [Why components pass cssOverrides last](#why-components-pass-cssoverrides-last).
+
+### Every variant has CSS
+
+`variant()` is only known at runtime, so the scanner generates every key of the lookup object, as in [Fix B](#fix-b-uses-a-lookup-object). `btnVariantStyles[variant()]` gets the rules for `primary`, `secondary`, and `tertiary`, whichever one the page renders. No variant can render unstyled, and the build needs no list of variants.
+
+The lookup object must be one the scanner can read: an export of a style module, such as `btnVariantStyles`, or a `const` in the same file.
 
 ## Style object shapes
 
