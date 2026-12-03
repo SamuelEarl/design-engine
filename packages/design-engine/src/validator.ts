@@ -26,10 +26,10 @@ export type ValidationError = {
   reason: string;
 };
 
-// The engine builds class names from values, so it can't support !important. CSS drops comments when it reads a value,
+// !important isn't needed, because css() already makes the last argument win. CSS drops comments when it reads a value,
 // so whitespace and closed comments can sit between "!" and "important".
 const importantPattern = /^!(?:\s|\/\*[\s\S]*?\*\/)*important/i;
-const importantReason = "`!important` is not supported";
+const importantReason = "`!important` is not supported: `css()` already makes the last argument win, so pass the override as a later argument";
 
 // A custom property name: "--" and then letters, digits, "-", "_" or non-ASCII characters. "--" alone is reserved.
 const customPropertyName = /^--[\w\u{80}-\u{10FFFF}-]+$/u;

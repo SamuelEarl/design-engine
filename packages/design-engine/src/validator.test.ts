@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { validate } from "./validator.js";
 
+const importantReason = "`!important` is not supported: `css()` already makes the last argument win, so pass the override as a later argument";
+
 describe("validate", () => {
   it("returns no errors for valid declarations and selectors", () => {
     const errors = validate({
@@ -151,7 +153,7 @@ describe("validate", () => {
     it.each(["red !/**/important", "red ! /* a */ /* b */ important"])("reports !important with a comment in it, in %j", (value) => {
       const [error] = customErrors("--x", value);
 
-      expect(error).toMatchObject({ value, reason: "`!important` is not supported" });
+      expect(error).toMatchObject({ value, reason: importantReason });
     });
   });
 
@@ -164,7 +166,7 @@ describe("validate", () => {
       selectors: [],
     });
 
-    expect(errors.map(e => e.reason)).toEqual(["`!important` is not supported", "`!important` is not supported"]);
+    expect(errors.map(e => e.reason)).toEqual([importantReason, importantReason]);
   });
 
   it("reports var() that isn't lowercase", () => {
