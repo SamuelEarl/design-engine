@@ -1,6 +1,7 @@
 import "../design-engine/css/main.css";
-import { createSignal, For, Show } from "solid-js";
+import { children, createEffect, createMemo, createSignal, flush, For, onSettled, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
+import { RiSystemCloseLine, RiSystemMenuLine } from "solid-icons/ri";
 import { css, elementStyles, theme, type StyleObject } from "@/design-engine";
 import { Button } from "@/components/buttons/Button";
 import { Checkbox } from "@/components/checkboxes/Checkbox";
@@ -26,25 +27,119 @@ import { formatIntegerToCurrency } from "@/components/utils";
 
 // The playground shows every Fanny Pack UI component in one page, so you can check a change without an app.
 // It isn't in registry.json, so `fanny-pack add` never copies it. Each registry component needs a section here:
-// Playground.test.tsx fails when one is missing.
+// Playground.test.tsx fails when one is missing. The page sorts the sections by name, so write a new one anywhere
+// in Playground(), and builds the sidebar links from their headings.
 
 const { colors, sizes } = theme;
 
+// Below @xl, the page scrolls as a whole under a sticky header. From @xl up, the page is the height of the screen:
+// the header spans the top, and the sidebar and the content each scroll on their own below it.
 const pageStyles = {
-  display: "flex",
-  flexDirection: "column",
-  gap: sizes[8],
-  maxWidth: "1023px",
-  marginInline: "auto",
-  padding: sizes[4],
+  "@xl": {
+    display: "grid",
+    gridTemplateColumns: "16rem 1fr",
+    gridTemplateRows: "auto 1fr",
+    height: "100vh",
+  },
 } satisfies StyleObject;
 
 const headerStyles = {
+  position: "sticky",
+  top: "0",
+  zIndex: "100",
   display: "flex",
   flexWrap: "wrap",
   alignItems: "center",
   justifyContent: "space-between",
   gap: sizes[4],
+  paddingBlock: sizes[2],
+  paddingInline: sizes[4],
+  backgroundColor: colors.surfaceBackgroundColor,
+  boxShadow: theme.boxShadows.surface,
+  "@xl": { gridColumn: "1 / -1", position: "static" },
+} satisfies StyleObject;
+
+const headerTitleStyles = {
+  display: "flex",
+  alignItems: "center",
+  gap: sizes[2],
+  // The sticky header covers the top of the page below @xl, so it drops the h1's margin to stay short.
+  "& h1": { margin: "0" },
+} satisfies StyleObject;
+
+const iconButtonStyles = {
+  display: "flex",
+  padding: "0",
+  backgroundColor: "transparent",
+  border: "none",
+  color: colors.textColor,
+  cursor: "pointer",
+  "@xl": { display: "none" },
+} satisfies StyleObject;
+
+// Below @xl, a full-screen drawer that slides in from the left. From @xl up, the sidebar column.
+const drawerStyles = {
+  position: "fixed",
+  top: "0",
+  width: "100%",
+  height: "100%",
+  overflowY: "auto",
+  backgroundColor: colors.surfaceBackgroundColor,
+  zIndex: "1000",
+  transition: "left 0.25s ease",
+  // Reduced-motion users get the drawer at once, without the slide.
+  "@reducedMotion": { transition: "none" },
+  "@xl": {
+    position: "static",
+    height: "auto",
+    minHeight: "0",
+    borderRight: theme.borders.surfaceInternalBorder,
+  },
+} satisfies StyleObject;
+
+const drawerOpenStyles = { left: "0" } satisfies StyleObject;
+const drawerClosedStyles = { left: "-110vw" } satisfies StyleObject;
+
+const navGroupHeadingStyles = {
+  margin: "0",
+  paddingInline: sizes[4],
+  paddingTop: sizes[4],
+  paddingBottom: sizes[2],
+  fontSize: sizes[4],
+} satisfies StyleObject;
+
+const navListStyles = {
+  margin: "0",
+  padding: "0",
+  listStyle: "none",
+} satisfies StyleObject;
+
+const navLinkStyles = {
+  display: "block",
+  paddingBlock: sizes[2],
+  paddingInline: sizes[4],
+} satisfies StyleObject;
+
+// `position: relative` makes main the box that absolutely positioned elements in the sections, like the Price input's
+// hidden description, are placed against. They then stay inside main's scroll box instead of making the page taller
+// than the screen, which would let the window scroll the header away at @xl.
+const mainStyles = {
+  position: "relative",
+  display: "flex",
+  flexDirection: "column",
+  gap: sizes[8],
+  padding: sizes[4],
+  "@xl": { minHeight: "0", overflowY: "auto" },
+} satisfies StyleObject;
+
+// Keeps the sections from getting too wide on large screens.
+const sectionListStyles = {
+  display: "flex",
+  flexDirection: "column",
+  gap: sizes[8],
+  width: "100%",
+  maxWidth: "1023px",
+  marginInline: "auto",
 } satisfies StyleObject;
 
 const sectionStyles = {
@@ -60,6 +155,11 @@ const sectionStyles = {
 const sectionHeadingStyles = {
   margin: "0",
   fontSize: sizes[5],
+  // The sidebar links and the URL hash scroll to this heading. Below @xl, the margin keeps it out from under the
+  // sticky header. The header gets taller as its title and Theme select wrap, so PlaygroundLayout measures it into
+  // --playground-header-height. From @xl up, the header doesn't cover the content, so a small gap is enough.
+  scrollMarginTop: "calc(var(--playground-header-height) + 1rem)",
+  "@xl": { scrollMarginTop: sizes[4] },
 } satisfies StyleObject;
 
 const rowStyles = {
@@ -81,11 +181,20 @@ const nativeInputStyles = {
   borderRadius: theme.borders.borderRadius,
 } satisfies StyleObject;
 
-// One section per component folder. The heading is the folder name, the same as the registry key.
-function Section(props: { name: string; children: JSX.Element }) {
-  const headingId = `playground-${props.name}`;
+// The sidebar's groups, in the order they appear. A section's group decides which list its link goes in.
+const sectionGroups = [
+  { id: "components", title: "Components" },
+  { id: "design-engine", title: "Design Engine" },
+] as const;
+type SectionGroup = (typeof sectionGroups)[number]["id"];
+
+// One section per component folder. The heading is the folder name, the same as the registry key. Sections that
+// aren't registry components show the Design Engine at work and go in the "design-engine" group.
+function Section(props: { name: string; group?: SectionGroup; children: JSX.Element }) {
+  // An id can't contain whitespace, so "at-rule aliases" becomes "playground-at-rule-aliases".
+  const headingId = `playground-${props.name.replaceAll(" ", "-")}`;
   return (
-    <section aria-labelledby={headingId} class={css(sectionStyles)}>
+    <section aria-labelledby={headingId} data-group={props.group ?? "components"} class={css(sectionStyles)}>
       <h2 id={headingId} class={css(sectionHeadingStyles)}>
         {props.name}
       </h2>
@@ -335,7 +444,7 @@ const motionBadgeStyles = {
 // Not a registry component. It shows the theme's atRuleAliases at work.
 function AtRuleAliasesSection() {
   return (
-    <Section name="at-rule aliases">
+    <Section name="at-rule aliases" group="design-engine">
       <p class={css(motionBadgeStyles)}>Trail Running Shoes: this badge has the primary button colors when reduced motion is on</p>
     </Section>
   );
@@ -403,7 +512,7 @@ function NestingSection() {
   const [showPanel, setShowPanel] = createSignal(false, { name: "Playground.showPanel" });
 
   return (
-    <Section name="nesting">
+    <Section name="nesting" group="design-engine">
       <label class={css(themeLabelStyles)}>
         <input type="checkbox" class={css(nestedCheckboxStyles)} />
         Notify me when the Track Jacket is back in stock
@@ -425,13 +534,193 @@ function NestingSection() {
   );
 }
 
-export default function Playground() {
+// What the sidebar needs from a rendered section: its element, its heading's text and id, and its group.
+type RenderedSection = { element: HTMLElement; name: string; headingId: string; group: SectionGroup };
+
+function readSections(nodes: unknown[]): RenderedSection[] {
+  return nodes
+    .filter((node): node is HTMLElement => node instanceof HTMLElement && node.localName === "section")
+    .map((element) => {
+      const heading = element.querySelector("h2")!;
+      return {
+        element,
+        name: heading.textContent ?? "",
+        headingId: heading.id,
+        group: element.dataset.group as SectionGroup,
+      };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// Lays out the page: a header, a sidebar of links to the sections, and the sections. The sections come in as
+// children, which are sorted by name within their group. The sidebar links come from the same sorted sections, so
+// a new <Section> gets a link with no other change.
+function PlaygroundLayout(props: { children: JSX.Element }) {
+  const resolved = children(() => props.children);
+  const sections = createMemo(() => readSections(resolved.toArray()), { name: "Playground.sections" });
+  const grouped = createMemo(
+    () => sectionGroups.map((group) => ({ ...group, sections: sections().filter((s) => s.group === group.id) })),
+    { name: "Playground.groupedSections" },
+  );
+
+  // Below @xl the sidebar is a drawer, closed by default. From @xl up it is always open.
+  const [isMenuOpen, setIsMenuOpen] = createSignal(false, { name: "Playground.isMenuOpen" });
+  const [isDesktop, setIsDesktop] = createSignal(false, { name: "Playground.isDesktop" });
+  const isMobileMenuOpen = () => isMenuOpen() && !isDesktop();
+
+  let pageEl!: HTMLDivElement;
+  let headerEl!: HTMLElement;
+  let drawerEl!: HTMLElement;
+  let navEl!: HTMLElement;
+  let closeButtonEl!: HTMLButtonElement;
+
+  onSettled(() => {
+    // matchMedia takes the query without "@media", so it uses the same condition as the @xl rules.
+    const mediaQuery = window.matchMedia(theme.atRuleAliases["@xl"].replace(/^@media\s+/, ""));
+    setIsDesktop(mediaQuery.matches);
+    setIsMenuOpen(mediaQuery.matches);
+
+    const handleChange = (event: MediaQueryListEvent) => {
+      setIsDesktop(event.matches);
+      setIsMenuOpen(event.matches);
+    };
+    mediaQuery.addEventListener("change", handleChange);
+
+    // The section headings' scroll-margin-top reads the header's height, which changes as the header wraps. The
+    // observer reports it after the browser's own layout, so nothing here makes the browser lay out the page early.
+    // The page renders after the browser has looked for the hash's element, so the scroll to it waits for the first
+    // report: by then the headings' margin clears the header.
+    let isFirstReport = true;
+    const headerObserver = new ResizeObserver(([entry]) => {
+      pageEl.style.setProperty("--playground-header-height", `${entry.borderBoxSize[0].blockSize}px`);
+      if (!isFirstReport) return;
+      isFirstReport = false;
+      const hash = window.location.hash;
+      const target = hash && document.getElementById(decodeURIComponent(hash.slice(1)));
+      if (target) target.scrollIntoView();
+    });
+    headerObserver.observe(headerEl);
+
+    return () => {
+      mediaQuery.removeEventListener("change", handleChange);
+      headerObserver.disconnect();
+    };
+  });
+
+  createEffect(
+    () => isMobileMenuOpen(),
+    (open) => {
+      if (!open) return;
+
+      // Each open starts at the top of the link list. The drawer is the element that scrolls.
+      drawerEl.scrollTop = 0;
+
+      // Stops the page behind the drawer from scrolling, the same way the Modal does.
+      const originalOverflow = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+
+      // Moves focus into the drawer and remembers the element that opened it, which is the menu button.
+      const opener = document.activeElement as HTMLElement | null;
+      closeButtonEl.focus();
+
+      const handleKeyDown = (event: KeyboardEvent) => {
+        if (event.key === "Escape") setIsMenuOpen(false);
+      };
+      document.addEventListener("keydown", handleKeyDown);
+
+      // Runs when the drawer closes, when the screen widens to @xl, and when the page unmounts.
+      return () => {
+        document.body.style.overflow = originalOverflow;
+        document.removeEventListener("keydown", handleKeyDown);
+        // Returns focus to the menu button, unless the user already moved focus somewhere else.
+        const active = document.activeElement;
+        if (!active || active === document.body || navEl.contains(active)) opener?.focus();
+      };
+    },
+    { name: "Playground.mobileMenu" },
+  );
+
+  // From @xl up, the browser follows the bookmark link. In the drawer, the page behind it is inert and can't
+  // scroll, so the drawer closes first, then the section scrolls into view and its hash goes in the URL.
+  function handleLinkClick(event: MouseEvent & { currentTarget: HTMLAnchorElement }, section: RenderedSection) {
+    if (!isMobileMenuOpen()) return;
+    event.preventDefault();
+    flush(() => setIsMenuOpen(false));
+    window.history.pushState(null, "", `#${section.headingId}`);
+    document.getElementById(section.headingId)?.scrollIntoView();
+  }
+
   return (
-    <main class={css(pageStyles)}>
-      <header class={css(headerStyles)}>
-        <h1>Fanny Pack UI</h1>
+    <div ref={pageEl} class={css(pageStyles)}>
+      {/* `inert` keeps keyboard and screen reader users out of the page behind the open drawer. */}
+      <header ref={headerEl} inert={isMobileMenuOpen()} class={css(headerStyles)}>
+        <div class={css(headerTitleStyles)}>
+          <button
+            type="button"
+            aria-label="Sections menu"
+            aria-expanded={isMenuOpen() ? "true" : "false"}
+            aria-controls="playground-nav"
+            class={css(iconButtonStyles)}
+            onClick={() => setIsMenuOpen(!isMenuOpen())}
+          >
+            <RiSystemMenuLine size={30} aria-hidden="true" />
+          </button>
+          <h1>Fanny Pack UI</h1>
+        </div>
         <ThemeSelect />
       </header>
+
+      {/* When the drawer is closed, its links sit off screen, so `inert` takes them out of the tab order. */}
+      <aside ref={drawerEl} inert={!isMenuOpen()} class={css(drawerStyles, isMenuOpen() ? drawerOpenStyles : drawerClosedStyles)}>
+        <nav ref={navEl} id="playground-nav" aria-label="Sections">
+          <button
+            ref={closeButtonEl}
+            type="button"
+            aria-label="Close menu"
+            class={css(iconButtonStyles, { margin: sizes[4] })}
+            onClick={() => setIsMenuOpen(false)}
+          >
+            <RiSystemCloseLine size={30} aria-hidden="true" />
+          </button>
+          <For each={grouped()}>
+            {(group) => (
+              <>
+                <h2 id={`playground-nav-group-${group.id}`} class={css(navGroupHeadingStyles)}>
+                  {group.title}
+                </h2>
+                <ul aria-labelledby={`playground-nav-group-${group.id}`} class={css(navListStyles)}>
+                  <For each={group.sections}>
+                    {(section) => (
+                      <li>
+                        <a
+                          href={`#${section.headingId}`}
+                          class={css(navLinkStyles)}
+                          onClick={(event) => handleLinkClick(event, section)}
+                        >
+                          {section.name}
+                        </a>
+                      </li>
+                    )}
+                  </For>
+                </ul>
+              </>
+            )}
+          </For>
+        </nav>
+      </aside>
+
+      <main inert={isMobileMenuOpen()} class={css(mainStyles)}>
+        <div class={css(sectionListStyles)}>
+          <For each={grouped()}>{(group) => <For each={group.sections}>{(section) => section.element}</For>}</For>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+export default function Playground() {
+  return (
+    <PlaygroundLayout>
       <ButtonsSection />
       <CheckboxesSection />
       <FieldWrappersSection />
@@ -442,6 +731,6 @@ export default function Playground() {
       <TablesSection />
       <AtRuleAliasesSection />
       <NestingSection />
-    </main>
+    </PlaygroundLayout>
   );
 }

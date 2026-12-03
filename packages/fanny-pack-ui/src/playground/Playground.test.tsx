@@ -1,6 +1,7 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@solidjs/testing-library";
 import { flush } from "solid-js";
+import { css } from "@/design-engine";
 import registry from "../../registry.json";
 import Playground from "./Playground";
 
@@ -78,5 +79,212 @@ describe("Playground", () => {
     fireEvent.click(nesting.getByRole("button", { name: "Show size guide" }));
     flush();
     expect(nesting.getByText(/Size guide:/).className).toContain("@starting__opacity_[0]");
+  });
+});
+
+describe("Playground sidebar nav", () => {
+  const componentNames = Object.keys(registry.components).sort();
+  const designEngineNames = ["at-rule aliases", "nesting"];
+
+  // jsdom has no scrollIntoView. This one records the element it was called on.
+  let scrolledTo: Element[] = [];
+  const { scrollIntoView } = Element.prototype;
+  beforeEach(() => {
+    scrolledTo = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolledTo.push(this);
+    };
+  });
+  afterEach(() => {
+    Element.prototype.scrollIntoView = scrollIntoView;
+    window.history.replaceState(null, "", "/");
+    vi.unstubAllGlobals();
+  });
+
+  const nav = () => screen.getByRole("navigation", { name: "Sections" });
+  const drawer = () => nav().closest("aside")!;
+  const group = (name: string) => within(nav()).getByRole("list", { name });
+  const linkNames = (list: HTMLElement) => within(list).getAllByRole("link").map((link) => link.textContent);
+  const sectionNames = () => screen.getAllByRole("region").map((region) => region.querySelector("h2")!.textContent);
+
+  it.each(Object.keys(registry.components))("links to the %s section by its heading id", (name) => {
+    render(() => <Playground />);
+    const link = within(group("Components")).getByRole("link", { name });
+    expect(link).toHaveAttribute("href", `#playground-${name}`);
+    expect(document.getElementById(`playground-${name}`)).toHaveTextContent(name);
+  });
+
+  it("has one link per section heading", () => {
+    render(() => <Playground />);
+    const hrefs = within(nav()).getAllByRole("link").map((link) => link.getAttribute("href"));
+    const headingIds = screen.getAllByRole("region").map((region) => `#${region.querySelector("h2")!.id}`);
+    expect(hrefs).toEqual(headingIds);
+  });
+
+  it("lists the component sections alphabetically, then the Design Engine sections", () => {
+    render(() => <Playground />);
+    expect(sectionNames()).toEqual([...componentNames, ...designEngineNames]);
+  });
+
+  it("groups the links under Components and Design Engine, each in alphabetical order", () => {
+    render(() => <Playground />);
+    expect(linkNames(group("Components"))).toEqual(componentNames);
+    expect(linkNames(group("Design Engine"))).toEqual(designEngineNames);
+    const headings = within(nav()).getAllByRole("heading").map((heading) => heading.textContent);
+    expect(headings).toEqual(["Components", "Design Engine"]);
+  });
+
+  it("gives every section heading an id without whitespace, so its link is a valid bookmark", () => {
+    render(() => <Playground />);
+    expect(within(group("Design Engine")).getByRole("link", { name: "at-rule aliases" })).toHaveAttribute(
+      "href",
+      "#playground-at-rule-aliases",
+    );
+    for (const region of screen.getAllByRole("region")) expect(region.querySelector("h2")!.id).not.toMatch(/\s/);
+  });
+
+  // An absolutely positioned element in a section, like the Price input's hidden description, is placed against
+  // main, so it stays inside main's scroll box. Without it, it stretches the page and the window scrolls at @xl.
+  it("makes main the box that positioned elements in the sections are placed against", () => {
+    render(() => <Playground />);
+    expect([...document.querySelector("main")!.classList]).toContain(css({ position: "relative" }));
+  });
+
+  it("scrolls to the section in the URL hash when the page opens", () => {
+    window.history.replaceState(null, "", "/#playground-tables");
+    render(() => <Playground />);
+    flush();
+    expect(scrolledTo).toEqual([document.getElementById("playground-tables")]);
+  });
+
+  it("waits for the header's height before it scrolls to the section in the URL hash", () => {
+    // This ResizeObserver holds its report until the test sends it, the way a browser reports after layout.
+    let report = (_height: number) => {};
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(private callback: ResizeObserverCallback) {}
+        observe(target: Element) {
+          report = (height) => {
+            const entry = { target, borderBoxSize: [{ blockSize: height, inlineSize: 400 }] };
+            this.callback([entry as unknown as ResizeObserverEntry], this as unknown as ResizeObserver);
+          };
+        }
+        disconnect() {}
+      },
+    );
+    window.history.replaceState(null, "", "/#playground-tables");
+    render(() => <Playground />);
+    flush();
+    expect(scrolledTo).toEqual([]);
+
+    const page = document.querySelector("header")!.parentElement!;
+    let heightWhenScrolled = "";
+    Element.prototype.scrollIntoView = function (this: Element) {
+      heightWhenScrolled = page.style.getPropertyValue("--playground-header-height");
+      scrolledTo.push(this);
+    };
+    report(120);
+    report(168);
+    expect(scrolledTo).toEqual([document.getElementById("playground-tables")]);
+    expect(heightWhenScrolled).toBe("120px");
+  });
+
+  describe("below @xl", () => {
+    const menuButton = () => screen.getByRole("button", { name: "Sections menu" });
+
+    function openDrawer() {
+      render(() => <Playground />);
+      fireEvent.click(menuButton());
+      flush();
+    }
+
+    it("starts with the drawer closed", () => {
+      render(() => <Playground />);
+      flush();
+      expect(menuButton()).toHaveAttribute("aria-expanded", "false");
+      expect(menuButton()).toHaveAttribute("aria-controls", "playground-nav");
+      expect(drawer()).toHaveAttribute("inert");
+    });
+
+    it("opens the drawer from the menu button, makes the page behind it inert and moves focus in", () => {
+      openDrawer();
+      expect(menuButton()).toHaveAttribute("aria-expanded", "true");
+      expect(document.querySelector("main")).toHaveAttribute("inert");
+      expect(document.querySelector("header")).toHaveAttribute("inert");
+      expect(document.body.style.overflow).toBe("hidden");
+      expect(screen.getByRole("button", { name: "Close menu" })).toHaveFocus();
+    });
+
+    it("closes on Escape and returns focus to the menu button", () => {
+      render(() => <Playground />);
+      menuButton().focus();
+      fireEvent.click(menuButton());
+      flush();
+      fireEvent.keyDown(document, { key: "Escape" });
+      flush();
+      expect(menuButton()).toHaveAttribute("aria-expanded", "false");
+      expect(document.querySelector("main")).not.toHaveAttribute("inert");
+      expect(document.body.style.overflow).toBe("");
+      expect(menuButton()).toHaveFocus();
+    });
+
+    it("closes when you click a link, then scrolls to the section and puts it in the URL", () => {
+      openDrawer();
+      fireEvent.click(within(group("Components")).getByRole("link", { name: "modals" }));
+      flush();
+      expect(menuButton()).toHaveAttribute("aria-expanded", "false");
+      expect(document.querySelector("main")).not.toHaveAttribute("inert");
+      expect(scrolledTo).toEqual([document.getElementById("playground-modals")]);
+      expect(window.location.hash).toBe("#playground-modals");
+    });
+
+    it("keeps headings clear of the sticky header at its measured height", () => {
+      // jsdom has no layout. This ResizeObserver reports the header as 168px tall, its height at 320px wide.
+      vi.stubGlobal(
+        "ResizeObserver",
+        class {
+          constructor(private callback: ResizeObserverCallback) {}
+          observe(target: Element) {
+            const entry = { target, borderBoxSize: [{ blockSize: 168, inlineSize: 320 }] };
+            this.callback([entry as unknown as ResizeObserverEntry], this as unknown as ResizeObserver);
+          }
+          disconnect() {}
+        },
+      );
+      render(() => <Playground />);
+      flush();
+      const page = document.querySelector("header")!.parentElement!;
+      expect(page.style.getPropertyValue("--playground-header-height")).toBe("168px");
+      expect([...document.getElementById("playground-tables")!.classList]).toContain(
+        css({ scrollMarginTop: "calc(var(--playground-header-height) + 1rem)" }),
+      );
+    });
+
+    it("turns off the drawer's slide for reduced-motion users", () => {
+      render(() => <Playground />);
+      expect([...drawer().classList]).toContain(css({ "@reducedMotion": { transition: "none" } }));
+    });
+  });
+
+  describe("from @xl up", () => {
+    beforeEach(() => {
+      vi.stubGlobal("matchMedia", (query: string) => ({
+        matches: true,
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }));
+    });
+
+    it("keeps the sidebar open beside the content and lets a link scroll on its own", () => {
+      render(() => <Playground />);
+      flush();
+      expect(drawer()).not.toHaveAttribute("inert");
+      expect(document.querySelector("main")).not.toHaveAttribute("inert");
+      const link = within(group("Components")).getByRole("link", { name: "tables" });
+      // fireEvent returns false when a handler called preventDefault(). The browser handles the bookmark link.
+      expect(fireEvent.click(link)).toBe(true);
+    });
   });
 });
