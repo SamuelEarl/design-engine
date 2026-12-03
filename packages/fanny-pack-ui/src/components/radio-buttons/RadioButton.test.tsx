@@ -46,4 +46,12 @@ describe("<RadioButton />", () => {
 
     expect(getByText("Small").className.split(" ")).toContain(css({ marginBottom: theme.sizes[4] }));
   });
+
+  test("the dot has no transition for reduced-motion users", () => {
+    const { getByLabelText } = render(() => <RadioButton name="size" value="sm" label="Small" />);
+
+    expect(getByLabelText("Small").className.split(" ")).toContain(
+      css({ "&::before": { "@reducedMotion": { transition: "none" } } }),
+    );
+  });
 });

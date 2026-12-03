@@ -58,4 +58,12 @@ describe("<Checkbox />", () => {
 
     expect(getByText("Accept terms").className.split(" ")).toContain(css({ marginBottom: theme.sizes[4] }));
   });
+
+  test("the checkmark has no transition for reduced-motion users", () => {
+    const { getByLabelText } = render(() => <Checkbox label="Accept terms" />);
+
+    expect(getByLabelText("Accept terms").className.split(" ")).toContain(
+      css({ "&::before": { "@reducedMotion": { transition: "none" } } }),
+    );
+  });
 });

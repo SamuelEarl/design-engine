@@ -114,12 +114,12 @@ When the radio button is checked, the circle takes the primary fill color. The i
 
 | Style key | Effect |
 |-----------|--------|
-| `"&::before"` | Draws the dot at `scale(0)`, so it's hidden |
-| `"&:checked::before"` | Scales the dot to full size with the `theme.transitions.transform` transition |
+| `"&::before"` | Draws the dot at `scale(0)`, so it's hidden, and sets the `theme.transitions.transform` transition. Its `"@reducedMotion"` style turns that transition off |
+| `"&:checked::before"` | Scales the dot to full size. The `"&::before"` transition animates the change |
 
 The dot is filled by an inset `box-shadow` in `currentcolor`. The `:checked` style sets `color` to the primary text color. The `:disabled` style sets `color` to the disabled text color, so the dot dims when the radio button is disabled. Windows high contrast mode removes box shadows, so the dot's `backgroundColor` of `CanvasText` shows instead, in the system text color.
 
-`preflight.css` turns off transitions for people who set reduced motion in their OS, so the dot appears without the scale animation for them. The checkbox uses the same transition token, so the two controls animate the same way.
+For people who set reduced motion in their OS, the `"@reducedMotion": { transition: "none" }` style in `"&::before"` turns the transition off, so the dot appears without the scale animation. `preflight.css` stops only animations, so each component turns off its own transitions. The checkbox uses the same transition token, so the two controls animate the same way.
 
 The hover shadow uses the `"&:where(label:hover *)"` style key. That key matches the input when the pointer is over its `<label>`. `:where()` adds no specificity, so the `:disabled` rule wins over it.
 

@@ -142,7 +142,7 @@ The component doesn't accept `class`. Pass a style object to `cssOverrides` inst
 
 `Button.tsx` builds its class with one `css()` call. It passes these style objects in this order:
 
-1. `btnBaseStyles` from `Button.styles.ts`. These are the layout, border, outline, and disabled styles that every button shares.
+1. `btnBaseStyles` from `Button.styles.ts`. These are the layout, border, outline, and disabled styles that every button shares. The outline color changes over 150ms, and an `"@reducedMotion"` style turns that transition off for people who set reduced motion in their OS.
 2. `btnVariantStyles[variant]` from `Button.styles.ts`. This sets the fill, text, and border colors, and the hover, active, and focus styles.
 3. `hollowBtnStyles[variant]` from `Button.styles.ts`, only when `hollow` is true. This makes the background transparent and sets the text color.
 4. `elementStyles.buttonSizes[size]` from `src/design-engine/styles/elements.styles.ts`. This sets the font size, padding, and gap.

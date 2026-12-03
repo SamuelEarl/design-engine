@@ -1026,6 +1026,8 @@ css({
 - **Width aliases must go from narrow to wide in one unit**, or the build fails. A width alias is an `@media` alias whose whole condition is `(min-width: X)` or `(width >= X)`. Other aliases (reduced motion, `@container`, `@supports`, `max-width`, combined queries, …) skip this check and can go anywhere.
 - **Renaming or removing an alias breaks every style that uses it.** You get a type error and a build error at each use. Renaming also changes class names, because the alias, `@` included, is part of the class name.
 
+**Reduced motion is split between `preflight.css` and your components.** The reduced-motion rule in `preflight.css` covers animations only: for reduced-motion users it cuts every animation to one 0.01ms run with `!important`, so an `@reducedMotion` style can't give an animation a longer duration. Transitions are each component's job. Give every transition an `@reducedMotion` style, such as `transition: "none"` or a short opacity fade, and write it at the outer level, not inside a breakpoint, so it wins at every screen size (see the Roadmap note in [How nested aliases sort](#how-nested-aliases-sort)). The Fanny Pack UI Button, Checkbox and RadioButton do this.
+
 An alias name is `@` followed by letters and digits, such as `@md` or `@reducedMotion`. Its value is one `@media`, `@container`, or `@supports` rule with a condition and no block, or `@starting-style` with no condition. The build fails on anything else, such as an old breakpoint value like `"768px"`, and suggests the at-rule to write instead.
 
 A raw at-rule key such as `"@media (width >= 768px)"` fails the types and the build: add an alias for it instead.

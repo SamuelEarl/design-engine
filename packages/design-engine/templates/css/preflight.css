@@ -372,10 +372,13 @@ video {
 }
 
 /*
-Turn off animations and transitions for people who ask for reduced motion in their OS settings.
+Turn off animations for people who ask for reduced motion in their OS settings.
 This file is in the `reset` layer, and an `!important` declaration in a lower layer beats a normal declaration in a
 higher layer, so this rule wins over the atomic classes. A 0.01ms duration, rather than none, still fires
-`animationend` and `transitionend` events.
+`animationend` events.
+Transitions are each component's job: give every transition an `@reducedMotion` style, such as
+`"@reducedMotion": { transition: "none" }` or a short opacity fade. Write it at the outer level, not inside a
+breakpoint, so it wins at every screen size.
 */
 
 @media (prefers-reduced-motion: reduce) {
@@ -384,7 +387,6 @@ higher layer, so this rule wins over the atomic classes. A 0.01ms duration, rath
 	::after {
 		animation-duration: 0.01ms !important;
 		animation-iteration-count: 1 !important;
-		transition-duration: 0.01ms !important;
 		scroll-behavior: auto !important;
 	}
 }

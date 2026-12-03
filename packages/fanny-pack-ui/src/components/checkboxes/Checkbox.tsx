@@ -44,6 +44,8 @@ const checkboxStyles = {
     clipPath: "polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%)",
     transform: "scale(0)",
     transition: theme.transitions.transform,
+    // Reduced-motion users get the mark at once, without the scale animation.
+    "@reducedMotion": { transition: "none" },
   },
   "&:checked": {
     backgroundColor: colors.primaryFillColor,

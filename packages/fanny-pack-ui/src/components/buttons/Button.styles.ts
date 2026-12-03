@@ -18,6 +18,8 @@ export const btnBaseStyles = {
   outlineOffset: theme.outlines.outlineOffset,
   cursor: "pointer",
   transition: "outline-color 150ms ease",
+  // Reduced-motion users get the outline color at once, without the fade.
+  "@reducedMotion": { transition: "none" },
   // "&:hover": { outlineWidth: canvas.outline.width },
   // "&:focus-visible": { outlineWidth: canvas.outline.width },
   "&:disabled": elementStyles.disabledStyles,

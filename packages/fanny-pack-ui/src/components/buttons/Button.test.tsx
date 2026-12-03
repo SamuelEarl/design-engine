@@ -61,4 +61,10 @@ describe("<Button />", () => {
     expect(classes).toContain(css({ width: "auto" }));
     expect(classes).not.toContain(css({ width: "100%" }));
   });
+
+  test("the outline has no transition for reduced-motion users", () => {
+    const { getByRole } = render(() => <Button variant="primary">Save</Button>);
+
+    expect(classesOf(getByRole("button"))).toContain(css({ "@reducedMotion": { transition: "none" } }));
+  });
 });

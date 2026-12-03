@@ -45,6 +45,8 @@ const radioStyles = {
     backgroundColor: "CanvasText",
     transform: "scale(0)",
     transition: theme.transitions.transform,
+    // Reduced-motion users get the mark at once, without the scale animation.
+    "@reducedMotion": { transition: "none" },
   },
   "&:checked": {
     backgroundColor: colors.primaryFillColor,
