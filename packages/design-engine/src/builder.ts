@@ -75,6 +75,19 @@ function baseDeclarations(blocks: BaseBlock[]): Declaration[] {
   );
 }
 
+// Checks each base selector once, under the first rule that has it, so a bad selector with aliases is one error, not
+// one per alias. The plain rules come first, so a selector with a plain rule is named without its aliases.
+function baseSelectors(blocks: BaseBlock[]): SelectorInput[] {
+  const seen = new Set<string>();
+  const inputs: SelectorInput[] = [];
+  for (const block of blocks) {
+    if (seen.has(block.selector)) continue;
+    seen.add(block.selector);
+    inputs.push({ selector: block.selector, source: baseSource(block) });
+  }
+  return inputs;
+}
+
 function keyframeDeclarations(blocks: KeyframesBlock[]): Declaration[] {
   return blocks.flatMap(({ name, stops }) =>
     stops.flatMap(({ selector, declarations }) =>
@@ -254,7 +267,7 @@ export function buildCSS({ theme, colorModes, base, styles }: BuildInput): strin
       ...styleDeclarations(checkedStyles, engine),
     ],
     selectors: [
-      ...baseRules.map(block => ({ selector: block.selector, source: baseSource(block) })),
+      ...baseSelectors(baseRules),
       ...styleSelectors(checkedStyles, engine),
     ],
     keyframeStops: keyframeStops(keyframes),

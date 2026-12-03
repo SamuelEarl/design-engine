@@ -639,6 +639,31 @@ describe("buildCSS", () => {
         expect(message).toContain("base selector \"p:first-line\"\n    \":first-line\" is the old single-colon spelling of a pseudo-element. Write \"::first-line\"");
       });
 
+      // The starting-style boost puts ":not(#\#)" before a "::" pseudo-element only. A single-colon one never reaches it,
+      // because the build fails first.
+      it("fails on the single-colon spelling under a base alias, so the starting-style boost never sees it", () => {
+        const message = buildError({
+          theme: { ...theme, atRuleAliases: { ...theme.atRuleAliases, "@starting": "@starting-style" } },
+          base: { "p:before": { "@starting": { opacity: "0" } } },
+          styles: {},
+        });
+
+        expect(message).toContain("base selector \"p:before\"\n    \":before\" is the old single-colon spelling of a pseudo-element. Write \"::before\"");
+      });
+
+      it("reports a bad base selector once, however many aliases it has", () => {
+        const message = buildError({
+          theme,
+          base: {
+            "p:before": { color: theme.colors.ink, "@md": { color: theme.colors.paper }, "@lg": { color: theme.colors.ink } },
+          },
+          styles: {},
+        });
+
+        expect(message).toContain("design-engine: 1 CSS validation error\n");
+        expect(message).toContain("base selector \"p:before\"\n    \":before\" is the old single-colon spelling");
+      });
+
       it("accepts known names, vendor-prefixed names, and a pseudo-class after a pseudo-element", () => {
         expect(() => buildCSS({
           theme,
