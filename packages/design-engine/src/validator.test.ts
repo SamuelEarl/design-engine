@@ -169,6 +169,23 @@ describe("validate", () => {
     expect(errors.map(e => e.reason)).toEqual([importantReason, importantReason]);
   });
 
+  // Base styles, keyframes and color tokens aren't css() arguments, so each gets its own reason.
+  it.each([
+    ["base", "`!important` is not supported in base styles: an `!important` base rule would beat every atomic class, so no `css()` style could override it"],
+    ["keyframe", "`!important` is not supported in a keyframe: browsers ignore a declaration with `!important` in a keyframe"],
+    ["colorToken", "`!important` is not supported in a color token: write only the color, such as \"oklch(0.2 0 0)\""],
+  ] as const)("reports !important in a %s declaration with its own reason", (origin, reason) => {
+    const errors = validate({
+      declarations: [
+        { property: "width", value: "10px !important", source: "a", origin },
+        { property: "--gap", value: "1rem !important", source: "a", origin },
+      ],
+      selectors: [],
+    });
+
+    expect(errors.map(e => e.reason)).toEqual([reason, reason]);
+  });
+
   it("reports var() that isn't lowercase", () => {
     const [error] = validate({
       declarations: [{ property: "width", value: "calc(var(--a) + VAR(--b))", source: "style \"a\"" }],

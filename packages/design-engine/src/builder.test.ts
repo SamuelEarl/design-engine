@@ -373,6 +373,20 @@ describe("buildCSS", () => {
       expect(message).toContain("base selector \"body p\" (@md): width: 10pxx");
     });
 
+    it("gives the !important reason for where the declaration came from", () => {
+      const message = buildError({
+        theme: { ...theme, keyframes: { fade: { from: { opacity: "0 !important" } } } },
+        colorModes: { light: { inkColor: "oklch(0.2 0 0) !important" }, dark: { inkColor: "oklch(0.9 0 0)" } },
+        base: { body: { width: "10px !important" } },
+        styles: { card: { width: "10px !important" } },
+      });
+
+      expect(message).toContain("style \"card\": width: 10px !important\n    `!important` is not supported: `css()` already makes");
+      expect(message).toContain("base selector \"body\": width: 10px !important\n    `!important` is not supported in base styles");
+      expect(message).toContain("keyframe \"fade\" at \"from\": opacity: 0 !important\n    `!important` is not supported in a keyframe");
+      expect(message).toContain("color token \"inkColor\": color: oklch(0.2 0 0) !important\n    `!important` is not supported in a color token");
+    });
+
     it("fails on a raw at-rule key in the base styles", () => {
       const message = buildError({ theme, base: { nav: { "@media print": { display: "none" } } }, styles: {} });
 

@@ -9,8 +9,11 @@ import { forgivingPseudoClasses, pseudoSelectors, startingStylePattern } from ".
 const require = createRequire(import.meta.url);
 const mdnSelectors = require("mdn-data/css/selectors.json") as Record<string, unknown>;
 
-// `property` is the CSS name (kebab-case). `source` says where the declaration came from.
-export type Declaration = { property: string; value: string; source: string };
+// `property` is the CSS name (kebab-case). `source` says where the declaration came from, for the error. `origin` says
+// what kind of input it came from, which picks the `!important` reason. Leave it out for a css() style.
+export type Declaration = { property: string; value: string; source: string; origin?: DeclarationOrigin };
+
+export type DeclarationOrigin = "base" | "keyframe" | "colorToken";
 
 // A selector, or a keyframe stop such as "from" or "0%, 50%".
 export type SelectorInput = { selector: string; source: string };
@@ -26,10 +29,25 @@ export type ValidationError = {
   reason: string;
 };
 
-// !important isn't needed, because css() already makes the last argument win. CSS drops comments when it reads a value,
-// so whitespace and closed comments can sit between "!" and "important".
+// CSS drops comments when it reads a value, so whitespace and closed comments can sit between "!" and "important".
 const importantPattern = /^!(?:\s|\/\*[\s\S]*?\*\/)*important/i;
-const importantReason = "`!important` is not supported: `css()` already makes the last argument win, so pass the override as a later argument";
+
+// Why !important isn't needed, for each kind of input. A css() style doesn't need it, because css() already makes the
+// last argument win. A base style mustn't have it: !important reverses the layer order, so an !important rule in the
+// base layer would beat every atomic class. Browsers ignore an !important declaration in a keyframe. A color token is
+// only a color.
+function importantReason(origin: DeclarationOrigin | undefined): string {
+  switch (origin) {
+    case "base":
+      return "`!important` is not supported in base styles: an `!important` base rule would beat every atomic class, so no `css()` style could override it";
+    case "keyframe":
+      return "`!important` is not supported in a keyframe: browsers ignore a declaration with `!important` in a keyframe";
+    case "colorToken":
+      return "`!important` is not supported in a color token: write only the color, such as \"oklch(0.2 0 0)\"";
+    default:
+      return "`!important` is not supported: `css()` already makes the last argument win, so pass the override as a later argument";
+  }
+}
 
 // A custom property name: "--" and then letters, digits, "-", "_" or non-ASCII characters. "--" alone is reserved.
 const customPropertyName = /^--[\w\u{80}-\u{10FFFF}-]+$/u;
@@ -41,7 +59,7 @@ const customPropertyName = /^--[\w\u{80}-\u{10FFFF}-]+$/u;
 // can't end with one: it would escape the "}" that closes the rule. A string can't hold a raw newline, because CSS ends
 // the string there and the rest of the line starts a new one. A comment is skipped, so a quote or ";" in it is fine.
 // "!important" fails outside quotes and comments, as in any other value, and is fine inside them, where it is only text.
-function customPropertyProblem(property: string, value: string): string | undefined {
+function customPropertyProblem(property: string, value: string, origin: DeclarationOrigin | undefined): string | undefined {
   if (!customPropertyName.test(property)) {
     return "A custom property name is \"--\" and then letters, digits, \"-\", \"_\" or non-ASCII characters, such as \"--childColor\"";
   }
@@ -64,7 +82,7 @@ function customPropertyProblem(property: string, value: string): string | undefi
       i = end + 1;
     }
     else if (char === "\"" || char === "'") quote = char;
-    else if (char === "!" && importantPattern.test(value.slice(i))) return importantReason;
+    else if (char === "!" && importantPattern.test(value.slice(i))) return importantReason(origin);
     else if (char === ";" || char === "{" || char === "}") {
       return `A custom property value can't hold "${char}" outside quotes, because it ends the declaration or the rule`;
     }
@@ -76,14 +94,14 @@ function customPropertyProblem(property: string, value: string): string | undefi
   return closers.length > 0 ? unbalanced : undefined;
 }
 
-function checkDeclaration({ property, value, source }: Declaration): ValidationError | undefined {
+function checkDeclaration({ property, value, source, origin }: Declaration): ValidationError | undefined {
   const fail = (reason: string): ValidationError => ({ source, property, value, reason });
   // A custom property checks !important itself, because its value can hold the text in quotes or a comment.
   if (property.startsWith("--")) {
-    const reason = customPropertyProblem(property, value);
+    const reason = customPropertyProblem(property, value, origin);
     return reason ? fail(reason) : undefined;
   }
-  if (/!\s*important/i.test(value)) return fail(importantReason);
+  if (/!\s*important/i.test(value)) return fail(importantReason(origin));
   // css-tree can't match a value that uses var(), so those values are skipped. The skip only
   // recognizes lowercase var(), so other spellings fail here with a clear reason.
   const varCalls = value.match(/var\(/gi) ?? [];

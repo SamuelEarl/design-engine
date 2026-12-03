@@ -1443,7 +1443,7 @@ These continue the numbering of the earlier builds and use the same method (`bui
 | 25 | `{ ":hover": { "--childColor": "blue" } }` | ❌ fails | `.hover__--childColor_\[blue\]:hover{--child-color:blue}`. Renamed the same way. |
 | 26 | `{ width: "var(--progress)" }` (Fix A) | ✅ passes | `.width_\[var\(--progress\)\]{width:var(--progress)}` |
 | 27 | `{ minHeight: ["100vh", "100dvh"] }` | ❌ fails | Throws `design-engine: "minHeight" has an object or array value…` |
-| 28 | `{ color: "red !important" }` | ✅ passes | Build fails: `` `!important` is not supported `` |
+| 28 | `{ color: "red !important" }` | ✅ passes | Build fails: `` `!important` is not supported ``. #123 later added the reason to the message, with one reason for `css()` styles and others for base styles, keyframes, and color tokens. |
 | 29 | `{ boxShadow: theme.boxShadows.card }` | ✅ passes | `.boxShadow_boxShadows-card{box-shadow:0px 2px 4px 0px var(--colors-ink)}` |
 | 30 | `{ boxShadow: "var(--colors-ink) 0px 2px 4px 0px" }` (color first) | ✅ passes | `.boxShadow_\[var\(--colors-ink\)-0px-2px-4px-0px\]{…}`. Valid CSS, but no token name. |
 | 31 | `{ boxShadow: "0px  2px 4px 0px var(--colors-ink)" }` (two spaces) | ✅ passes | `.boxShadow_\[0px-2px-4px-0px-var\(--colors-ink\)\]{…}`. Valid CSS, but no token name. |

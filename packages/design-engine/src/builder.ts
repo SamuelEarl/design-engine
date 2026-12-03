@@ -71,7 +71,7 @@ function baseSource({ selector, aliases }: BaseBlock): string {
 
 function baseDeclarations(blocks: BaseBlock[]): Declaration[] {
   return blocks.flatMap(block =>
-    block.declarations.map(([property, value]) => ({ property, value, source: baseSource(block) })),
+    block.declarations.map(([property, value]) => ({ property, value, source: baseSource(block), origin: "base" })),
   );
 }
 
@@ -91,7 +91,7 @@ function baseSelectors(blocks: BaseBlock[]): SelectorInput[] {
 function keyframeDeclarations(blocks: KeyframesBlock[]): Declaration[] {
   return blocks.flatMap(({ name, stops }) =>
     stops.flatMap(({ selector, declarations }) =>
-      declarations.map(([property, value]) => ({ property, value, source: `keyframe "${name}" at "${selector}"` })),
+      declarations.map(([property, value]) => ({ property, value, source: `keyframe "${name}" at "${selector}"`, origin: "keyframe" })),
     ),
   );
 }
@@ -134,7 +134,7 @@ function colorTokenSource(name: string, mode: ColorMode): string {
 
 // Styles hold var(--colors-<name>), which the validator skips, so this checks each raw token value as a color.
 function colorTokenDeclarations(tokens: Record<string, string>, mode: ColorMode): Declaration[] {
-  return Object.entries(tokens).map(([name, value]) => ({ property: "color", value, source: colorTokenSource(name, mode) }));
+  return Object.entries(tokens).map(([name, value]) => ({ property: "color", value, source: colorTokenSource(name, mode), origin: "colorToken" }));
 }
 
 // A token name goes into a variable name and a class name as is, and the validator skips custom properties, so a
