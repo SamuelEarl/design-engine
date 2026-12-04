@@ -8,7 +8,7 @@ import { runCli } from "./fanny-pack.js";
 // These tests run the CLI against temp app folders with the real file system, the real master copy and the real
 // registry.json.
 
-const masterDir = join(import.meta.dirname, "../../src/components");
+const masterDir = join(import.meta.dirname, "../../components");
 let appRoots: string[] = [];
 
 afterEach(() => {

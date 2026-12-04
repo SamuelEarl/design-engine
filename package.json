@@ -2,6 +2,7 @@
   "name": "@thega/design-engine",
   "version": "0.0.0",
   "private": true,
+  "packageManager": "pnpm@10.11.0",
   "description": "An atomic CSS engine: style objects in TypeScript, one generated stylesheet at build time.",
   "type": "module",
   "engines": {
@@ -18,7 +19,8 @@
     }
   },
   "bin": {
-    "design-engine": "./bin/design-engine.js"
+    "design-engine": "./bin/design-engine.js",
+    "fanny-pack": "./bin/fanny-pack.js"
   },
   "publishConfig": {
     "access": "public",
@@ -33,12 +35,17 @@
       }
     },
     "bin": {
-      "design-engine": "./dist/cli.js"
+      "design-engine": "./dist/cli.js",
+      "fanny-pack": "./dist/fanny-pack/cli.js"
     }
   },
   "files": [
     "dist",
-    "templates"
+    "templates",
+    "!templates/css/generated.css",
+    "components",
+    "!components/**/*.test.*",
+    "registry.json"
   ],
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json && cp src/virtual-module.d.ts dist/",

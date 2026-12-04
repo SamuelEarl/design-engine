@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The `fanny-pack` command. The published package runs the compiled cli/dist/cli.js. In the workspace,
+// The `fanny-pack` command. The published package runs the compiled dist/fanny-pack/cli.js. In the workspace,
 // bin/fanny-pack.js runs this file through tsx, so it needs no build.
 import { runCli } from "./fanny-pack.js";
 

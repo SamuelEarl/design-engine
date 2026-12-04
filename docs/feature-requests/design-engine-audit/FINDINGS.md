@@ -6,7 +6,7 @@ This file compares native CSS, StyleX, Panda CSS and the Design Engine, one feat
 - **Selectors and conditions**: #112 (1b)
 - **Values, theme and API**: #113 (1c)
 - **Key-typing measurements**: #114 (1d). These are measurements, not rows, so they have no verdict.
-- **ADR checkpoint**: #117 (1e) added the "Nested and stacked at-rules" row and reworked the `@starting-style` row. The maintainer's decisions are recorded in [ADR 0005](../../adr/0005-DESIGN-ENGINE-CONDITIONS-AND-AT-RULE-ALIASES.md) (accepted 25 Nov 2026), and #117 updated the rows they changed.
+- **ADR checkpoint**: #117 (1e) added the "Nested and stacked at-rules" row and reworked the `@starting-style` row. The maintainer's decisions are recorded in [ADR 0005](../../adr/0001-DESIGN-ENGINE-CONDITIONS-AND-AT-RULE-ALIASES.md) (accepted 25 Nov 2026), and #117 updated the rows they changed.
 
 Other issues this file refers to by their PRD names: 1d is the key-typing spike (#114), 1e is the ADR checkpoint (#117), issue 2 is `atRuleAliases` replacing `mediaQueries` (#116), and issue 3 is `&` nesting (#118).
 

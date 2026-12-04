@@ -1,27 +1,61 @@
 // @vitest-environment node
-// The npm package is a copy tool: the CLI plus a snapshot of the master copy. Apps must never import from it, so it
-// has no entry point a bundler or Node could resolve.
+// The repo root is the published package. Its engine and Vite plugin stay framework-neutral, so Solid must never be a
+// dependency of any kind: the master components and the playground bring their own Solid as dev dependencies.
 import { describe, expect, it } from "vitest";
 import packageJson from "../package.json";
 
-type Manifest = Record<string, unknown> & { publishConfig?: Record<string, unknown> };
+type Manifest = Record<string, unknown> & {
+  dependencies?: Record<string, string>;
+  peerDependencies?: Record<string, string>;
+  devDependencies?: Record<string, string>;
+  optionalDependencies?: Record<string, string>;
+  bin?: Record<string, string>;
+  publishConfig?: { bin?: Record<string, string> };
+};
 const manifest = packageJson as Manifest;
 
+const isSolid = (name: string) => name === "solid-js" || name.startsWith("@solidjs/");
+
 describe("package.json", () => {
-  it.each(["main", "module", "browser", "types", "typings"])("has no %s, in the workspace or when published", (field) => {
-    expect(manifest).not.toHaveProperty(field);
-    expect(manifest.publishConfig).not.toHaveProperty(field);
+  it("has only the engine's runtime dependencies", () => {
+    expect(Object.keys(manifest.dependencies ?? {}).sort()).toEqual(["css-tree", "csstype", "mdn-data"]);
   });
 
-  // Without an exports field, a deep import such as "@thega/fanny-pack-ui/src/components/buttons/Button.tsx" would
-  // still resolve. An empty exports map blocks every import of the package.
-  it("blocks every import with an empty exports map", () => {
-    expect(manifest.exports).toEqual({});
-    expect(manifest.publishConfig).not.toHaveProperty("exports");
+  it("has typescript and vite as its only peer dependencies", () => {
+    expect(Object.keys(manifest.peerDependencies ?? {}).sort()).toEqual(["typescript", "vite"]);
   });
 
-  it("publishes only the compiled CLI, the master copy's components without their tests, and registry.json", () => {
-    expect(manifest.files).toEqual(["cli/dist", "src/components", "!src/components/**/*.test.*", "registry.json"]);
-    expect(manifest.publishConfig?.bin).toEqual({ "fanny-pack": "./cli/dist/cli.js" });
+  it.each(["dependencies", "peerDependencies", "devDependencies", "optionalDependencies"] as const)(
+    "has no Solid package in %s",
+    (field) => {
+      expect(Object.keys(manifest[field] ?? {}).filter(isSolid)).toEqual([]);
+    },
+  );
+
+  // Nothing is published until backops-solidjs#86.
+  it("stays private", () => {
+    expect(manifest.private).toBe(true);
+  });
+
+  it("keeps both CLIs, as source in the workspace and compiled when published", () => {
+    expect(manifest.bin).toEqual({
+      "design-engine": "./bin/design-engine.js",
+      "fanny-pack": "./bin/fanny-pack.js",
+    });
+    expect(manifest.publishConfig?.bin).toEqual({
+      "design-engine": "./dist/cli.js",
+      "fanny-pack": "./dist/fanny-pack/cli.js",
+    });
+  });
+
+  it("publishes the engine, the templates, the master components without their tests, and the registry", () => {
+    expect(manifest.files).toEqual([
+      "dist",
+      "templates",
+      "!templates/css/generated.css",
+      "components",
+      "!components/**/*.test.*",
+      "registry.json",
+    ]);
   });
 });

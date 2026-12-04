@@ -1,6 +1,6 @@
 // A unified diff of two texts, in the format `diff -u` and `git diff` print. `fanny-pack diff` uses it to show how
-// an app's copies differ from the master copy. It's a copy of packages/design-engine/src/unified-diff.ts, so the CLI
-// doesn't depend on the Design Engine.
+// an app's copies differ from the master copy. It's a copy of src/unified-diff.ts, left from when the CLI was a
+// separate package. The two are merged into one in a later slice.
 
 // A line of a text. noNewline marks a last line with no "\n" after it.
 type TextLine = { text: string; noNewline: boolean };

@@ -1,6 +1,6 @@
 # Fanny Pack UI
 
-Copy-paste Solid components, styled with the [Design Engine](../design-engine/README.md).
+Copy-paste Solid components, styled with the [Design Engine](../README.md).
 
 Fanny Pack UI is not a component library you install and import. It's a CLI that copies components into your app. Once a component is copied, the copy is yours: edit it however you like. The package never updates or overwrites your copies. To bring in later fixes, you compare your copies with the current master copy and merge what you want by hand.
 
@@ -61,18 +61,17 @@ pnpm dlx @thega/fanny-pack-ui diff --all
 
 To pick up the latest fixes, run `diff` with the newest release, for example `pnpm dlx @thega/fanny-pack-ui@latest diff --all`.
 
-### In this monorepo
+### From this repo
 
-The apps here (`apps/backoffice-frontend` and `apps/storefront`) own their copies too. A fix meant for every app goes into the master copy in `packages/fanny-pack-ui/src/components` first, and then into each app by hand, with `diff` showing what changed.
+The master copy is in `components/`. A fix meant for every app goes there first, and then into each app by hand, with `diff` showing what changed.
 
-In the workspace, `bin/fanny-pack.js` runs the TypeScript source through `tsx`, so it needs no build. Run it from the app's folder:
+In this repo, `bin/fanny-pack.js` runs the TypeScript source in `src/fanny-pack/` through `tsx`, so it needs no build. Run it from the app's folder, with the path to this repo:
 
 ```sh
-cd apps/backoffice-frontend
-node ../../packages/fanny-pack-ui/bin/fanny-pack.js diff --all
+node <path-to-design-engine>/bin/fanny-pack.js diff --all
 ```
 
-The published package runs the compiled `cli/dist/cli.js` instead. `pnpm build:cli` compiles it, and `prepack` runs that before packing.
+The published package runs the compiled `dist/fanny-pack/cli.js` instead. `pnpm build` compiles it, and `prepack` runs that before packing.
 
 ## `registry.json`
 
@@ -90,9 +89,9 @@ The published package runs the compiled `cli/dist/cli.js` instead. `pnpm build:c
 }
 ```
 
-- `files`: every file in the component's folder except its tests, including its docs, relative to `src/components`.
+- `files`: every file in the component's folder except its tests, including its docs, relative to `components/` here and to `src/components` in an app.
 - `dependencies`: the other components it imports. `add` copies them too, and their dependencies in turn.
-- `sharedFiles`: loose files in `src/components` that it imports, such as `types.ts` and `utils.ts`.
+- `sharedFiles`: loose files in `components/` that it imports, such as `types.ts` and `utils.ts`.
 
 Test files (`*.test.ts`, `*.test.tsx`) are left out of the registry, so `add` never copies them and `diff` never compares them. They aren't published in the npm package either.
 
@@ -100,15 +99,9 @@ Test files (`*.test.ts`, `*.test.tsx`) are left out of the registry, so `add` ne
 
 ## The master copy and the playground
 
-The master copy is in `src/components`. `src/` is laid out like an app's `src/`, with its own `src/design-engine/`, so the components' `@/` imports resolve here unchanged.
+The master copy is in `components/`. The playground in `playground/` shows every component without an app, with its own `src/design-engine/`.
 
-The playground shows every component without an app:
-
-```sh
-pnpm --filter @thega/fanny-pack-ui dev
-```
-
-It runs on port 4200. Set `HOST=0.0.0.0` to reach it from outside a container or sandbox. `pnpm --filter @thega/fanny-pack-ui test:unit` runs the components' tests, the registry test and the CLI's tests.
+The components and the playground need Solid, so they aren't part of the workspace yet: they join it when the playground is ported, in a later slice. Until then, `pnpm test:unit` runs the registry test and the CLI's tests, but not the components' tests, and `pnpm typecheck` doesn't check the components.
 
 ## Components
 
@@ -116,18 +109,18 @@ Each component's folder has a Markdown file with usage examples and its props:
 
 | Component | Folder | Docs |
 | --- | --- | --- |
-| `Button` | `buttons/` | [`BUTTONS.md`](src/components/buttons/BUTTONS.md) |
-| `Checkbox` | `checkboxes/` | [`CHECKBOXES.md`](src/components/checkboxes/CHECKBOXES.md) |
-| `FieldWrapper` | `field-wrappers/` | [`FIELD_WRAPPER.md`](src/components/field-wrappers/FIELD_WRAPPER.md) |
-| `TextInput`, `CurrencyInput` | `inputs/` | [`TEXT_INPUT.md`](src/components/inputs/TEXT_INPUT.md), [`CURRENCY_INPUT.md`](src/components/inputs/CURRENCY_INPUT.md) |
-| `Link`, `ButtonLink` | `links/` | [`LINKS.md`](src/components/links/LINKS.md) |
-| `Modal` | `modals/` | [`MODALS.md`](src/components/modals/MODALS.md) |
-| `RadioButton` | `radio-buttons/` | [`RADIO_BUTTONS.md`](src/components/radio-buttons/RADIO_BUTTONS.md) |
-| `Table`, `DataTable` | `tables/` | [`TABLES.md`](src/components/tables/TABLES.md) |
+| `Button` | `buttons/` | [`BUTTONS.md`](../components/buttons/BUTTONS.md) |
+| `Checkbox` | `checkboxes/` | [`CHECKBOXES.md`](../components/checkboxes/CHECKBOXES.md) |
+| `FieldWrapper` | `field-wrappers/` | [`FIELD_WRAPPER.md`](../components/field-wrappers/FIELD_WRAPPER.md) |
+| `TextInput`, `CurrencyInput` | `inputs/` | [`TEXT_INPUT.md`](../components/inputs/TEXT_INPUT.md), [`CURRENCY_INPUT.md`](../components/inputs/CURRENCY_INPUT.md) |
+| `Link`, `ButtonLink` | `links/` | [`LINKS.md`](../components/links/LINKS.md) |
+| `Modal` | `modals/` | [`MODALS.md`](../components/modals/MODALS.md) |
+| `RadioButton` | `radio-buttons/` | [`RADIO_BUTTONS.md`](../components/radio-buttons/RADIO_BUTTONS.md) |
+| `Table`, `DataTable` | `tables/` | [`TABLES.md`](../components/tables/TABLES.md) |
 
 ## Styling with the Design Engine
 
-Components are styled with the app's own Design Engine, in `src/design-engine/`. See the [Design Engine README](../design-engine/README.md) for the full rules, including cascade layers and the order of pseudo-state and at-rule rules.
+Components are styled with the app's own Design Engine, in `src/design-engine/`. See the [Design Engine README](../README.md) for the full rules, including cascade layers and the order of pseudo-state and at-rule rules.
 
 Import `css` and the theme from `@/design-engine`. Since this is Solid, the attribute is `class`, not `className`.
 
@@ -152,7 +145,7 @@ css({ fontWeight: "bold" })
 // --------------------------------------------
 // Conditions (hover, focus, disabled states):
 // --------------------------------------------
-// "&" keys nest like native CSS; see "Pseudo-states" in packages/design-engine/README.md.
+// "&" keys nest like native CSS; see "Pseudo-states" in the Design Engine README.
 css({
   backgroundColor: colors.canvasBackgroundColor,
   "&:hover": { boxShadow: theme.boxShadows.surface },
@@ -196,7 +189,7 @@ export function TextInput(props: { cssOverrides?: StyleObject }) {
 
 ### Values known only at runtime
 
-`css()` only takes values it can read at build time (see "Dynamic values" in the [Design Engine README](../design-engine/README.md)). A prop such as a height, a width or an alignment is only known at runtime, so it can't go straight into `css()`. There are three ways around it:
+`css()` only takes values it can read at build time (see "Dynamic values" in the [Design Engine README](../README.md)). A prop such as a height, a width or an alignment is only known at runtime, so it can't go straight into `css()`. There are three ways around it:
 
 1. **A lookup object** for a fixed set of choices. Each choice is a style object that `css()` can read at build time:
    ```tsx

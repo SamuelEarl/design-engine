@@ -258,7 +258,7 @@ Project rules that apply to every step:
 ## References
 
 - Feature request: [FEATURE_REQUEST.md](./FEATURE_REQUEST.md) (#59)
-- Related feature request: [Design Engine Repository](../design-engine-repo/FEATURE_REQUEST.md)
+- Related feature request: [Design Engine Repository](https://github.com/SamuelEarl/backops-solidjs/blob/main/docs/feature-requests/design-engine-repo/FEATURE_REQUEST.md)
 - Related issues: #17 (Design Engine PRD), #20, #22, #24, #25, #43, #86
 - Session notes: `/home/agent/.claude/plans/docs-feature-requests-design-engine-aud-nested-hammock.md`
 - Code: `packages/design-engine/src/` (`types.ts`, `css.ts`, `engine.ts`, `mappings.ts`, `scanner.ts`, `validator.ts`, `builder.ts`), `packages/design-engine/README.md`, `packages/design-engine/TODOS.md`

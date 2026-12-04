@@ -1,0 +1,31 @@
+# The repo root is the published package, @thega/design-engine. With no `packages` field, it is the only workspace
+# package. The playground joins the workspace when it is ported.
+
+# The default catalog pins dependency versions once. Packages reference these with `"<name>": "catalog:"`.
+catalog:
+  typescript: ^5.9.2
+  vite: ^8.1.5
+  vitest: ^5.0.0
+  jsdom: ^25.0.1
+
+  # Design Engine build-time dependencies
+  css-tree: 3.2.1
+  "@types/css-tree": 3.2.0
+  csstype: 3.2.3
+  mdn-data: 2.27.1
+
+# The Solid packages release in lockstep and track the prerelease cycle
+# closely — exclude the whole family from any minimumReleaseAge policy so
+# fresh Solid releases install immediately. The same entry as BackOps.
+#
+# NOTE: remove this exclusion once Solid 2.0 is stable. At that point a
+# caret range nearly always contains an age-satisfying release and the
+# policy can protect these packages like any other.
+minimumReleaseAgeExclude:
+  - solid-js
+  - '@solidjs/*'
+
+onlyBuiltDependencies:
+  - esbuild
+allowBuilds:
+  esbuild: true

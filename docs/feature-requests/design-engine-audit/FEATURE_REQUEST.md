@@ -6,7 +6,7 @@ Compare Design Engine's CSS support with native CSS, StyleX and Panda CSS, and d
 
 This is mostly a research effort. Its outputs are a findings table, an ADR for the condition syntax, and follow-up issues. The only code change it makes itself is the dynamic-value error links (see [Dynamic-value error messages](#dynamic-value-error-messages)).
 
-Moving Design Engine and Fanny Pack UI into their own repository and npm package is a separate feature request: [Design Engine Repository](../design-engine-repo/FEATURE_REQUEST.md).
+Moving Design Engine and Fanny Pack UI into their own repository and npm package is a separate feature request: [Design Engine Repository](https://github.com/SamuelEarl/backops-solidjs/blob/main/docs/feature-requests/design-engine-repo/FEATURE_REQUEST.md).
 
 ## Background
 
@@ -120,7 +120,7 @@ The fix options are already documented in the "Dynamic values" section of `packa
 
 Requirements:
 
-- Every dynamic-value error, at build time and in the dev check, includes a link to the matching part of the "Dynamic values" docs, not only a section name. The link has to keep working after the package moves to its own repository (see [Design Engine Repository](../design-engine-repo/FEATURE_REQUEST.md)).
+- Every dynamic-value error, at build time and in the dev check, includes a link to the matching part of the "Dynamic values" docs, not only a section name. The link has to keep working after the package moves to its own repository (see [Design Engine Repository](https://github.com/SamuelEarl/backops-solidjs/blob/main/docs/feature-requests/design-engine-repo/FEATURE_REQUEST.md)).
 - The docs section mentions #24 for the planned dynamic style helper.
 - Tests check that each dynamic-value error includes the link.
 
@@ -130,7 +130,7 @@ Each follow-up issue marked **add** includes:
 
 - unit tests in `packages/design-engine/src/`,
 - a case in `pnpm test:pack` (`packages/design-engine/scripts/test-pack.mjs`), which checks the installed package, and
-- a demo in a real app: the playground described in [Design Engine Repository](../design-engine-repo/FEATURE_REQUEST.md) once it exists, and the Fanny Pack UI playground (`pnpm --filter @thega/fanny-pack-ui dev`, port 4200) until then.
+- a demo in a real app: the playground described in [Design Engine Repository](https://github.com/SamuelEarl/backops-solidjs/blob/main/docs/feature-requests/design-engine-repo/FEATURE_REQUEST.md) once it exists, and the Fanny Pack UI playground (`pnpm --filter @thega/fanny-pack-ui dev`, port 4200) until then.
 
 ## Deliverables
 
@@ -180,7 +180,7 @@ When a follow-up changes anything under `packages/design-engine/templates/`, add
 
 ## Related
 
-- [Design Engine Repository](../design-engine-repo/FEATURE_REQUEST.md) (own repo, one npm package with Fanny Pack UI, playground app)
+- [Design Engine Repository](https://github.com/SamuelEarl/backops-solidjs/blob/main/docs/feature-requests/design-engine-repo/FEATURE_REQUEST.md) (own repo, one npm package with Fanny Pack UI, playground app)
 - #17 (Design Engine PRD)
 - #20 (variant recipes)
 - #22 (ESLint rules)

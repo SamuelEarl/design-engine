@@ -5,10 +5,11 @@ import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync } fro
 import { dirname, join, resolve } from "node:path";
 import { unifiedDiff } from "./unified-diff.js";
 
-// The package root holds registry.json and the master copy in src/components. This file is cli/src/fanny-pack.ts in
-// the workspace and cli/dist/fanny-pack.js in the published package, so the root is two folders up from either.
+// The package root holds registry.json and the master copy in components/. This file is src/fanny-pack/fanny-pack.ts
+// in the workspace and dist/fanny-pack/fanny-pack.js in the published package, so the root is two folders up from
+// either.
 const packageRoot = resolve(import.meta.dirname, "../..");
-const masterDir = join(packageRoot, "src/components");
+const masterDir = join(packageRoot, "components");
 
 // Where an app keeps its copies, relative to the app root.
 const appComponentsDir = "src/components";
@@ -179,8 +180,8 @@ function diff(registry: Registry, names: string[], { skipAbsent }: { skipAbsent:
     };
   }
 
-  // This loop follows `design-engine init --diff` (packages/design-engine/src/init.ts) on purpose, so both CLIs show
-  // differences the same way. It isn't shared, because this package doesn't depend on the Design Engine package.
+  // This loop follows `design-engine init --diff` (src/init.ts) on purpose, so both CLIs show differences the same
+  // way. The two CLIs are merged into one in a later slice.
   const sections: string[] = [];
   for (const file of filesOf(registry, present)) {
     const appFile = `${appComponentsDir}/${file}`;

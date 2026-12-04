@@ -8,6 +8,8 @@
     "skipLibCheck": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
+    // test/registry.test.ts and test/package.test.ts import registry.json and package.json.
+    "resolveJsonModule": true,
     // Relative imports use .js, which Vite and tsc resolve to the .ts source, so the published ESM runs in Node.
     "noEmit": true,
     "types": ["node", "vite/client"],

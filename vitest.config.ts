@@ -18,7 +18,8 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    // test/app is a fixture app for vite-plugin.test.ts. Its test file is a scan fixture, not a test.
-    include: ["src/**/*.test.ts"],
+    // test/app is a fixture app for vite-plugin.test.ts. Its test file is a scan fixture, not a test. The master
+    // components' tests need Solid and run with the playground, once it is ported.
+    include: ["src/**/*.test.ts", "test/*.test.ts"],
   },
 });

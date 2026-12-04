@@ -1,5 +1,7 @@
 # Design Engine conditions, key typing, rule order and at-rule aliases
 
+> Was backops-solidjs ADR 0005 (moved with the package, backops-solidjs#129). Issue numbers and paths such as `packages/design-engine` below refer to backops-solidjs at that time.
+
 ## Status
 
 accepted (verdict checkpoint, #117). The maintainer approved or changed every draft decision. Each section below states the decision. Where it differs from the draft recommendation, the section says so. The verdict tables in section 12 record each answer.

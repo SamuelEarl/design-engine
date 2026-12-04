@@ -10,7 +10,7 @@ A hand-rolled atomic Design Engine that replaces Panda CSS. It generates class n
 pnpm add @thega/design-engine
 ```
 
-The package needs `vite` and `typescript` in the app. Inside this monorepo, apps depend on it with `"@thega/design-engine": "workspace:*"`, so edits to the engine show up without publishing.
+The package needs `vite` and `typescript` in the app. An app in the same pnpm workspace can depend on it with `"@thega/design-engine": "workspace:*"` instead, so edits to the engine show up without publishing.
 
 ### Copy the templates with `init`
 
@@ -30,7 +30,7 @@ It writes `design-engine.config.ts` only when the app doesn't have one, and then
 
 The copies belong to the app, the same way shadcn components do: edit them freely. The package never rewrites them. If any of the files already exists, `init` lists them, writes nothing and exits with code 1. To replace them with the current templates, run `init --force`. `--force` never overwrites `design-engine.config.ts`.
 
-In this monorepo the `design-engine` command runs the TypeScript source through `tsx`, so it needs no build. The published package runs the compiled `dist/cli.js` instead.
+In this repo the `design-engine` command (`bin/design-engine.js`) runs the TypeScript source through `tsx`, so it needs no build. The published package runs the compiled `dist/cli.js` instead.
 
 ### Register the Vite plugin
 

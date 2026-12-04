@@ -12,13 +12,12 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
 const packageDir = resolve(import.meta.dirname, "..");
-const workspaceRoot = resolve(packageDir, "../..");
 const require = createRequire(join(packageDir, "package.json"));
 
 // The app installs the same vite and typescript the package is tested with, and the workspace's pnpm.
 const viteVersion = require("vite/package.json").version;
 const typescriptVersion = require("typescript/package.json").version;
-const { packageManager } = JSON.parse(readFileSync(join(workspaceRoot, "package.json"), "utf-8"));
+const { packageManager } = JSON.parse(readFileSync(join(packageDir, "package.json"), "utf-8"));
 
 // A small app with its own theme, base, and css() calls, a client entry, and an SSR entry.
 const appFiles = {
@@ -146,6 +145,16 @@ try {
   check(copiedTheme === readFileSync(join(packageDir, "templates/styles/theme.ts"), "utf-8"), "init copies the templates");
   check(readFileSync(join(initDir, "design-engine.config.ts"), "utf-8").includes("defineConfig"), "init writes the config");
   check(run(bin, ["init", "--diff"], initDir).includes("match the current templates"), "init --diff reads the config");
+
+  // The installed fanny-pack bin runs dist/fanny-pack/cli.js, which reads registry.json and components/ from the
+  // tarball. init-app has the Design Engine set up, so add works there.
+  console.log("fanny-pack CLI:");
+  const fannyPack = join(appDir, "node_modules/.bin/fanny-pack");
+  run(fannyPack, ["add", "buttons"], initDir);
+  const copiedButton = readFileSync(join(initDir, "src/components/buttons/Button.tsx"), "utf-8");
+  const masterButton = readFileSync(join(packageDir, "components/buttons/Button.tsx"), "utf-8");
+  check(copiedButton === masterButton, "add copies a component");
+  check(run(fannyPack, ["diff", "--all"], initDir).includes("match the master copy"), "diff --all compares the copies");
 
   passed = true;
   console.log("test:pack passed.");

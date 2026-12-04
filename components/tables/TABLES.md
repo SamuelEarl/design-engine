@@ -81,7 +81,7 @@ import { theme } from "@/design-engine";
 { id: "number", header: "Order", cell: (order) => order.number, width: theme.sizes[24] } // 6rem
 ```
 
-This works because the table sets the width as an inline `style` on the column's header cell, not through `css()`. `css()` only takes values it can read at build time (see "Dynamic values" in `packages/design-engine/README.md`), but an inline style takes any string.
+This works because the table sets the width as an inline `style` on the column's header cell, not through `css()`. `css()` only takes values it can read at build time (see "Dynamic values" in the Design Engine README), but an inline style takes any string.
 
 `theme.sizes` is an 8px grid that stops at 6.25rem (`theme.sizes[25]`). For a wider column, pass a rem string such as `"8rem"` or `"9rem"`.
 

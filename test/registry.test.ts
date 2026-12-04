@@ -9,7 +9,7 @@ import registry from "../registry.json";
 type RegistryEntry = { files: string[]; dependencies: string[]; sharedFiles: string[] };
 const components = registry.components as Record<string, RegistryEntry>;
 
-const componentsDir = join(import.meta.dirname, "../src/components");
+const componentsDir = join(import.meta.dirname, "../components");
 
 const isTest = (file: string) => /\.test\.tsx?$/.test(file);
 
