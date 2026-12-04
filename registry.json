@@ -2,17 +2,20 @@
   "components": {
     "buttons": {
       "files": ["buttons/BUTTONS.md", "buttons/Button.styles.ts", "buttons/Button.tsx"],
-      "dependencies": [],
+      "components": [],
+      "packages": ["@solidjs/web", "solid-js"],
       "sharedFiles": ["types.ts"]
     },
     "checkboxes": {
       "files": ["checkboxes/CHECKBOXES.md", "checkboxes/Checkbox.tsx"],
-      "dependencies": [],
+      "components": [],
+      "packages": ["@solidjs/web", "solid-js"],
       "sharedFiles": []
     },
     "field-wrappers": {
       "files": ["field-wrappers/FIELD_WRAPPER.md", "field-wrappers/FieldWrapper.tsx"],
-      "dependencies": [],
+      "components": [],
+      "packages": ["@solidjs/web", "solid-js"],
       "sharedFiles": []
     },
     "inputs": {
@@ -22,22 +25,26 @@
         "inputs/TEXT_INPUT.md",
         "inputs/TextInput.tsx"
       ],
-      "dependencies": ["field-wrappers"],
+      "components": ["field-wrappers"],
+      "packages": ["@solidjs/web", "solid-js"],
       "sharedFiles": ["types.ts", "utils.ts"]
     },
     "links": {
       "files": ["links/ButtonLink.tsx", "links/LINKS.md", "links/Link.tsx"],
-      "dependencies": ["buttons"],
+      "components": ["buttons"],
+      "packages": ["@solidjs/web", "solid-js"],
       "sharedFiles": ["types.ts"]
     },
     "modals": {
       "files": ["modals/MODALS.md", "modals/Modal.tsx"],
-      "dependencies": [],
+      "components": [],
+      "packages": ["@solidjs/web", "solid-icons", "solid-js"],
       "sharedFiles": []
     },
     "radio-buttons": {
       "files": ["radio-buttons/RADIO_BUTTONS.md", "radio-buttons/RadioButton.tsx"],
-      "dependencies": [],
+      "components": [],
+      "packages": ["@solidjs/web", "solid-js"],
       "sharedFiles": []
     },
     "tables": {
@@ -47,7 +54,8 @@
         "tables/Table.styles.ts",
         "tables/Table.tsx"
       ],
-      "dependencies": ["buttons", "checkboxes"],
+      "components": ["buttons", "checkboxes"],
+      "packages": ["@solidjs/web", "solid-icons", "solid-js"],
       "sharedFiles": []
     }
   }

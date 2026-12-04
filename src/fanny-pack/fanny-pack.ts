@@ -14,7 +14,8 @@ const masterDir = join(packageRoot, "components");
 // Where an app keeps its copies, relative to the app root.
 const appComponentsDir = "src/components";
 
-type RegistryEntry = { files: string[]; dependencies: string[]; sharedFiles: string[] };
+// `components` are the other registry components an entry needs, and `packages` the npm packages its files import.
+type RegistryEntry = { files: string[]; components: string[]; packages: string[]; sharedFiles: string[] };
 type Registry = { components: Record<string, RegistryEntry> };
 
 // What the CLI prints and the exit code. cli.ts writes output to stdout and errors to stderr, so the tests can read
@@ -64,13 +65,13 @@ export async function runCli(args: string[], appRoot: string): Promise<CliResult
   return diff(registry, all ? known : names, { skipAbsent: all }, appRoot);
 }
 
-// The named components and every component they depend on, directly or through another dependency.
-function withDependencies(registry: Registry, names: string[]): string[] {
+// The named components and every component they need, directly or through another component.
+function withRequiredComponents(registry: Registry, names: string[]): string[] {
   const found = new Set<string>();
   const visit = (name: string) => {
     if (found.has(name)) return;
     found.add(name);
-    for (const dependency of registry.components[name].dependencies) visit(dependency);
+    for (const component of registry.components[name].components) visit(component);
   };
   for (const name of names) visit(name);
   return [...found];
@@ -100,7 +101,7 @@ function add(registry: Registry, names: string[], appRoot: string): CliResult {
 
   // The app owns its copies, so a file it already has is kept, even when it differs from the master copy. That also
   // lets `add links` work after `add buttons`, which already copied buttons/ and types.ts.
-  const components = withDependencies(registry, names);
+  const components = withRequiredComponents(registry, names);
   const files = filesOf(registry, components);
   const kept = files.filter((file) => appHas(appRoot, file));
   const copied = files.filter((file) => !kept.includes(file));

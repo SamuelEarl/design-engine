@@ -1,12 +1,14 @@
 // registry.json is what `fanny-pack add` and `diff` read to know what to copy and compare. These tests check it
 // against the master copy on disk, so a component can't gain a file or an import without the registry saying so.
+// Each entry lists its own files, the other registry components it needs (`components`), the npm packages its files
+// import (`packages`) and the loose files in components/ it imports (`sharedFiles`).
 // Tests stay in the master copy and are never copied, so the registry leaves them out.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 import registry from "../registry.json";
 
-type RegistryEntry = { files: string[]; dependencies: string[]; sharedFiles: string[] };
+type RegistryEntry = { files: string[]; components: string[]; packages: string[]; sharedFiles: string[] };
 const components = registry.components as Record<string, RegistryEntry>;
 
 const componentsDir = join(import.meta.dirname, "../components");
@@ -43,6 +45,19 @@ function requirementOf(specifier: string, ownDir: string): { component?: string;
 
 const sourceFiles = (files: string[]) => files.filter((file) => /\.tsx?$/.test(file));
 
+// The npm package a bare import comes from, such as "solid-icons" for "solid-icons/ri" or "@solidjs/web" for
+// "@solidjs/web". App aliases (`@/…`), relative imports and prefixed ids such as `node:fs` or `virtual:…` aren't
+// packages, so they give undefined.
+function packageOf(specifier: string): string | undefined {
+  if (specifier.startsWith("@/") || specifier.startsWith(".") || specifier.includes(":")) return undefined;
+  const parts = specifier.split("/");
+  return specifier.startsWith("@") ? parts.slice(0, 2).join("/") : parts[0];
+}
+
+// The planned `dsngn copy templates` and `dsngn copy components` commands will use these words, so no component can
+// be named after them.
+const reservedNames = ["templates", "components"];
+
 describe("registry.json", () => {
   it("lists exactly the Fanny Pack components", () => {
     expect(Object.keys(components).sort()).toEqual([
@@ -65,6 +80,14 @@ describe("registry.json", () => {
     expect(folders).toEqual(Object.keys(components).sort());
   });
 
+  it.each(Object.entries(components))("has files, components, packages and sharedFiles, and nothing else, for %s", (_, entry) => {
+    expect(Object.keys(entry).sort()).toEqual(["components", "files", "packages", "sharedFiles"]);
+  });
+
+  it("names no component after a reserved word", () => {
+    for (const reserved of reservedNames) expect(Object.keys(components)).not.toContain(reserved);
+  });
+
   it.each(Object.entries(components))("lists every file in the %s folder, and only those", (name, entry) => {
     expect([...entry.files].sort()).toEqual(filesIn(name));
   });
@@ -73,8 +96,13 @@ describe("registry.json", () => {
     const needed = sourceFiles(entry.files).flatMap((file) => importsOf(file).map((spec) => requirementOf(spec, name)));
     const neededComponents = [...new Set(needed.flatMap((n) => (n.component ? [n.component] : [])))].sort();
     const neededShared = [...new Set(needed.flatMap((n) => (n.shared ? [n.shared] : [])))].sort();
-    expect([...entry.dependencies].sort()).toEqual(neededComponents);
+    expect([...entry.components].sort()).toEqual(neededComponents);
     expect([...entry.sharedFiles].sort()).toEqual(neededShared);
+  });
+
+  it.each(Object.entries(components))("lists the npm packages that %s imports", (_, entry) => {
+    const imported = sourceFiles(entry.files).flatMap((file) => importsOf(file).flatMap((spec) => packageOf(spec) ?? []));
+    expect([...entry.packages].sort()).toEqual([...new Set(imported)].sort());
   });
 
   it.each(Object.entries(components))("only imports the app's Design Engine and other Fanny Pack files in %s", (_, entry) => {
@@ -98,10 +126,10 @@ describe("registry.json", () => {
     expect(names.filter((name, index) => names.indexOf(name) !== index)).toEqual([]);
   });
 
-  it("names only registry components as dependencies", () => {
+  it("lists only known registry components in each entry's components", () => {
     const names = Object.keys(components);
     for (const entry of Object.values(components)) {
-      for (const dependency of entry.dependencies) expect(names).toContain(dependency);
+      for (const component of entry.components) expect(names).toContain(component);
     }
   });
 

@@ -75,14 +75,15 @@ The published package runs the compiled `dist/fanny-pack/cli.js` instead. `pnpm 
 
 ## `registry.json`
 
-`registry.json` tells `add` and `diff` what to copy and compare. Each component is keyed by its folder name:
+`registry.json` tells `add` and `diff` what to copy and compare. Each component is keyed by its folder name. `templates` and `components` are reserved words, so no component can have either name:
 
 ```json
 {
   "components": {
     "links": {
       "files": ["links/ButtonLink.tsx", "links/LINKS.md", "links/Link.tsx"],
-      "dependencies": ["buttons"],
+      "components": ["buttons"],
+      "packages": ["@solidjs/web", "solid-js"],
       "sharedFiles": ["types.ts"]
     }
   }
@@ -90,12 +91,13 @@ The published package runs the compiled `dist/fanny-pack/cli.js` instead. `pnpm 
 ```
 
 - `files`: every file in the component's folder except its tests, including its docs, relative to `components/` here and to `src/components` in an app.
-- `dependencies`: the other components it imports. `add` copies them too, and their dependencies in turn.
+- `components`: the other registry components it imports. `add` copies them too, and the components they need in turn.
+- `packages`: the npm packages its files import, by package name (`solid-icons` for `solid-icons/ri`). App aliases (`@/…`) and relative imports aren't listed. The app must have these packages installed.
 - `sharedFiles`: loose files in `components/` that it imports, such as `types.ts` and `utils.ts`.
 
 Test files (`*.test.ts`, `*.test.tsx`) are left out of the registry, so `add` never copies them and `diff` never compares them. They aren't published in the npm package either.
 
-`test/registry.test.ts` checks the registry against the master copy on disk. When you add a file to a component, or a component imports another component or a shared file, update `registry.json` too, or that test fails.
+`test/registry.test.ts` checks the registry against the master copy on disk. When you add a file to a component, or a component imports another component, a shared file or an npm package, update `registry.json` too, or that test fails.
 
 ## The master copy and the playground
 
