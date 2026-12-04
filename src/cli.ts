@@ -3,6 +3,7 @@
 // file through tsx, so it needs no build.
 import { runCli } from "./dsngn.js";
 
-const { exitCode, output } = await runCli(process.argv.slice(2), process.cwd());
-(exitCode === 0 ? process.stdout : process.stderr).write(output);
+const { exitCode, output, errors } = await runCli(process.argv.slice(2), process.cwd());
+process.stdout.write(output);
+process.stderr.write(errors);
 process.exitCode = exitCode;

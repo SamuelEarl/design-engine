@@ -1,34 +1,15 @@
 {
-  "name": "@thega/fanny-pack-ui",
+  "name": "@thega/design-engine-playground",
   "version": "0.0.0",
   "private": true,
-  "description": "Copy-paste Solid components styled with the Design Engine. Apps copy them in and own the copies.",
+  "description": "A page that shows every Design Engine Component, so a change can be checked without an app.",
   "type": "module",
   "engines": {
     "node": ">=20.12"
   },
-  "exports": {},
-  "bin": {
-    "fanny-pack": "./bin/fanny-pack.js"
-  },
-  "publishConfig": {
-    "access": "public",
-    "bin": {
-      "fanny-pack": "./cli/dist/cli.js"
-    }
-  },
-  "files": [
-    "cli/dist",
-    "src/components",
-    "!src/components/**/*.test.*",
-    "registry.json"
-  ],
   "scripts": {
     "dev": "vite --configLoader runner",
     "build": "vite build --configLoader runner",
-    "__BUILD_CLI_COMMENT__": "`build` builds the playground. `build:cli` compiles the CLI into cli/dist, which is what the npm package runs.",
-    "build:cli": "rm -rf cli/dist && tsc -p tsconfig.cli.json",
-    "prepack": "pnpm build:cli",
     "preview": "vite preview --configLoader runner",
     "typecheck": "tsc --noEmit",
     "test:unit": "vitest run --configLoader runner",

@@ -147,15 +147,13 @@ try {
   check(run(bin, ["diff", "templates"], templatesApp).includes("match the current templates"), "diff templates reads the config");
   check(!existsSync(join(appDir, "node_modules/.bin/design-engine")), "the package has no design-engine bin");
 
-  // The installed fanny-pack bin runs dist/fanny-pack/cli.js, which reads registry.json and components/ from the
-  // tarball. templates-app has the Design Engine set up, so add works there.
-  console.log("fanny-pack CLI:");
-  const fannyPack = join(appDir, "node_modules/.bin/fanny-pack");
-  run(fannyPack, ["add", "buttons"], templatesApp);
+  // The component targets read registry.json and components/ from the tarball. templates-app has the Design Engine
+  // set up, so `copy buttons` works there.
+  run(bin, ["copy", "buttons"], templatesApp);
   const copiedButton = readFileSync(join(templatesApp, "src/components/buttons/Button.tsx"), "utf-8");
   const masterButton = readFileSync(join(packageDir, "components/buttons/Button.tsx"), "utf-8");
-  check(copiedButton === masterButton, "add copies a component");
-  check(run(fannyPack, ["diff", "--all"], templatesApp).includes("match the master copy"), "diff --all compares the copies");
+  check(copiedButton === masterButton, "copy buttons copies a component");
+  check(run(bin, ["diff", "components"], templatesApp).includes("match the master copy"), "diff components compares the copies");
 
   passed = true;
   console.log("test:pack passed.");

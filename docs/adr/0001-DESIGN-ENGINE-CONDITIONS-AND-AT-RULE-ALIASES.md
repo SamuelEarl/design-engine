@@ -253,7 +253,7 @@ The long sample's selector is `label:hover .\@md__\@reducedMotion__label\:hover_
 
 **Decision:** narrow it now, in an issue of its own.
 - Drop the transition lines from the preflight rule.
-- In the same change, add `@reducedMotion` styles to the Fanny Pack UI components, so no component plays an unreviewed transition. This is a template change, so it gets a #86 comment.
+- In the same change, add `@reducedMotion` styles to the Design Engine Components, so no component plays an unreviewed transition. This is a template change, so it gets a #86 comment.
 - The README Roadmap note says to write `@reducedMotion` at the outer level (section 10).
 
 The draft had recommended keeping the rule until the components had `@reducedMotion` styles.
@@ -403,7 +403,7 @@ The open questions from "Alias nesting notes" have these verdicts:
 | Q3 | Stacked alias class name | Aliases in `atRuleAliases` order (section 10) | Approved: aliases in the order written (follows the outer-alias sort, so swapped nesting gives two classes) |
 | Q4 | Aliases in base styles | Add, own issue after #118 (section 2) | Approved: add, own issue after #118 |
 | Q5 | Depth limit | None (section 10) | Approved: no limit |
-| Q6 | Global reduced-motion rule | Keep, narrow to animations later (section 9) | Changed: narrow now, own issue. Drop the transition lines from the preflight rule and add `@reducedMotion` styles to the Fanny Pack UI components in the same change (template change, #86 comment). The README Roadmap note then says to write `@reducedMotion` at the outer level |
+| Q6 | Global reduced-motion rule | Keep, narrow to animations later (section 9) | Changed: narrow now, own issue. Drop the transition lines from the preflight rule and add `@reducedMotion` styles to the Design Engine Components in the same change (template change, #86 comment). The README Roadmap note then says to write `@reducedMotion` at the outer level |
 
 The decisions in sections 1–11, for the same column:
 
@@ -443,7 +443,7 @@ This ADR now records every decision, and its status is `accepted`. Steps 1–5 a
    - #119: custom property keys (row 17);
    - #120: value fallbacks with `firstThatWorks()` (row 18);
    - #121: aliases in base styles (Q4);
-   - #122: narrowing the global reduced-motion rule, with `@reducedMotion` styles in the Fanny Pack UI components (Q6);
+   - #122: narrowing the global reduced-motion rule, with `@reducedMotion` styles in the Design Engine Components (Q6);
    - #123: the `!important` error message reword (row 19; not blocked).
 4. **Existing issues** (done): the findings are commented on #20, which is re-scoped as a README "Variants" docs issue (row 21), and on #24, which is closed as not planned (row 22). The outdated class-name wording in #110 is rewritten to match section 8, and #114 and #117 have a "Superseded" note.
 5. **#86 comments** for each template change. The keyframes/animations reorder in the theme template is posted. The `@starting` alias and the `boxShadow` comment are posted by #118, and the reduced-motion rule by #122, when those issues change the templates (each lists it in its acceptance criteria).

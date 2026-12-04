@@ -34,7 +34,7 @@ It writes `design-engine.config.ts` only when the app doesn't have one, and then
 
 The copies belong to the app, the same way shadcn components do: edit them freely. The package never rewrites them. `copy templates` keeps every template file the app already has, copies the missing ones and lists the files it kept. To replace them all with the current templates, run `dsngn copy templates --force`. `--force` never overwrites `design-engine.config.ts`.
 
-The grammar is `dsngn <verb> <target...> [--force]`, with the verbs `copy` and `diff`. `--force` only works with `copy`. With no arguments, an unknown verb or target, or no target, `dsngn` prints its usage and exits with code 1. `dsngn --help` prints the usage.
+The grammar is `dsngn <verb> <target...> [--force]`, with the verbs `copy` and `diff`. A target is `templates`, `components` (every Design Engine Component) or a component name, such as `buttons`. You can mix targets, and they run in the order given. See [Design Engine Components](docs/DESIGN_ENGINE_COMPONENTS.md#commands) for the component targets. `--force` only works with `copy`. With no arguments, an unknown verb or target, or no target, `dsngn` prints its usage and exits with code 1. `dsngn --help` prints the usage.
 
 In this repo the `dsngn` command (`bin/dsngn.js`) runs the TypeScript source through `tsx`, so it needs no build. The published package runs the compiled `dist/cli.js` instead.
 
@@ -166,7 +166,7 @@ export default defineConfig({ designEngineDirectory: "src/design-engine" });
 - `dev-events.ts` holds the name and data type of the event `css()` sends to the dev server on a missing class. `css.ts` and `vite-plugin.ts` both import it
 - `virtual-module.d.ts` holds the types for `virtual:design-engine`
 - `config.ts` holds `defineConfig()` and the `DesignEngineConfig` type for an app's `design-engine.config.ts`
-- `dsngn.ts` is the `dsngn` CLI. `copy templates` copies `templates/` into the app's Design Engine folder, and `diff templates` prints how the app's copies differ from it. It reads the config with the plugin's own loader. `cli.ts` runs it with the process's arguments. The published `bin` is `dist/cli.js`, and in the workspace `bin/dsngn.js` runs `cli.ts` through `tsx`
+- `dsngn.ts` is the `dsngn` CLI. `copy templates` copies `templates/` into the app's Design Engine folder, and `diff templates` prints how the app's copies differ from it. `copy`/`diff` with `components` or a component name do the same for the components in `components/`, as `registry.json` lists them. It reads the config with the plugin's own loader. `cli.ts` runs it with the process's arguments. The published `bin` is `dist/cli.js`, and in the workspace `bin/dsngn.js` runs `cli.ts` through `tsx`
 - `templates/` holds the files `dsngn copy templates` copies into an app: `index.ts`, `css/` and `styles/`
 - `index.ts` is the browser entry point (`@thega/design-engine`). It exports what an app's barrel and theme files import. The Vite plugin is exported from `@thega/design-engine/vite`
 
@@ -608,7 +608,7 @@ The error shows in the browser console, in the terminal, and in Vite's error ove
 
 ## Variants
 
-A component with variants, such as a primary, secondary and tertiary button, keeps one style per variant in a lookup object and passes the chosen one to `css()`. StyleX defines variants with the same pattern. This section uses `Button` from Fanny Pack UI as the example.
+A component with variants, such as a primary, secondary and tertiary button, keeps one style per variant in a lookup object and passes the chosen one to `css()`. StyleX defines variants with the same pattern. This section uses the Design Engine Components' `Button` as the example.
 
 ### The variant lookup object
 
@@ -1154,7 +1154,7 @@ css({
 - **Width aliases must go from narrow to wide in one unit**, or the build fails. A width alias is an `@media` alias whose whole condition is `(min-width: X)` or `(width >= X)`. Other aliases (reduced motion, `@container`, `@supports`, `max-width`, combined queries, …) skip this check and can go anywhere.
 - **Renaming or removing an alias breaks every style that uses it.** You get a type error and a build error at each use. Renaming also changes class names, because the alias, `@` included, is part of the class name.
 
-**Reduced motion is split between `preflight.css` and your components.** The reduced-motion rule in `preflight.css` covers animations only: for reduced-motion users it cuts every animation to one 0.01ms run with `!important`, so an `@reducedMotion` style can't give an animation a longer duration. Transitions are each component's job. Give every transition an `@reducedMotion` style, such as `transition: "none"` or a short opacity fade, and write it at the outer level, not inside a breakpoint, so it wins at every screen size (see the Roadmap note in [How nested aliases sort](#how-nested-aliases-sort)). The Fanny Pack UI Button, Checkbox and RadioButton do this.
+**Reduced motion is split between `preflight.css` and your components.** The reduced-motion rule in `preflight.css` covers animations only: for reduced-motion users it cuts every animation to one 0.01ms run with `!important`, so an `@reducedMotion` style can't give an animation a longer duration. Transitions are each component's job. Give every transition an `@reducedMotion` style, such as `transition: "none"` or a short opacity fade, and write it at the outer level, not inside a breakpoint, so it wins at every screen size (see the Roadmap note in [How nested aliases sort](#how-nested-aliases-sort)). The Design Engine Components' Button, Checkbox and RadioButton do this.
 
 An alias name is `@` followed by letters and digits, such as `@md` or `@reducedMotion`. Its value is one `@media`, `@container`, or `@supports` rule with a condition and no block, or `@starting-style` with no condition. The build fails on anything else, such as an old breakpoint value like `"768px"`, and suggests the at-rule to write instead.
 

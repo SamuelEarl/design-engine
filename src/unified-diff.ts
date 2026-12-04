@@ -1,7 +1,7 @@
 // A unified diff of two texts, in the format `diff -u` and `git diff` print, and diffCopies, which compares an app's
-// copies with the master copy file by file. Both CLIs use them, so both kinds of diff print the same format:
-// `dsngn diff templates` shows how an app's copies differ from the templates, and `fanny-pack diff` shows how an
-// app's components differ from the master copy.
+// copies with the master copy file by file. `dsngn diff` uses them for every target, so both kinds of diff print the
+// same format: `dsngn diff templates` shows how an app's copies differ from the templates, and `dsngn diff components`
+// shows how an app's components differ from the master copy.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 

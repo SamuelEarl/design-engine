@@ -1,99 +1,173 @@
 // The `dsngn` CLI. cli.ts runs it with the process's arguments and folder. The grammar is
 // `dsngn <verb> <target...> [--force]`: `copy` copies the master copy of each target into the app, and `diff` shows
 // how the app's copies differ from it. The `templates` target is the app's Design Engine folder: index.ts, css/ and
-// styles/. The copies belong to the app: `copy` keeps files the app already has unless --force, and `diff` never
+// styles/. The `components` target is every Design Engine Component in registry.json, and a component name is that
+// component. The copies belong to the app: `copy` keeps files the app already has unless --force, and `diff` never
 // writes.
-import { copyFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
-import { configFileName } from "./config.js";
+import { configFileName, defaultDesignEngineDirectory } from "./config.js";
 import { diffCopies } from "./unified-diff.js";
 import { checkDesignEngineDirectory, loadDesignEngineDirectory, type RootPath } from "./vite-plugin.js";
 
-// The templates sit next to src/ in the workspace and next to dist/ in the published package.
-const templatesDir = resolve(import.meta.dirname, "../templates");
+// The templates, the master components and registry.json sit next to src/ in the workspace and next to dist/ in the
+// published package.
+const packageRoot = resolve(import.meta.dirname, "..");
+const templatesDir = join(packageRoot, "templates");
+const masterDir = join(packageRoot, "components");
+
+// Where an app keeps its copies of the components, relative to the app root.
+const appComponentsDir = "src/components";
 
 const usage = [
   "Usage: dsngn <copy | diff> <target...> [--force]",
   "",
   "Verbs:",
   "  copy              Copy each target's master copy into the app. Files the app already has are kept.",
-  `  copy ... --force  Overwrite the files the app already has. ${configFileName} is never overwritten.`,
+  "  copy ... --force  Overwrite the files the app already has: every template file, the named components' own",
+  "                    files, or with `components` every component and shared file. Components the named ones",
+  `                    depend on and shared files are kept. ${configFileName} is never overwritten.`,
   "  diff              Show how the app's copies differ from the master copy. Writes nothing.",
   "",
   "Targets:",
   "  templates         index.ts, css/ and styles/ in the app's Design Engine folder. `copy templates` also",
   `                    writes ${configFileName} if it is missing.`,
+  `  components        Every component in ${appComponentsDir} and the shared files, such as types.ts. \`diff\``,
+  "                    compares only the components the app has.",
+  "  <component>       A component, such as buttons. `copy` also copies the components it depends on and its",
+  "                    shared files, and re-exports it from the components folder's index.tsx.",
   "",
 ].join("\n");
 
-// What the CLI prints and the exit code. cli.ts writes the output, so the tests can read it.
-export type CliResult = { exitCode: number; output: string };
+// What the CLI prints and the exit code. cli.ts writes output to stdout and errors to stderr, so the tests can read
+// both. A command's results, such as a diff, go to output even when the exit code is 1, so `diff > file` keeps them.
+// Every error message starts with "dsngn:", says what went wrong and gives the command to run next.
+export type CliResult = { exitCode: number; output: string; errors: string };
+
+const success = (output: string): CliResult => ({ exitCode: 0, output, errors: "" });
+const failure = (errors: string): CliResult => ({ exitCode: 1, output: "", errors });
 
 const verbs = ["copy", "diff"] as const;
 type Verb = (typeof verbs)[number];
 const isVerb = (arg: string | undefined): arg is Verb => verbs.some((verb) => verb === arg);
 
-// What a target is asked to do. --force exists only on `copy`, so a `diff` can't carry it.
-type Command = { verb: "copy"; force: boolean } | { verb: "diff" };
-type Target = (appRoot: string, command: Command) => Promise<CliResult>;
+// `templates` and `components` are reserved target names: the registry test makes sure no component has either name.
+export const reservedTargets = ["templates", "components"] as const;
+type TargetKind = (typeof reservedTargets)[number] | "component";
+const kindOf = (target: string): TargetKind =>
+  reservedTargets.find((reserved) => reserved === target) ?? "component";
 
-const targets: Record<string, Target> = { templates };
+// What every target runs with. --force exists only on `copy`, and runCli rejects it on `diff`.
+type Run = { appRoot: string; registry: Registry; force: boolean };
+
+// What each verb does with each kind of target. names holds the component names next to each other in the arguments,
+// which run as one target; it is empty for templates and components.
+const targets: Record<Verb, Record<TargetKind, (run: Run, names: string[]) => CliResult | Promise<CliResult>>> = {
+  copy: {
+    templates: (run) => copyTemplates(run),
+    // Only `copy components --force` overwrites the shared files.
+    components: (run) => {
+      const names = Object.keys(run.registry.components).sort();
+      return copyComponents(run, names, run.force ? filesOf(run.registry, names) : [], true);
+    },
+    // --force overwrites only the named components' own files, so a customized buttons/Button.tsx or types.ts survives
+    // `copy links --force`.
+    component: (run, names) =>
+      copyComponents(run, names, run.force ? names.flatMap((name) => run.registry.components[name].files) : [], false),
+  },
+  diff: {
+    templates: (run) => diffTemplates(run),
+    components: (run) => diffEveryComponent(run),
+    component: (run, names) => diffComponents(run, names),
+  },
+};
 
 export async function runCli(args: string[], appRoot: string): Promise<CliResult> {
-  if (args.some((arg) => arg === "--help" || arg === "-h")) return { exitCode: 0, output: usage };
+  if (args.some((arg) => arg === "--help" || arg === "-h")) return success(usage);
   const options = args.filter((arg) => arg.startsWith("-"));
   const [verb, ...names] = args.filter((arg) => !arg.startsWith("-"));
   const force = options.includes("--force");
   // Names the bad verb, such as `init` from the old `design-engine init`, so the user sees what was wrong.
   if (!isVerb(verb)) {
-    return { exitCode: 1, output: verb === undefined ? usage : `dsngn: unknown verb "${verb}".\n\n${usage}` };
+    return failure(verb === undefined ? usage : `dsngn: unknown verb "${verb}". The verbs are copy and diff.\n\n${usage}`);
   }
-  if (names.length === 0 || options.some((option) => option !== "--force")) return { exitCode: 1, output: usage };
+  const unknownOption = options.find((option) => option !== "--force");
+  if (unknownOption !== undefined) {
+    return failure(
+      `dsngn: unknown option "${unknownOption}". The only option is --force. Run \`pnpm exec dsngn ${verb} <target...>\` `
+      + `or \`pnpm exec dsngn copy <target...> --force\`.\n\n${usage}`,
+    );
+  }
+  if (names.length === 0) {
+    return failure(
+      `dsngn: ${verb} needs a target. Run \`pnpm exec dsngn ${verb} <target...>\`, such as `
+      + `\`pnpm exec dsngn ${verb} templates\`.\n\n${usage}`,
+    );
+  }
   // `diff` never writes, so --force has nothing to overwrite.
-  if (verb === "diff" && force) return { exitCode: 1, output: usage };
+  if (verb === "diff" && force) {
+    return failure(
+      `dsngn: diff never writes, so it has no --force. Run \`pnpm exec dsngn diff ${names.join(" ")}\`.\n\n${usage}`,
+    );
+  }
   // Checks every target before running any, so a typo never leaves the app half-copied.
-  const unknown = names.find((name) => !Object.hasOwn(targets, name));
-  if (unknown !== undefined) return { exitCode: 1, output: `dsngn: unknown target "${unknown}".\n\n${usage}` };
-  const command: Command = verb === "copy" ? { verb, force } : { verb };
+  const registry = readRegistry();
+  const componentNames = Object.keys(registry.components).sort();
+  const unknown = names.find((name) => kindOf(name) === "component" && !componentNames.includes(name));
+  if (unknown !== undefined) {
+    return failure(
+      `dsngn: unknown target "${unknown}", so dsngn ran none of the targets. The targets are templates, components `
+      + `or a component name: ${componentNames.join(", ")}. Fix the name and run the command again.\n`,
+    );
+  }
 
-  // Each target runs as if it were run alone, in the order given. A target named twice runs once.
+  // Each target runs as if it were run alone, in the order given. Component names next to each other are one target,
+  // so `copy buttons links` lists each file once. A target named twice runs once.
+  const groups: string[][] = [];
+  for (const name of new Set(names)) {
+    const last = groups.at(-1);
+    if (last && kindOf(name) === "component" && kindOf(last[0]) === "component") last.push(name);
+    else groups.push([name]);
+  }
+  const run: Run = { appRoot, registry, force };
   const results: CliResult[] = [];
-  for (const name of new Set(names)) results.push(await targets[name](appRoot, command));
+  for (const group of groups) {
+    const kind = kindOf(group[0]);
+    results.push(await targets[verb][kind](run, kind === "component" ? group : []));
+  }
   return {
     exitCode: Math.max(...results.map((result) => result.exitCode)),
-    output: results.map((result) => result.output).join("\n"),
+    output: results.map((result) => result.output).filter((output) => output !== "").join("\n"),
+    errors: results.map((result) => result.errors).join(""),
   };
 }
 
-async function templates(appRoot: string, command: Command): Promise<CliResult> {
-  let dir: RootPath;
+// The output of a diff: how to read it, then one section per file that differs. masterName says where the "+" lines
+// come from, such as "the current template".
+const diffOutput = (masterName: string, sections: string[]) =>
+  [
+    `Lines starting with "-" are in your copy, and lines starting with "+" are in ${masterName}.`,
+    "Merge the changes you want by hand.",
+    "",
+    ...sections,
+  ].join("\n");
+
+// The app's Design Engine folder, as its config names it, or the error to print when the config can't be read.
+async function designEngineDirectory(appRoot: string): Promise<RootPath | CliResult> {
   try {
-    dir = checkDesignEngineDirectory(appRoot, await loadDesignEngineDirectory({ root: appRoot, resolve: { alias: [] } }));
+    return checkDesignEngineDirectory(appRoot, await loadDesignEngineDirectory({ root: appRoot, resolve: { alias: [] } }));
   }
   catch (error) {
     const message = (error as Error).message;
     // The config imports defineConfig from the package, so it only loads once the app has the package installed.
     if (/Cannot find (module|package) ['"]@thega\/design-engine['"]/.test(message)) {
-      return {
-        exitCode: 1,
-        output: `dsngn: ${configFileName} imports @thega/design-engine, but the app doesn't have it `
-          + "installed. Run `pnpm add @thega/design-engine` in the app, then run this command again.\n",
-      };
+      return failure(
+        `dsngn: ${configFileName} imports @thega/design-engine, but the app doesn't have it `
+        + "installed. Run `pnpm add @thega/design-engine` in the app, then run this command again.\n",
+      );
     }
-    return { exitCode: 1, output: `${message}\n` };
+    return failure(`${message}\n`);
   }
-  if (command.verb === "diff") return diffTemplates(appRoot, dir);
-  // The plugin can read a folder outside the app, such as a shared one in a monorepo, but `copy` never writes outside
-  // the app.
-  if (dir === ".." || dir.startsWith("../")) {
-    return {
-      exitCode: 1,
-      output: `dsngn: designEngineDirectory "${dir}" is outside the app root, so dsngn won't copy the `
-        + "templates there. Run `dsngn copy templates` in the app that owns that folder, or set "
-        + "designEngineDirectory to a folder inside this app.\n",
-    };
-  }
-  return copyTemplates(appRoot, dir, command.force);
 }
 
 // Every template file, relative to the templates folder with "/" separators, such as "styles/theme.ts".
@@ -104,7 +178,18 @@ function listTemplates(): string[] {
     .sort();
 }
 
-function copyTemplates(appRoot: string, dir: RootPath, force: boolean): CliResult {
+async function copyTemplates({ appRoot, force }: Run): Promise<CliResult> {
+  const dir = await designEngineDirectory(appRoot);
+  if (typeof dir !== "string") return dir;
+  // The plugin can read a folder outside the app, such as a shared one in a monorepo, but `copy` never writes outside
+  // the app.
+  if (dir === ".." || dir.startsWith("../")) {
+    return failure(
+      `dsngn: designEngineDirectory "${dir}" is outside the app root, so dsngn won't copy the `
+      + "templates there. Run `pnpm exec dsngn copy templates` in the app that owns that folder, or set "
+      + "designEngineDirectory to a folder inside this app.\n",
+    );
+  }
   // copied holds the files the app didn't have, overwritten the ones --force replaced, and kept the ones it kept.
   const copied: string[] = [];
   const overwritten: string[] = [];
@@ -135,9 +220,8 @@ function copyTemplates(appRoot: string, dir: RootPath, force: boolean): CliResul
     );
   }
 
-  return {
-    exitCode: 0,
-    output: [
+  return success(
+    [
       ...(copied.length > 0
         ? [`Copied the Design Engine templates into ${dir}:`, ...copied.map((file) => `  ${dir}/${file}`)]
         : []),
@@ -156,8 +240,8 @@ function copyTemplates(appRoot: string, dir: RootPath, force: boolean): CliResul
             "",
             "Kept these files, which already exist:",
             ...kept.map((file) => `  ${dir}/${file}`),
-            "Run `dsngn diff templates` to see how they differ from the templates, or",
-            "`dsngn copy templates --force` to overwrite them.",
+            "Run `pnpm exec dsngn diff templates` to see how they differ from the templates, or",
+            "`pnpm exec dsngn copy templates --force` to overwrite them.",
           ]
         : []),
       ...(writeConfig ? ["", `Wrote ${configFileName}.`] : []),
@@ -171,15 +255,17 @@ function copyTemplates(appRoot: string, dir: RootPath, force: boolean): CliResul
       `     ${dir}/styles/theme.ts.`,
       "",
     ].join("\n"),
-  };
+  );
 }
 
-function diffTemplates(appRoot: string, dir: RootPath): CliResult {
+async function diffTemplates({ appRoot }: Run): Promise<CliResult> {
+  const dir = await designEngineDirectory(appRoot);
+  if (typeof dir !== "string") return dir;
   if (!existsSync(join(appRoot, dir))) {
-    return {
-      exitCode: 1,
-      output: `dsngn: the Design Engine folder "${dir}" doesn't exist. Run \`dsngn copy templates\` to copy the templates.\n`,
-    };
+    return failure(
+      `dsngn: the Design Engine folder "${dir}" doesn't exist, so there is nothing to compare. Run `
+      + "`pnpm exec dsngn copy templates` to copy the templates into it.\n",
+    );
   }
 
   const sections = diffCopies(appRoot, listTemplates().map((file) => ({
@@ -188,14 +274,190 @@ function diffTemplates(appRoot: string, dir: RootPath): CliResult {
     masterName: `templates/${file}`,
   })));
 
-  if (sections.length === 0) return { exitCode: 0, output: `The copies in ${dir} match the current templates.\n` };
-  return {
-    exitCode: 0,
-    output: [
-      "Lines starting with \"-\" are in your copy, and lines starting with \"+\" are in the current template.",
-      "Merge the changes you want by hand.",
-      "",
-      ...sections,
-    ].join("\n"),
+  if (sections.length === 0) return success(`The copies in ${dir} match the current templates.\n`);
+  return success(diffOutput("the current template", sections));
+}
+
+// `components` are the other registry components an entry needs, and `packages` the npm packages its files import.
+// Files are relative to components/ here and to src/components in an app.
+export type RegistryEntry = { files: string[]; components: string[]; packages: string[]; sharedFiles: string[] };
+type Registry = { components: Record<string, RegistryEntry> };
+
+function readRegistry(): Registry {
+  return JSON.parse(readFileSync(join(packageRoot, "registry.json"), "utf-8")) as Registry;
+}
+
+// Whether the app has a file, given relative to src/components, such as "buttons/Button.tsx".
+const appHas = (appRoot: string, file: string) => existsSync(join(appRoot, appComponentsDir, file));
+
+// The named components and every component they need, directly or through another component.
+function withRequiredComponents(registry: Registry, names: string[]): string[] {
+  const found = new Set<string>();
+  const visit = (name: string) => {
+    if (found.has(name)) return;
+    found.add(name);
+    for (const component of registry.components[name].components) visit(component);
   };
+  for (const name of names) visit(name);
+  return [...found];
+}
+
+// Every file the components need, relative to src/components: their own files and their shared files.
+function filesOf(registry: Registry, names: string[]): string[] {
+  const files = names.flatMap((name) => [...registry.components[name].files, ...registry.components[name].sharedFiles]);
+  return [...new Set(files)].sort();
+}
+
+// Copies the named components, the components they need and their shared files. The app owns its copies, so a file
+// it already has is kept unless it is in overwrite. everyComponent is true for the `components` target, whose hints
+// name `components` instead of listing every component.
+function copyComponents(
+  { appRoot, registry }: Run,
+  names: string[],
+  overwrite: string[],
+  everyComponent: boolean,
+): CliResult {
+  // Copied components import css and the theme from the app's @/design-engine, so without it the app wouldn't build.
+  // Checked before writing anything, so the app is never left half-copied.
+  if (!existsSync(join(appRoot, configFileName)) && !existsSync(join(appRoot, defaultDesignEngineDirectory))) {
+    return failure([
+      "dsngn: the Design Engine isn't set up in this app, so no components were copied. The components import their",
+      `styles from it, and the app has no ${configFileName} and no ${defaultDesignEngineDirectory} folder.`,
+      "Run `pnpm exec dsngn copy templates` to set it up, then run this command again.",
+      "",
+    ].join("\n"));
+  }
+
+  const required = withRequiredComponents(registry, names);
+  const files = filesOf(registry, required);
+  const overwritable = new Set(overwrite);
+  const copied: string[] = [];
+  const overwritten: string[] = [];
+  const kept: string[] = [];
+  for (const file of files) {
+    const exists = appHas(appRoot, file);
+    if (exists && !overwritable.has(file)) {
+      kept.push(file);
+      continue;
+    }
+    const target = join(appRoot, appComponentsDir, file);
+    mkdirSync(dirname(target), { recursive: true });
+    copyFileSync(join(masterDir, file), target);
+    (exists ? overwritten : copied).push(file);
+  }
+
+  const barrel = updateBarrel(registry, required, appRoot);
+
+  // The components whose `diff` compares a kept file, and those that own a kept file, which `--force` overwrites when
+  // the component is named.
+  const keptComponents = required.filter((name) => filesOf(registry, [name]).some((file) => kept.includes(file))).sort();
+  const keptOwners = required.filter((name) => registry.components[name].files.some((file) => kept.includes(file))).sort();
+  const keptShared = kept.some((file) => required.every((name) => !registry.components[name].files.includes(file)));
+  const list = (paths: string[]) => paths.map((file) => `  ${appComponentsDir}/${file}`);
+  const keptHints = everyComponent
+    ? [
+        "Run `pnpm exec dsngn diff components` to see how they differ from the master copy, or",
+        "`pnpm exec dsngn copy components --force` to overwrite them.",
+      ]
+    : [
+        `Run \`pnpm exec dsngn diff ${keptComponents.join(" ")}\` to see how they differ from the master copy.`,
+        ...(keptOwners.length > 0
+          ? [`Run \`pnpm exec dsngn copy ${keptOwners.join(" ")} --force\` to overwrite the components' own files.`]
+          : []),
+        ...(keptShared ? ["Only `pnpm exec dsngn copy components --force` overwrites the shared files."] : []),
+      ];
+  return success(
+    [
+      ...(copied.length > 0 ? [`Copied into ${appComponentsDir}:`, ...list(copied), ""] : []),
+      ...(overwritten.length > 0 ? ["Overwrote these files with the master copy:", ...list(overwritten), ""] : []),
+      ...(copied.length === 0 && overwritten.length === 0
+        ? [`No component files were copied: ${appComponentsDir} already has all of them.`, ""]
+        : []),
+      ...(kept.length > 0
+        ? [
+            "Kept these files, which the app already has:",
+            ...list(kept),
+            "",
+            ...keptHints,
+            "",
+          ]
+        : []),
+      ...(barrel.added.length > 0
+        ? [`Re-exported from ${appComponentsDir}/${barrel.file}:`, ...barrel.added.map((line) => `  ${line}`), ""]
+        : []),
+    ].join("\n"),
+  );
+}
+
+// Adds a re-export to the app's barrel (src/components/index.tsx, or index.ts if the app has that) for each component
+// file of the copied components and the components they depend on, so pages can import them from "@/components". The
+// barrel belongs to the app: a file the barrel already re-exports in any form, such as
+// `export { Button } from "./buttons/Button"`, is skipped, and nothing in it is changed or removed.
+function updateBarrel(registry: Registry, names: string[], appRoot: string): { file: string; added: string[] } {
+  const file = ["index.ts", "index.tsx"].find((name) => appHas(appRoot, name)) ?? "index.tsx";
+  const path = join(appRoot, appComponentsDir, file);
+  const text = existsSync(path) ? readFileSync(path, "utf-8") : "";
+  // The component files are the .tsx files; style files, shared files and docs aren't re-exported.
+  const modules = names
+    .flatMap((name) => registry.components[name].files)
+    .filter((componentFile) => componentFile.endsWith(".tsx"))
+    .map((componentFile) => `./${componentFile.replace(/\.tsx$/, "")}`)
+    .sort();
+  const mentions = (module: string) =>
+    new RegExp(`["']${module.replaceAll(/[.*+?^${}()|[\]\\/]/g, "\\$&")}(?:\\.[jt]sx?)?["']`).test(text);
+  const added = modules.filter((module) => !mentions(module)).map((module) => `export * from "${module}";`);
+  if (added.length > 0) {
+    const separator = text === "" || text.endsWith("\n") ? "" : "\n";
+    appendFileSync(path, `${separator}${added.join("\n")}\n`, "utf-8");
+  }
+  return { file, added };
+}
+
+// Whether the app has a component: any of the component's own files.
+const appHasComponent = ({ appRoot, registry }: Run, name: string) =>
+  registry.components[name].files.some((file) => appHas(appRoot, file));
+
+// Compares the named components' own files and shared files, but not the components they depend on, which have their
+// own entries. A named component the app doesn't have gets a note in errors and makes the exit code 1, so a script can
+// tell, and the other components are still compared.
+function diffComponents(run: Run, names: string[]): CliResult {
+  const present = names.filter((name) => appHasComponent(run, name));
+  const absent = names.filter((name) => !appHasComponent(run, name));
+  const errors = absent
+    .map((name) => `dsngn: the app doesn't have ${name}, so it wasn't compared. Run \`pnpm exec dsngn copy ${name}\` to copy it.\n`)
+    .join("");
+  const result = compareComponentFiles(run, filesOf(run.registry, present), `The app's copies of ${present.join(", ")}`);
+  return { ...result, exitCode: absent.length > 0 ? 1 : 0, output: present.length > 0 ? result.output : "", errors };
+}
+
+// The `components` target: every component the app has, with its shared files, and every other shared file the app
+// has. The components the app doesn't have are skipped.
+function diffEveryComponent(run: Run): CliResult {
+  const { appRoot, registry } = run;
+  const present = Object.keys(registry.components).sort().filter((name) => appHasComponent(run, name));
+  const sharedFiles = Object.values(registry.components).flatMap((entry) => entry.sharedFiles);
+  const componentFiles = filesOf(registry, present);
+  const otherSharedFiles = [...new Set(sharedFiles)]
+    .filter((file) => !componentFiles.includes(file) && appHas(appRoot, file))
+    .sort();
+  const files = [...componentFiles, ...otherSharedFiles].sort();
+  if (files.length === 0) {
+    return success(
+      "The app has no Design Engine Components to compare. Run `pnpm exec dsngn copy <component>` to copy one, or "
+      + "`pnpm exec dsngn copy components` to copy them all.\n",
+    );
+  }
+  return compareComponentFiles(run, files, `The app's copies of ${[...present, ...otherSharedFiles].join(", ")}`);
+}
+
+// Diffs the app's copies of the files, relative to src/components, against the master copy. copies names them in the
+// message printed when none differ.
+function compareComponentFiles({ appRoot }: Run, files: string[], copies: string): CliResult {
+  const sections = diffCopies(appRoot, files.map((file) => ({
+    appFile: `${appComponentsDir}/${file}`,
+    masterPath: join(masterDir, file),
+    masterName: `components/${file}`,
+  })));
+  if (sections.length === 0) return success(`${copies} match the master copy.\n`);
+  return success(diffOutput("the master copy", sections));
 }

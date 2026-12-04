@@ -19,8 +19,7 @@
     }
   },
   "bin": {
-    "dsngn": "./bin/dsngn.js",
-    "fanny-pack": "./bin/fanny-pack.js"
+    "dsngn": "./bin/dsngn.js"
   },
   "publishConfig": {
     "access": "public",
@@ -35,8 +34,7 @@
       }
     },
     "bin": {
-      "dsngn": "./dist/cli.js",
-      "fanny-pack": "./dist/fanny-pack/cli.js"
+      "dsngn": "./dist/cli.js"
     }
   },
   "files": [

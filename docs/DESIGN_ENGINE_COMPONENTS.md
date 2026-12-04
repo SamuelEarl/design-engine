@@ -1,15 +1,15 @@
-# Fanny Pack UI
+# Design Engine Components
 
 Copy-paste Solid components, styled with the [Design Engine](../README.md).
 
-Fanny Pack UI is not a component library you install and import. It's a CLI that copies components into your app. Once a component is copied, the copy is yours: edit it however you like. The package never updates or overwrites your copies. To bring in later fixes, you compare your copies with the current master copy and merge what you want by hand.
+The Design Engine Components are not a component library you install and import. The `dsngn` CLI copies them into your app. Once a component is copied, the copy is yours: edit it however you like. The package never updates or overwrites your copies. To bring in later fixes, you compare your copies with the current master copy and merge what you want by hand.
 
 ## The app owns the copy
 
 - Components live in your app's `src/components/`, one folder per component, such as `src/components/buttons/`.
 - Each folder comes with the component's docs (such as `BUTTONS.md`), so they travel with the code. The components' tests stay in the master copy and aren't copied.
-- Change your copies freely. `add` never overwrites a file your app already has.
-- Never `import` from `@thega/fanny-pack-ui`. The package has no importable exports, on purpose: it holds only the CLI and a snapshot of the components for its release.
+- Change your copies freely. `dsngn copy` never overwrites a file your app already has, unless you pass `--force`.
+- Never `import` the master copy from `@thega/design-engine`. The package has no exports for the components, on purpose: it holds a snapshot of them for its release only so `dsngn copy` can copy them.
 - Copied components keep their `@/design-engine` imports, so your app's own theme applies to them.
 
 ## Requirements
@@ -27,56 +27,76 @@ Fanny Pack UI is not a component library you install and import. It's a CLI that
 
 Run the commands in the app root, next to `vite.config.ts`.
 
-### `add`
+The commands are part of the `dsngn` CLI that comes with `@thega/design-engine`. The grammar is `dsngn <copy|diff> <target...> [--force]`, where a target is `templates`, `components` or a component name. You can mix targets, such as `dsngn copy templates buttons`, and they run in the order given. An unknown component name makes `dsngn` exit with code 1 before it copies or compares anything. The message lists the component names.
+
+With npm, use `npx dsngn` in place of `pnpm exec dsngn`.
+
+### `copy <component...>`
 
 ```sh
-pnpm dlx @thega/fanny-pack-ui add <component>...
+pnpm exec dsngn copy <component>...
 ```
 
-`add` copies each named component into `src/components/`, with the components it depends on and the shared files it needs (such as `types.ts`). For example, `add links` also copies `buttons/` and `types.ts`, because `ButtonLink` uses the button styles.
+`copy` copies each named component into `src/components/`, with the components it depends on and the shared files it needs (such as `types.ts`). For example, `copy links` also copies `buttons/` and `types.ts`, because `ButtonLink` uses the button styles.
 
 - It checks for the Design Engine first. If the app has neither `design-engine.config.ts` nor `src/design-engine/`, it writes nothing, exits with code 1 and prints:
   ```
-  ✖ design-engine is not set up in this app (no design-engine.config.ts or src/design-engine/).
-    Run:  pnpm exec dsngn copy templates
-    then re-run this command.
+  dsngn: the Design Engine isn't set up in this app, so no components were copied. The components import their
+  styles from it, and the app has no design-engine.config.ts and no src/design-engine folder.
+  Run `pnpm exec dsngn copy templates` to set it up, then run this command again.
   ```
-- It keeps every file the app already has, even if the file differs from the master copy, and lists the kept files. So `add links` after `add buttons` copies only `links/`. To see how the kept files differ, run the `diff` command it prints.
+- It keeps every file the app already has, even if the file differs from the master copy, and lists the kept files. So `copy links` after `copy buttons` copies only `links/`. To see how the kept files differ, run the `diff` command it prints.
 - It re-exports the components from your barrel, `src/components/index.tsx` (or `index.ts` if your app has that), so pages can import them from `@/components`. It adds an `export * from "./<folder>/<File>";` line for each component file (`.tsx`) of the named components and the components they depend on, and lists the lines it added. It creates the barrel if it's missing, skips a file the barrel already re-exports in any form, such as `export { Button } from "./buttons/Button";`, and never changes or removes your own lines.
-- An unknown component name makes it exit with code 1 before writing anything. The message lists the component names.
 
-### `diff`
+### `copy <component...> --force`
 
 ```sh
-pnpm dlx @thega/fanny-pack-ui diff <component>...
-pnpm dlx @thega/fanny-pack-ui diff --all
+pnpm exec dsngn copy <component>... --force
 ```
 
-`diff` shows how the app's copies differ from the master copy in the package, as a unified diff per file. Lines starting with `-` are in your copy, and lines starting with `+` are in the master copy. Merge the changes you want by hand.
+`--force` overwrites the named components' own files with the master copy, and lists them. It still copies the components they depend on and the shared files when the app doesn't have them, but it keeps the ones the app has. So `copy links --force` overwrites `links/` and keeps your `buttons/` and `types.ts`.
 
-- `diff <component>` compares the component's own files and its shared files. It doesn't compare the components it depends on: name them too, or use `--all`.
-- `diff --all` compares every component the app has, and skips the ones it doesn't have.
+### `copy components`
+
+```sh
+pnpm exec dsngn copy components
+pnpm exec dsngn copy components --force
+```
+
+`copy components` copies every component and every shared file, and keeps the files the app already has. `copy components --force` overwrites them all with the master copy. It is the only command that overwrites the shared files, which other components may depend on.
+
+### `diff <component...>` and `diff components`
+
+```sh
+pnpm exec dsngn diff <component>...
+pnpm exec dsngn diff components
+```
+
+`diff` shows how the app's copies differ from the master copy in the package, as a unified diff per file, in the same format as `diff templates`. Lines starting with `-` are in your copy, and lines starting with `+` are in the master copy. Merge the changes you want by hand.
+
+- `diff <component>` compares the component's own files and its shared files. It doesn't compare the components it depends on: name them too, or use `diff components`.
+- `diff components` compares every component the app has, and skips the ones it doesn't have. It also compares every shared file the app has, even one none of its components use. It never compares the templates: use `diff templates` for those.
 - A file in the master copy that your copy doesn't have is listed as `Missing:`. Files that only your app has are ignored.
-- `diff` never writes anything. It exits with code 0 even when copies differ, so it can run as a warning step in CI. It exits with code 1 when you name a component the app doesn't have, or a component that isn't in the registry. The other named components' changes still print.
-- The changes print to stdout, and error messages (such as a component the app doesn't have) to stderr, so `diff --all > changes.diff` saves just the changes.
+- `diff` never writes anything. It exits with code 0 even when copies differ, so it can run as a warning step in CI. It exits with code 1 when you name a component the app doesn't have. The other named components' changes still print.
+- The changes print to stdout, and error messages (such as a component the app doesn't have) to stderr, so `dsngn diff components > changes.diff` saves just the changes.
 
-To pick up the latest fixes, run `diff` with the newest release, for example `pnpm dlx @thega/fanny-pack-ui@latest diff --all`.
+To pick up the latest fixes, update `@thega/design-engine` and run `diff components` again.
 
 ### From this repo
 
 The master copy is in `components/`. A fix meant for every app goes there first, and then into each app by hand, with `diff` showing what changed.
 
-In this repo, `bin/fanny-pack.js` runs the TypeScript source in `src/fanny-pack/` through `tsx`, so it needs no build. Run it from the app's folder, with the path to this repo:
+In this repo, `bin/dsngn.js` runs the TypeScript source in `src/` through `tsx`, so it needs no build. Run it from the app's folder, with the path to this repo:
 
 ```sh
-node <path-to-design-engine>/bin/fanny-pack.js diff --all
+node <path-to-design-engine>/bin/dsngn.js diff components
 ```
 
-The published package runs the compiled `dist/fanny-pack/cli.js` instead. `pnpm build` compiles it, and `prepack` runs that before packing.
+The published package runs the compiled `dist/cli.js` instead. `pnpm build` compiles it, and `prepack` runs that before packing.
 
 ## `registry.json`
 
-`registry.json` tells `add` and `diff` what to copy and compare. Each component is keyed by its folder name. `templates` and `components` are reserved words, so no component can have either name:
+`registry.json` tells `dsngn copy` and `dsngn diff` what to copy and compare. Each component is keyed by its folder name. `templates` and `components` are reserved target names, so no component can have either name:
 
 ```json
 {
@@ -92,11 +112,11 @@ The published package runs the compiled `dist/fanny-pack/cli.js` instead. `pnpm 
 ```
 
 - `files`: every file in the component's folder except its tests, including its docs, relative to `components/` here and to `src/components` in an app.
-- `components`: the other registry components it imports. `add` copies them too, and the components they need in turn.
+- `components`: the other registry components it imports. `copy` copies them too, and the components they need in turn.
 - `packages`: the npm packages its files import, by package name (`solid-icons` for `solid-icons/ri`). App aliases (`@/…`) and relative imports aren't listed. The app must have these packages installed.
 - `sharedFiles`: loose files in `components/` that it imports, such as `types.ts` and `utils.ts`.
 
-Test files (`*.test.ts`, `*.test.tsx`) are left out of the registry, so `add` never copies them and `diff` never compares them. They aren't published in the npm package either.
+Test files (`*.test.ts`, `*.test.tsx`) are left out of the registry, so `copy` never copies them and `diff` never compares them. They aren't published in the npm package either.
 
 `test/registry.test.ts` checks the registry against the master copy on disk. When you add a file to a component, or a component imports another component, a shared file or an npm package, update `registry.json` too, or that test fails.
 
@@ -226,6 +246,6 @@ Inside `src/components`, import a component from its own file, not from a barrel
 import { Button } from "@/components/buttons/Button";
 ```
 
-`add` keeps a barrel in `src/components/index.tsx` (see [`add`](#add)). A component that imports from the barrel and the barrel import each other. That works only while the imported component is used at render time. It fails if the file reads the import while it first loads, such as in a top-level constant.
+`dsngn copy` keeps a barrel in `src/components/index.tsx` (see [`copy <component...>`](#copy-component)). A component that imports from the barrel and the barrel import each other. That works only while the imported component is used at render time. It fails if the file reads the import while it first loads, such as in a top-level constant.
 
 Pages and other code outside `src/components` can import from the barrel.

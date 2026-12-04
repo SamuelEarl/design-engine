@@ -25,8 +25,8 @@ import {
 } from "@/components/tables/Table";
 import { formatIntegerToCurrency } from "@/components/utils";
 
-// The playground shows every Fanny Pack UI component in one page, so you can check a change without an app.
-// It isn't in registry.json, so `fanny-pack add` never copies it. Each registry component needs a section here:
+// The playground shows every Design Engine Component in one page, so you can check a change without an app.
+// It isn't in registry.json, so `dsngn copy` never copies it. Each registry component needs a section here:
 // Playground.test.tsx fails when one is missing. The page sorts the sections by name, so write a new one anywhere
 // in Playground(), and builds the sidebar links from their headings.
 
@@ -680,7 +680,7 @@ function PlaygroundLayout(props: { children: JSX.Element }) {
           >
             <RiSystemMenuLine size={30} aria-hidden="true" />
           </button>
-          <h1>Fanny Pack UI</h1>
+          <h1>Design Engine Components</h1>
         </div>
         <ThemeSelect />
       </header>

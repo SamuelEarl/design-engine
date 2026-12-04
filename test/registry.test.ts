@@ -1,4 +1,4 @@
-// registry.json is what `fanny-pack add` and `diff` read to know what to copy and compare. These tests check it
+// registry.json is what `dsngn copy` and `dsngn diff` read to know what to copy and compare. These tests check it
 // against the master copy on disk, so a component can't gain a file or an import without the registry saying so.
 // Each entry lists its own files, the other registry components it needs (`components`), the npm packages its files
 // import (`packages`) and the loose files in components/ it imports (`sharedFiles`).
@@ -7,8 +7,8 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 import registry from "../registry.json";
+import { type RegistryEntry, reservedTargets } from "../src/dsngn.js";
 
-type RegistryEntry = { files: string[]; components: string[]; packages: string[]; sharedFiles: string[] };
 const components = registry.components as Record<string, RegistryEntry>;
 
 const componentsDir = join(import.meta.dirname, "../components");
@@ -54,12 +54,8 @@ function packageOf(specifier: string): string | undefined {
   return specifier.startsWith("@") ? parts.slice(0, 2).join("/") : parts[0];
 }
 
-// The planned `dsngn copy templates` and `dsngn copy components` commands will use these words, so no component can
-// be named after them.
-const reservedNames = ["templates", "components"];
-
 describe("registry.json", () => {
-  it("lists exactly the Fanny Pack components", () => {
+  it("lists exactly the Design Engine Components", () => {
     expect(Object.keys(components).sort()).toEqual([
       "buttons",
       "checkboxes",
@@ -85,7 +81,7 @@ describe("registry.json", () => {
   });
 
   it("names no component after a reserved word", () => {
-    for (const reserved of reservedNames) expect(Object.keys(components)).not.toContain(reserved);
+    for (const reserved of reservedTargets) expect(Object.keys(components)).not.toContain(reserved);
   });
 
   it.each(Object.entries(components))("lists every file in the %s folder, and only those", (name, entry) => {
@@ -105,7 +101,7 @@ describe("registry.json", () => {
     expect([...entry.packages].sort()).toEqual([...new Set(imported)].sort());
   });
 
-  it.each(Object.entries(components))("only imports the app's Design Engine and other Fanny Pack files in %s", (_, entry) => {
+  it.each(Object.entries(components))("only imports the app's Design Engine and other Design Engine Component files in %s", (_, entry) => {
     const appImports = sourceFiles(entry.files)
       .flatMap(importsOf)
       .filter((spec) => spec.startsWith("@/") && !spec.startsWith("@/components/") && spec !== "@/design-engine");
