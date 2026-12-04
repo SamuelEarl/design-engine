@@ -3,7 +3,7 @@
 // copies belong to the app: the CLI never overwrites them.
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { unifiedDiff } from "../unified-diff.js";
+import { diffCopies } from "../unified-diff.js";
 
 // The package root holds registry.json and the master copy in components/. This file is src/fanny-pack/fanny-pack.ts
 // in the workspace and dist/fanny-pack/fanny-pack.js in the published package, so the root is two folders up from
@@ -92,7 +92,7 @@ function add(registry: Registry, names: string[], appRoot: string): CliResult {
       output: "",
       errors: [
         "✖ design-engine is not set up in this app (no design-engine.config.ts or src/design-engine/).",
-        "  Run:  pnpm dlx @thega/design-engine init",
+        "  Run:  pnpm exec dsngn copy templates",
         "  then re-run this command.",
         "",
       ].join("\n"),
@@ -181,20 +181,11 @@ function diff(registry: Registry, names: string[], { skipAbsent }: { skipAbsent:
     };
   }
 
-  // This loop follows `design-engine init --diff` (src/init.ts) on purpose, so both CLIs show differences the same
-  // way. The two CLIs are merged into one in a later slice.
-  const sections: string[] = [];
-  for (const file of filesOf(registry, present)) {
-    const appFile = `${appComponentsDir}/${file}`;
-    if (!appHas(appRoot, file)) {
-      sections.push(`Missing: ${appFile}\n`);
-      continue;
-    }
-    // Compares with "\n" line endings, so a copy that Git checked out with CRLF endings doesn't differ on every line.
-    const mine = readFileSync(join(appRoot, appFile), "utf-8").replaceAll("\r\n", "\n");
-    const master = readFileSync(join(masterDir, file), "utf-8").replaceAll("\r\n", "\n");
-    if (mine !== master) sections.push(unifiedDiff(mine, master, appFile, `master/${file}`));
-  }
+  const sections = diffCopies(appRoot, filesOf(registry, present).map((file) => ({
+    appFile: `${appComponentsDir}/${file}`,
+    masterPath: join(masterDir, file),
+    masterName: `master/${file}`,
+  })));
 
   if (sections.length === 0) {
     const matching = present.length > 0 ? `The app's copies of ${present.join(", ")} match the master copy.\n` : "";

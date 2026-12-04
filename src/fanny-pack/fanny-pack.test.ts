@@ -27,7 +27,7 @@ function createApp(files: Record<string, string> = {}): string {
   return root;
 }
 
-// An app with the Design Engine set up, as `design-engine init` leaves it.
+// An app with the Design Engine set up, as `dsngn copy templates` leaves it.
 const appWithDesignEngine = (files: Record<string, string> = {}) =>
   createApp({ "src/design-engine/index.ts": "export {};\n", ...files });
 
@@ -109,7 +109,7 @@ describe("add", () => {
     expect(result.errors).toContain("buttons, checkboxes, field-wrappers, inputs, links, modals, radio-buttons, tables");
   });
 
-  it("exits 1, writes nothing and prints the init instructions when the Design Engine isn't set up", async () => {
+  it("exits 1, writes nothing and prints the setup instructions when the Design Engine isn't set up", async () => {
     const root = createApp();
 
     const result = await runCli(["add", "links"], root);
@@ -119,7 +119,7 @@ describe("add", () => {
     expect(result.output).toBe("");
     expect(result.errors).toBe([
       "✖ design-engine is not set up in this app (no design-engine.config.ts or src/design-engine/).",
-      "  Run:  pnpm dlx @thega/design-engine init",
+      "  Run:  pnpm exec dsngn copy templates",
       "  then re-run this command.",
       "",
     ].join("\n"));

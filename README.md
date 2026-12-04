@@ -10,17 +10,21 @@ A hand-rolled atomic Design Engine that replaces Panda CSS. It generates class n
 pnpm add @thega/design-engine
 ```
 
+With npm: `npm install @thega/design-engine`.
+
 The package needs `vite` and `typescript` in the app. An app in the same pnpm workspace can depend on it with `"@thega/design-engine": "workspace:*"` instead, so edits to the engine show up without publishing.
 
-### Copy the templates with `init`
+### Copy the templates with `dsngn copy templates`
 
 Run this in the app root, next to `vite.config.ts`:
 
 ```sh
-pnpm exec design-engine init
+pnpm exec dsngn copy templates
 ```
 
-`init` copies the templates into the app's Design Engine folder (`src/design-engine` unless `design-engine.config.ts` names another one):
+With npm: `npx dsngn copy templates`. Install the package first, as above: `pnpm exec` and `npx` then run the package's own `dsngn`. Without the package, `npx` would download and run whatever npm package is named `dsngn`.
+
+`copy templates` copies the templates into the app's Design Engine folder (`src/design-engine` unless `design-engine.config.ts` names another one):
 
 - `index.ts`: the local barrel (see [The local barrel](#the-local-barrel))
 - `css/main.css` and `css/preflight.css`
@@ -28,9 +32,11 @@ pnpm exec design-engine init
 
 It writes `design-engine.config.ts` only when the app doesn't have one, and then prints the next steps.
 
-The copies belong to the app, the same way shadcn components do: edit them freely. The package never rewrites them. If any of the files already exists, `init` lists them, writes nothing and exits with code 1. To replace them with the current templates, run `init --force`. `--force` never overwrites `design-engine.config.ts`.
+The copies belong to the app, the same way shadcn components do: edit them freely. The package never rewrites them. `copy templates` keeps every template file the app already has, copies the missing ones and lists the files it kept. To replace them all with the current templates, run `dsngn copy templates --force`. `--force` never overwrites `design-engine.config.ts`.
 
-In this repo the `design-engine` command (`bin/design-engine.js`) runs the TypeScript source through `tsx`, so it needs no build. The published package runs the compiled `dist/cli.js` instead.
+The grammar is `dsngn <verb> <target...> [--force]`, with the verbs `copy` and `diff`. `--force` only works with `copy`. With no arguments, an unknown verb or target, or no target, `dsngn` prints its usage and exits with code 1. `dsngn --help` prints the usage.
+
+In this repo the `dsngn` command (`bin/dsngn.js`) runs the TypeScript source through `tsx`, so it needs no build. The published package runs the compiled `dist/cli.js` instead.
 
 ### Register the Vite plugin
 
@@ -54,15 +60,17 @@ import { css, theme } from "@/design-engine";
 
 The barrel builds the app's `css()` from the app's theme with `createCSS(theme)`, and re-exports the package's types with the app's `theme`, `base` and `elementStyles`. Because it's a copy, an app can add its own exports to it.
 
-### Update the templates with `init --diff`
+### Update the templates with `dsngn diff templates`
 
 The package never updates the app's copies, so after upgrading it, merge any template changes by hand. To see how the app's copies differ from the current templates, run this in the app root:
 
 ```sh
-pnpm exec design-engine init --diff
+pnpm exec dsngn diff templates
 ```
 
-It prints a unified diff for each template file that differs from the app's copy. Lines starting with `-` are in the app's copy, and lines starting with `+` are in the template. It also lists any template file the app doesn't have, and ignores files that only the app has, such as `css/generated.css`. Merge the changes you want by hand. `--diff` never writes anything, so it can't be combined with `--force`.
+With npm: `npx dsngn diff templates`.
+
+It prints a unified diff for each template file that differs from the app's copy. Lines starting with `-` are in the app's copy, and lines starting with `+` are in the template. It also lists any template file the app doesn't have, and ignores files that only the app has, such as `css/generated.css`. Merge the changes you want by hand. `diff` never writes anything, so it can't be combined with `--force`.
 
 ## Core Principles
 
@@ -126,7 +134,7 @@ The type (font) sizes are rounded to the nearest whole number that is a multiple
 
 ## Configuration
 
-The plugin (see [Register the Vite plugin](#register-the-vite-plugin)) and `init` read the Design Engine folder from `design-engine.config.ts` in the app root. Without that file, it uses `src/design-engine`.
+The plugin (see [Register the Vite plugin](#register-the-vite-plugin)) and `dsngn` read the Design Engine folder from `design-engine.config.ts` in the app root. Without that file, it uses `src/design-engine`.
 
 ```ts
 // design-engine.config.ts
@@ -158,8 +166,8 @@ export default defineConfig({ designEngineDirectory: "src/design-engine" });
 - `dev-events.ts` holds the name and data type of the event `css()` sends to the dev server on a missing class. `css.ts` and `vite-plugin.ts` both import it
 - `virtual-module.d.ts` holds the types for `virtual:design-engine`
 - `config.ts` holds `defineConfig()` and the `DesignEngineConfig` type for an app's `design-engine.config.ts`
-- `init.ts` is the `design-engine init` CLI. It copies `templates/` into the app's Design Engine folder, or with `--diff` prints how the app's copies differ from it. It reads the config with the plugin's own loader. `cli.ts` runs it with the process's arguments. The published `bin` is `dist/cli.js`, and in the workspace `bin/design-engine.js` runs `cli.ts` through `tsx`
-- `templates/` holds the files `init` copies into an app: `index.ts`, `css/` and `styles/`
+- `dsngn.ts` is the `dsngn` CLI. `copy templates` copies `templates/` into the app's Design Engine folder, and `diff templates` prints how the app's copies differ from it. It reads the config with the plugin's own loader. `cli.ts` runs it with the process's arguments. The published `bin` is `dist/cli.js`, and in the workspace `bin/dsngn.js` runs `cli.ts` through `tsx`
+- `templates/` holds the files `dsngn copy templates` copies into an app: `index.ts`, `css/` and `styles/`
 - `index.ts` is the browser entry point (`@thega/design-engine`). It exports what an app's barrel and theme files import. The Vite plugin is exported from `@thega/design-engine/vite`
 
 ## How css() works
@@ -1140,7 +1148,7 @@ css({
 
 - **You can change the aliases any time.** Add, rename, reorder or remove one, and `css()` and `cssOverrides` follow without engine changes. The allowed `@` keys come from `typeof theme`, and saving `theme.ts` rebuilds the generated CSS in dev.
 - **Aliases are fixed at build time.** All CSS is generated at build time, so aliases can't be added or computed while the app runs.
-- **Edit your app's own copy** of `theme.ts`, not the template in the package. The template is only what `design-engine init` copies into a new app.
+- **Edit your app's own copy** of `theme.ts`, not the template in the package. The template is only what `dsngn copy templates` copies into a new app.
 - **Don't annotate the object** as `Record<string, string>`. The types read alias names from the object's literal keys. With that annotation, every `@` key passes the type check, and only the build catches an unknown one.
 - **Order matters.** Rules sort in alias order, so a later alias wins over an earlier one for the same property. Moving any alias, not just a breakpoint, can change which style wins. To change which alias wins, reorder `atRuleAliases`; never rename an alias for it. See [Layers](#layers).
 - **Width aliases must go from narrow to wide in one unit**, or the build fails. A width alias is an `@media` alias whose whole condition is `(min-width: X)` or `(width >= X)`. Other aliases (reduced motion, `@container`, `@supports`, `max-width`, combined queries, …) skip this check and can go anywhere.

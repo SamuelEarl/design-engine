@@ -137,11 +137,11 @@ function isDirectory(path: string): boolean {
   return statSync(path, { throwIfNoEntry: false })?.isDirectory() ?? false;
 }
 
-// The parts of Vite's resolved config that importAppModule reads. The init CLI passes its own, with no aliases.
+// The parts of Vite's resolved config that importAppModule reads. The dsngn CLI passes its own, with no aliases.
 type AppContext = Pick<ResolvedConfig, "root"> & { resolve: Pick<ResolvedConfig["resolve"], "alias"> };
 
 // Reads designEngineDirectory from the app's design-engine.config.ts, or the default when there is no config.
-// The init CLI uses it too, so both read the config the same way.
+// The dsngn CLI uses it too, so both read the config the same way.
 export async function loadDesignEngineDirectory(config: AppContext): Promise<string> {
   if (!isFile(resolve(config.root, configFilePath))) return defaultDesignEngineDirectory;
   const { module } = await importAppModule(config, configFilePath);
@@ -150,7 +150,7 @@ export async function loadDesignEngineDirectory(config: AppContext): Promise<str
 }
 
 // Checks that designEngineDirectory is relative and isn't the app root, and returns it relative to the root, such as
-// "src/design-engine" or, for a shared folder, "../shared". The init CLI uses it too, and refuses a "../" folder.
+// "src/design-engine" or, for a shared folder, "../shared". The dsngn CLI uses it too, and `copy` refuses a "../" folder.
 export function checkDesignEngineDirectory(root: string, directory: string): RootPath {
   if (directory.startsWith("/") || isAbsolute(directory)) {
     throw new Error(

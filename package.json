@@ -19,7 +19,7 @@
     }
   },
   "bin": {
-    "design-engine": "./bin/design-engine.js",
+    "dsngn": "./bin/dsngn.js",
     "fanny-pack": "./bin/fanny-pack.js"
   },
   "publishConfig": {
@@ -35,7 +35,7 @@
       }
     },
     "bin": {
-      "design-engine": "./dist/cli.js",
+      "dsngn": "./dist/cli.js",
       "fanny-pack": "./dist/fanny-pack/cli.js"
     }
   },

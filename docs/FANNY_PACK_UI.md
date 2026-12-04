@@ -17,8 +17,9 @@ Fanny Pack UI is not a component library you install and import. It's a CLI that
 - Node 20.12 or newer.
 - A Solid 2 app with the Design Engine set up. If it isn't set up yet, run this in the app root:
   ```sh
-  pnpm dlx @thega/design-engine init
+  pnpm exec dsngn copy templates
   ```
+  With npm: `npx dsngn copy templates`.
 - A `@` alias that points at the app's `src/` folder, in both `vite.config.ts` and `tsconfig.json`. Copied components import `@/design-engine` and `@/components/...`.
 - `solid-icons`, which some components use for their icons.
 
@@ -37,7 +38,7 @@ pnpm dlx @thega/fanny-pack-ui add <component>...
 - It checks for the Design Engine first. If the app has neither `design-engine.config.ts` nor `src/design-engine/`, it writes nothing, exits with code 1 and prints:
   ```
   ✖ design-engine is not set up in this app (no design-engine.config.ts or src/design-engine/).
-    Run:  pnpm dlx @thega/design-engine init
+    Run:  pnpm exec dsngn copy templates
     then re-run this command.
   ```
 - It keeps every file the app already has, even if the file differs from the master copy, and lists the kept files. So `add links` after `add buttons` copies only `links/`. To see how the kept files differ, run the `diff` command it prints.

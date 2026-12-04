@@ -6,7 +6,7 @@
 // Run it with `pnpm test:pack`. It needs the pnpm store or registry access to install vite and typescript.
 // It keeps the temporary app when a check fails, so you can look at it.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -134,27 +134,28 @@ try {
     "import { render } from \"./dist-ssr/entry-server.js\"; process.stdout.write(render());"], appDir);
   check(html === "<div class=\"padding_size-3\"></div>", "the SSR bundle runs in Node and renders the class");
 
-  // The installed bin runs dist/cli.js, which needs the templates in the tarball. The folder sits inside the app,
-  // so the config that init writes resolves @thega/design-engine from the app's node_modules.
-  console.log("init CLI:");
-  const initDir = join(appDir, "init-app");
-  mkdirSync(initDir);
-  const bin = join(appDir, "node_modules/.bin/design-engine");
-  run(bin, ["init"], initDir);
-  const copiedTheme = readFileSync(join(initDir, "src/design-engine/styles/theme.ts"), "utf-8");
-  check(copiedTheme === readFileSync(join(packageDir, "templates/styles/theme.ts"), "utf-8"), "init copies the templates");
-  check(readFileSync(join(initDir, "design-engine.config.ts"), "utf-8").includes("defineConfig"), "init writes the config");
-  check(run(bin, ["init", "--diff"], initDir).includes("match the current templates"), "init --diff reads the config");
+  // The installed dsngn bin runs dist/cli.js, which needs the templates in the tarball. The folder sits inside the
+  // app, so the config that `copy templates` writes resolves @thega/design-engine from the app's node_modules.
+  console.log("dsngn CLI:");
+  const templatesApp = join(appDir, "templates-app");
+  mkdirSync(templatesApp);
+  const bin = join(appDir, "node_modules/.bin/dsngn");
+  run(bin, ["copy", "templates"], templatesApp);
+  const copiedTheme = readFileSync(join(templatesApp, "src/design-engine/styles/theme.ts"), "utf-8");
+  check(copiedTheme === readFileSync(join(packageDir, "templates/styles/theme.ts"), "utf-8"), "copy templates copies the templates");
+  check(readFileSync(join(templatesApp, "design-engine.config.ts"), "utf-8").includes("defineConfig"), "copy templates writes the config");
+  check(run(bin, ["diff", "templates"], templatesApp).includes("match the current templates"), "diff templates reads the config");
+  check(!existsSync(join(appDir, "node_modules/.bin/design-engine")), "the package has no design-engine bin");
 
   // The installed fanny-pack bin runs dist/fanny-pack/cli.js, which reads registry.json and components/ from the
-  // tarball. init-app has the Design Engine set up, so add works there.
+  // tarball. templates-app has the Design Engine set up, so add works there.
   console.log("fanny-pack CLI:");
   const fannyPack = join(appDir, "node_modules/.bin/fanny-pack");
-  run(fannyPack, ["add", "buttons"], initDir);
-  const copiedButton = readFileSync(join(initDir, "src/components/buttons/Button.tsx"), "utf-8");
+  run(fannyPack, ["add", "buttons"], templatesApp);
+  const copiedButton = readFileSync(join(templatesApp, "src/components/buttons/Button.tsx"), "utf-8");
   const masterButton = readFileSync(join(packageDir, "components/buttons/Button.tsx"), "utf-8");
   check(copiedButton === masterButton, "add copies a component");
-  check(run(fannyPack, ["diff", "--all"], initDir).includes("match the master copy"), "diff --all compares the copies");
+  check(run(fannyPack, ["diff", "--all"], templatesApp).includes("match the master copy"), "diff --all compares the copies");
 
   passed = true;
   console.log("test:pack passed.");

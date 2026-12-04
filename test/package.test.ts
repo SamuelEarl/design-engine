@@ -38,13 +38,15 @@ describe("package.json", () => {
     expect(manifest.private).toBe(true);
   });
 
-  it("keeps both CLIs, as source in the workspace and compiled when published", () => {
+  // `dsngn` replaces the `design-engine` bin, with no alias. `fanny-pack` stays until dsngn has the component
+  // targets (backops-solidjs#133).
+  it("has the dsngn CLI and no design-engine bin, as source in the workspace and compiled when published", () => {
     expect(manifest.bin).toEqual({
-      "design-engine": "./bin/design-engine.js",
+      "dsngn": "./bin/dsngn.js",
       "fanny-pack": "./bin/fanny-pack.js",
     });
     expect(manifest.publishConfig?.bin).toEqual({
-      "design-engine": "./dist/cli.js",
+      "dsngn": "./dist/cli.js",
       "fanny-pack": "./dist/fanny-pack/cli.js",
     });
   });

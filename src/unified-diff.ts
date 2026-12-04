@@ -1,6 +1,30 @@
-// A unified diff of two texts, in the format `diff -u` and `git diff` print. Both CLIs use it, so both kinds of diff
-// print the same format: `design-engine init --diff` shows how an app's copies differ from the templates, and
-// `fanny-pack diff` shows how an app's components differ from the master copy.
+// A unified diff of two texts, in the format `diff -u` and `git diff` print, and diffCopies, which compares an app's
+// copies with the master copy file by file. Both CLIs use them, so both kinds of diff print the same format:
+// `dsngn diff templates` shows how an app's copies differ from the templates, and `fanny-pack diff` shows how an
+// app's components differ from the master copy.
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+// One of the app's copies and the master file it was copied from. appFile is relative to the app root and is the
+// diff's "---" name; masterName is its "+++" name.
+export type Copy = { appFile: string; masterPath: string; masterName: string };
+
+// Returns one section for each copy that differs from its master file: a unified diff, or a "Missing:" line when the
+// app doesn't have the file. Copies that match get no section. Compares with "\n" line endings, so a copy that Git
+// checked out with CRLF endings doesn't differ on every line.
+export function diffCopies(appRoot: string, copies: Copy[]): string[] {
+  const sections: string[] = [];
+  for (const { appFile, masterPath, masterName } of copies) {
+    if (!existsSync(join(appRoot, appFile))) {
+      sections.push(`Missing: ${appFile}\n`);
+      continue;
+    }
+    const mine = readFileSync(join(appRoot, appFile), "utf-8").replaceAll("\r\n", "\n");
+    const master = readFileSync(masterPath, "utf-8").replaceAll("\r\n", "\n");
+    if (mine !== master) sections.push(unifiedDiff(mine, master, appFile, masterName));
+  }
+  return sections;
+}
 
 // A line of a text. noNewline marks a last line with no "\n" after it.
 type TextLine = { text: string; noNewline: boolean };
