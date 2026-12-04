@@ -2,6 +2,8 @@ Session Date: 14 Oct 2026
 
 # Design Engine requirements clarification summary
 
+> Moved from backops-solidjs with the package (backops-solidjs#129). Issue numbers and paths below refer to backops-solidjs at that time.
+
 Source: `docs/feature-requests/design-engine/FEATURE_REQUEST.md`
 Engine: `apps/admin/src/design-engine`
 

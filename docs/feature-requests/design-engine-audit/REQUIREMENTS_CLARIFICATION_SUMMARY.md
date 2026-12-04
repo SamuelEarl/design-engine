@@ -2,6 +2,8 @@ Session Date: 20 Nov 2026
 
 # Design Engine Audit: Requirements Clarification Summary
 
+> Moved from backops-solidjs with the package (backops-solidjs#129). Issue numbers and paths below refer to backops-solidjs at that time.
+
 GitHub issue: [#59](https://github.com/SamuelEarl/backops-solidjs/issues/59). Source feature request: [FEATURE_REQUEST.md](./FEATURE_REQUEST.md).
 
 This file is the input to `/requirements-to-prd`. Where a decision below differs from `FEATURE_REQUEST.md`, the decision here wins.

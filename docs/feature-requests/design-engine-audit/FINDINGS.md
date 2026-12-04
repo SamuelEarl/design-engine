@@ -1,5 +1,7 @@
 # Design Engine Audit: Findings
 
+> Moved from backops-solidjs with the package (backops-solidjs#129). Issue numbers and paths below refer to backops-solidjs at that time.
+
 This file compares native CSS, StyleX, Panda CSS and the Design Engine, one feature per row. The PRD is #110. Each audit issue adds its own row group:
 
 - **At-rules**: #111 (1a)

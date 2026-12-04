@@ -1,3 +1,5 @@
+> Moved from backops-solidjs with the package (backops-solidjs#129). Issue numbers and paths below refer to backops-solidjs at that time.
+
 I have started creating a Design Engine that is found in the apps/admin/src/design-engine directory. It is similar to Panda CSS and StyleX. I started using Panda CSS, but I didn't like the API very much. So I decided to make my own Design Engine.
 
 You can read the README.md file in the design-engine directory for more details about the project and the TODOS.md file in the design-engine directory has more feature requests/enhancements.

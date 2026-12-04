@@ -1,5 +1,7 @@
 # Design Engine Audit
 
+> Moved from backops-solidjs with the package (backops-solidjs#129). Issue numbers and paths below refer to backops-solidjs at that time.
+
 GitHub issue: [#59](https://github.com/SamuelEarl/backops-solidjs/issues/59)
 
 Compare Design Engine's CSS support with native CSS, StyleX and Panda CSS, and decide which missing features to add. Then decide how style objects express conditions (pseudo-classes, pseudo-elements, media queries and other at-rules) before more code depends on the current flat keys.
