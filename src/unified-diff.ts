@@ -1,5 +1,6 @@
-// A unified diff of two texts, in the format `diff -u` and `git diff` print. `design-engine init --diff` uses it to
-// show how an app's copies differ from the templates.
+// A unified diff of two texts, in the format `diff -u` and `git diff` print. Both CLIs use it, so both kinds of diff
+// print the same format: `design-engine init --diff` shows how an app's copies differ from the templates, and
+// `fanny-pack diff` shows how an app's components differ from the master copy.
 
 // A line of a text. noNewline marks a last line with no "\n" after it.
 type TextLine = { text: string; noNewline: boolean };
@@ -9,7 +10,7 @@ type Line = TextLine & { kind: " " | "-" | "+"; oldLine: number; newLine: number
 const contextLines = 3;
 
 // Returns a unified diff from a to b. It finds the longest common subsequence of lines with a table, which is fast
-// enough for template files of a few hundred lines.
+// enough for template and component files of a few hundred lines.
 export function unifiedDiff(a: string, b: string, aName: string, bName: string): string {
   const aLines = splitLines(a);
   const bLines = splitLines(b);

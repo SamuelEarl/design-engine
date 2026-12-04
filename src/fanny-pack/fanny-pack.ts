@@ -3,7 +3,7 @@
 // copies belong to the app: the CLI never overwrites them.
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { unifiedDiff } from "./unified-diff.js";
+import { unifiedDiff } from "../unified-diff.js";
 
 // The package root holds registry.json and the master copy in components/. This file is src/fanny-pack/fanny-pack.ts
 // in the workspace and dist/fanny-pack/fanny-pack.js in the published package, so the root is two folders up from
