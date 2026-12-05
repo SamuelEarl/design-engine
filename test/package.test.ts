@@ -51,6 +51,7 @@ describe("package.json", () => {
       "!templates/css/generated.css",
       "components",
       "!components/**/*.test.*",
+      "!components/**/*.test-d.*",
       "registry.json",
     ]);
   });

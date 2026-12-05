@@ -1,7 +1,10 @@
-// Checks the package the way an app installs it from npm. It packs the package, installs the tarball into a
-// temporary app outside the workspace, and runs a client build and an SSR build there. In the workspace the
-// package is linked, so Vite treats it as source, and the unit tests can't catch a bug that only shows when the
-// package sits in node_modules, such as Node loading css.js and failing on its virtual:design-engine import.
+// Checks the package the way an app installs it from npm. It packs the package, checks that the tarball holds the
+// build output, the templates, the master components and registry.json but no generated.css or test files, installs
+// the tarball into a temporary app outside the workspace, runs a client build and an SSR build there, and runs
+// `dsngn copy templates`, `copy buttons`, `diff templates`, `diff buttons` and `diff components` from the installed
+// bin. In the workspace the package is linked, so Vite treats it as source, and the unit tests can't catch a bug that
+// only shows when the package sits in node_modules, such as Node loading css.js and failing on its
+// virtual:design-engine import.
 //
 // Run it with `pnpm test:pack`. It needs the pnpm store or registry access to install vite and typescript.
 // It keeps the temporary app when a check fails, so you can look at it.
@@ -9,7 +12,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 
 const packageDir = resolve(import.meta.dirname, "..");
 const require = createRequire(join(packageDir, "package.json"));
@@ -89,15 +92,89 @@ function check(condition, message) {
   console.log(`  ✓ ${message}`);
 }
 
+// pnpm pack always leaves these out, whatever `files` says, so a stray one in the working tree is not a missing file.
+// Other dotfiles, such as .editorconfig, are packed, so they are checked like any other file.
+const isAlwaysIgnored = (name) =>
+  [".DS_Store", ".npmrc", ".lock-wscript", "npm-debug.log", "config.gypi", "package-lock.json"].includes(name)
+  || name.startsWith("._")
+  || name.startsWith(".wafpickle-")
+  || (name.startsWith(".") && name.endsWith(".swp"))
+  || name.endsWith(".orig");
+
+// Every file under dir that pnpm pack can include, relative to the package, with "/" separators.
+function filesUnder(dir) {
+  return readdirSync(join(packageDir, dir), { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && !isAlwaysIgnored(entry.name))
+    .map((entry) => relative(packageDir, join(entry.parentPath, entry.name)).split(sep).join("/"));
+}
+
+const isGeneratedCSS = (path) => path.endsWith("/generated.css");
+// Component tests (Button.test.tsx, utils.test.ts), type tests (types.test-d.ts) and anything else the `files` globs
+// `*.test.*` and `*.test-d.*` leave out, such as a snapshot (Button.test.tsx.snap).
+const isTestFile = (path) => /\.test(-d)?\./.test(path.slice(path.lastIndexOf("/") + 1));
+
 const tempDir = mkdtempSync(join(tmpdir(), "design-engine-pack-"));
 const appDir = join(tempDir, "app");
+// A playground run leaves a generated.css in the templates. When there is none, test:pack writes one before packing,
+// so the check that the tarball leaves it out can fail, and removes it afterwards.
+const templatesGeneratedCSS = join(packageDir, "templates/css/generated.css");
+const plantedGeneratedCSS = !existsSync(templatesGeneratedCSS);
 let passed = false;
 
 try {
+  if (plantedGeneratedCSS) writeFileSync(templatesGeneratedCSS, "/* Written by test:pack. */\n", "utf-8");
+
   console.log("Packing @thega/design-engine...");
   run("pnpm", ["pack", "--pack-destination", tempDir], packageDir);
   const tarball = readdirSync(tempDir).find((name) => name.endsWith(".tgz"));
   check(tarball !== undefined, "pnpm pack wrote a tarball");
+
+  // The tarball's entries, relative to the package (pnpm pack puts them under package/).
+  const packed = run("tar", ["-tzf", tarball], tempDir)
+    .split("\n")
+    .filter((line) => line !== "" && !line.endsWith("/"))
+    .map((line) => line.replace(/^package\//, ""));
+  // Fails naming the paths that are missing, or that shouldn't be there.
+  const checkHas = (paths, message) => {
+    const missing = paths.filter((path) => !packed.includes(path));
+    check(missing.length === 0, missing.length === 0 ? message : `${message} (missing: ${missing.join(", ")})`);
+  };
+  const checkHasNo = (isUnwanted, message) => {
+    const unwanted = packed.filter(isUnwanted);
+    check(unwanted.length === 0, unwanted.length === 0 ? message : `${message} (found: ${unwanted.join(", ")})`);
+  };
+  checkHas(
+    // dist/css.d.ts references virtual-module.d.ts, so an app's tsc fails without it.
+    [
+      "dist/index.js",
+      "dist/index.d.ts",
+      "dist/vite-plugin.js",
+      "dist/vite-plugin.d.ts",
+      "dist/cli.js",
+      "dist/virtual-module.d.ts",
+    ],
+    "the tarball has the build output",
+  );
+  checkHas(filesUnder("templates").filter((path) => !isGeneratedCSS(path)), "the tarball has every template");
+  checkHas(filesUnder("components").filter((path) => !isTestFile(path)), "the tarball has every master component file");
+  checkHas(["registry.json"], "the tarball has registry.json");
+  checkHasNo(isGeneratedCSS, "the tarball has no generated.css");
+  checkHasNo(isTestFile, "the tarball has no test files");
+
+  // pnpm pack applies publishConfig, so the packed package.json points at the build output.
+  const packedManifest = JSON.parse(run("tar", ["-xzOf", tarball, "package/package.json"], tempDir));
+  // The temporary app never runs tsc, so check the types conditions here: pointing at src/ would break an app's types.
+  check(
+    JSON.stringify(packedManifest.exports) === JSON.stringify({
+      ".": { types: "./dist/index.d.ts", import: "./dist/index.js" },
+      "./vite": { types: "./dist/vite-plugin.d.ts", import: "./dist/vite-plugin.js" },
+    }),
+    "the packed exports point their types and imports at the build output",
+  );
+  check(
+    JSON.stringify(packedManifest.bin) === JSON.stringify({ dsngn: "./dist/cli.js" }),
+    "the packed bin is dsngn, pointing at the built CLI",
+  );
 
   for (const [path, lines] of Object.entries(appFiles)) {
     mkdirSync(dirname(join(appDir, path)), { recursive: true });
@@ -153,7 +230,12 @@ try {
   const copiedButton = readFileSync(join(templatesApp, "src/components/buttons/Button.tsx"), "utf-8");
   const masterButton = readFileSync(join(packageDir, "components/buttons/Button.tsx"), "utf-8");
   check(copiedButton === masterButton, "copy buttons copies a component");
+  check(run(bin, ["diff", "buttons"], templatesApp).includes("match the master copy"), "diff buttons compares the component");
   check(run(bin, ["diff", "components"], templatesApp).includes("match the master copy"), "diff components compares the copies");
+
+  // An edited copy shows up in the diff, so the diffs really read the master copy in the tarball.
+  writeFileSync(join(templatesApp, "src/components/buttons/Button.tsx"), `${copiedButton}// Edited by test:pack.\n`, "utf-8");
+  check(run(bin, ["diff", "buttons"], templatesApp).includes("// Edited by test:pack."), "diff buttons shows an edited copy");
 
   passed = true;
   console.log("test:pack passed.");
@@ -168,5 +250,6 @@ catch (error) {
 finally {
   // pnpm pack runs the build, so remove the dist/ it leaves in the package.
   rmSync(join(packageDir, "dist"), { recursive: true, force: true });
+  if (plantedGeneratedCSS) rmSync(templatesGeneratedCSS, { force: true });
   if (passed) rmSync(tempDir, { recursive: true, force: true });
 }
