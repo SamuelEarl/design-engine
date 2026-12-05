@@ -385,8 +385,90 @@ function copyComponents(
       ...(barrel.added.length > 0
         ? [`Re-exported from ${appComponentsDir}/${barrel.file}:`, ...barrel.added.map((line) => `  ${line}`), ""]
         : []),
+      ...missingPackagesWarning(registry, required, appRoot),
     ].join("\n"),
   );
+}
+
+// A package listed in any of these fields of package.json is one the app can import.
+const dependencyFields = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"] as const;
+
+// The npm packages a package.json lists in its dependency fields, or why they can't be read.
+function listedPackages(path: string): string[] | "no package.json" | "unreadable" {
+  if (!existsSync(path)) return "no package.json";
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(readFileSync(path, "utf-8"));
+  }
+  catch {
+    return "unreadable";
+  }
+  // Valid JSON that isn't an object, such as null or [], has no dependencies to read.
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return "unreadable";
+  const fields = parsed as Partial<Record<(typeof dependencyFields)[number], Record<string, string>>>;
+  return dependencyFields.flatMap((field) => Object.keys(fields[field] ?? {}));
+}
+
+// The root of the pnpm workspace the app is in: the nearest folder above the app with pnpm-workspace.yaml. An app in a
+// workspace can import the packages installed at the root, because Node looks for packages in the node_modules folders
+// up the tree. Undefined when the app isn't in a workspace, or is the workspace root itself.
+function workspaceRoot(appRoot: string): string | undefined {
+  let dir = resolve(appRoot);
+  while (!existsSync(join(dir, "pnpm-workspace.yaml"))) {
+    const parent = dirname(dir);
+    if (parent === dir) return undefined;
+    dir = parent;
+  }
+  return dir === resolve(appRoot) ? undefined : dir;
+}
+
+// Warning lines for the npm packages the required components import that the app can't import, with the command to
+// run next. A package counts as present when the app's package.json, or the package.json at the root of the pnpm
+// workspace the app is in, lists it in any dependency field. Nothing when the app has them all. It only warns: the
+// files are copied anyway and the exit code stays 0. required includes the components copied as dependencies, whether
+// their files were copied or kept.
+function missingPackagesWarning(registry: Registry, required: string[], appRoot: string): string[] {
+  const app = listedPackages(join(appRoot, "package.json"));
+  const root = workspaceRoot(appRoot);
+  // A root package.json that's missing or unreadable lists nothing: the app's own package.json is still checked.
+  const rootListed = root === undefined ? [] : listedPackages(join(root, "package.json"));
+  // When the app's package.json is unreadable, every package is listed as unchecked, even those the root lists, so
+  // the broken package.json is always reported.
+  const listed = app === "unreadable"
+    ? []
+    : [...(typeof app === "string" ? [] : app), ...(typeof rootListed === "string" ? [] : rootListed)];
+
+  // Each missing package and the components that import it.
+  const importers = new Map<string, string[]>();
+  for (const name of [...required].sort()) {
+    for (const pkg of registry.components[name].packages) {
+      if (!listed.includes(pkg)) importers.set(pkg, [...(importers.get(pkg) ?? []), name]);
+    }
+  }
+  if (importers.size === 0) return [];
+  const missing = [...importers.keys()].sort();
+  const lines = missing.map((pkg) => `  ${pkg}, imported by ${importers.get(pkg)!.join(", ")}`);
+  const install = `Run \`pnpm add ${missing.join(" ")}\` in the app to install them.`;
+  if (app === "unreadable") {
+    return [
+      "Warning: the app's package.json isn't a valid JSON object, so dsngn couldn't check whether the app has these",
+      "npm packages, which the copied components import:",
+      ...lines,
+      "Fix package.json, then run this command again to check them. It keeps the files it already copied.",
+      "",
+    ];
+  }
+  return [
+    app === "no package.json"
+      ? "Warning: the app has no package.json, and the copied components import these npm packages:"
+      : root === undefined
+        ? "Warning: the copied components import npm packages that the app's package.json doesn't list:"
+        : "Warning: the copied components import npm packages that neither the app's package.json nor the workspace "
+          + "root's lists:",
+    ...lines,
+    install,
+    "",
+  ];
 }
 
 // Adds a re-export to the app's barrel (src/components/index.tsx, or index.ts if the app has that) for each component

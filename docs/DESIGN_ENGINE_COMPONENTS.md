@@ -47,6 +47,13 @@ pnpm exec dsngn copy <component>...
   ```
 - It keeps every file the app already has, even if the file differs from the master copy, and lists the kept files. So `copy links` after `copy buttons` copies only `links/`. To see how the kept files differ, run the `diff` command it prints.
 - It re-exports the components from your barrel, `src/components/index.tsx` (or `index.ts` if your app has that), so pages can import them from `@/components`. It adds an `export * from "./<folder>/<File>";` line for each component file (`.tsx`) of the named components and the components they depend on, and lists the lines it added. It creates the barrel if it's missing, skips a file the barrel already re-exports in any form, such as `export { Button } from "./buttons/Button";`, and never changes or removes your own lines.
+- It checks the app's `package.json` for the npm packages the copied components import (their `packages` in `registry.json`), including the components copied as dependencies. A package counts as installed when the app's `package.json` lists it in `dependencies`, `devDependencies`, `peerDependencies` or `optionalDependencies`. In a pnpm workspace, a package the workspace root's `package.json` lists counts too, because the app can import it from there. dsngn finds the root by looking for `pnpm-workspace.yaml` in the folders above the app. Any other package gets a warning with the components that import it and the command that installs it in the app. The files are copied anyway, and the exit code stays 0. For example, `copy tables` in an app without `solid-icons` ends with:
+  ```
+  Warning: the copied components import npm packages that the app's package.json doesn't list:
+    solid-icons, imported by tables
+  Run `pnpm add solid-icons` in the app to install them.
+  ```
+  `copy components` checks the same way. `copy templates` doesn't check.
 
 ### `copy <component...> --force`
 
@@ -113,7 +120,7 @@ The published package runs the compiled `dist/cli.js` instead. `pnpm build` comp
 
 - `files`: every file in the component's folder except its tests, including its docs, relative to `components/` here and to `src/components` in an app.
 - `components`: the other registry components it imports. `copy` copies them too, and the components they need in turn.
-- `packages`: the npm packages its files import, by package name (`solid-icons` for `solid-icons/ri`). App aliases (`@/…`) and relative imports aren't listed. The app must have these packages installed.
+- `packages`: the npm packages its files import, by package name (`solid-icons` for `solid-icons/ri`). App aliases (`@/…`) and relative imports aren't listed. The app must have these packages installed: `copy` warns about any that neither its `package.json` nor its pnpm workspace root's lists.
 - `sharedFiles`: loose files in `components/` that it imports, such as `types.ts` and `utils.ts`.
 
 Test files (`*.test.ts`, `*.test.tsx`) are left out of the registry, so `copy` never copies them and `diff` never compares them. They aren't published in the npm package either.

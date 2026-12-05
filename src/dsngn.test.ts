@@ -480,6 +480,197 @@ describe("copy components", () => {
   });
 });
 
+describe("copy and the app's npm packages", () => {
+  // An app with the Design Engine set up and this package.json.
+  type PackageJson = Partial<Record<
+    "dependencies" | "devDependencies" | "peerDependencies" | "optionalDependencies",
+    Record<string, string>
+  >>;
+  const appWithPackages = (packageJson: PackageJson) =>
+    appWithDesignEngine({ "package.json": JSON.stringify({ name: "app", ...packageJson }, null, 2) });
+  const solid = { "solid-js": "^2.0.0", "@solidjs/web": "^2.0.0" };
+
+  // A pnpm workspace with this root package.json, and the app at apps/web with its own package.json. Returns the app.
+  const appInWorkspace = (rootPackageJson: PackageJson, appPackageJson: PackageJson) => {
+    const root = createApp({
+      "pnpm-workspace.yaml": "packages:\n  - apps/*\n",
+      "package.json": JSON.stringify({ name: "workspace", private: true, ...rootPackageJson }),
+      "apps/web/package.json": JSON.stringify({ name: "web", ...appPackageJson }),
+      "apps/web/src/design-engine/index.ts": "export {};\n",
+    });
+    return join(root, "apps/web");
+  };
+
+  it("warns about a package the app lacks with the install command, copies the files anyway and exits 0", async () => {
+    const root = appWithPackages({ dependencies: solid });
+
+    const result = await runCli(["copy", "tables"], root);
+
+    expect(result.exitCode).toBe(0);
+    expect(result.errors).toBe("");
+    expect(result.output).toContain([
+      "Warning: the copied components import npm packages that the app's package.json doesn't list:",
+      "  solid-icons, imported by tables",
+      "Run `pnpm add solid-icons` in the app to install them.",
+    ].join("\n"));
+    expect(copy(root, "tables/Table.tsx")).toBe(master("tables/Table.tsx"));
+  });
+
+  it.each([
+    ["dependencies", { dependencies: { ...solid, "solid-icons": "^1.1.0" } }],
+    ["devDependencies", { devDependencies: { ...solid, "solid-icons": "^1.1.0" } }],
+    ["dependencies and devDependencies", { dependencies: solid, devDependencies: { "solid-icons": "^1.1.0" } }],
+    ["dependencies and peerDependencies", { dependencies: solid, peerDependencies: { "solid-icons": "^1.1.0" } }],
+    ["dependencies and optionalDependencies", { dependencies: solid, optionalDependencies: { "solid-icons": "^1.1.0" } }],
+  ])("doesn't warn when the app has every package in %s", async (_, packageJson) => {
+    const result = await runCli(["copy", "tables"], appWithPackages(packageJson));
+
+    expect(result.exitCode).toBe(0);
+    expect(result.output).not.toContain("Warning");
+    expect(result.output).not.toContain("pnpm add");
+  });
+
+  it("doesn't warn about packages the pnpm workspace root lists", async () => {
+    const app = appInWorkspace({ devDependencies: { "solid-icons": "^1.1.0" } }, { dependencies: solid });
+
+    const result = await runCli(["copy", "tables"], app);
+
+    expect(result.exitCode).toBe(0);
+    expect(result.output).not.toContain("Warning");
+    expect(copy(app, "tables/Table.tsx")).toBe(master("tables/Table.tsx"));
+  });
+
+  it("warns about a package neither the app nor the pnpm workspace root lists", async () => {
+    const result = await runCli(["copy", "tables"], appInWorkspace({ dependencies: { "solid-js": "^2.0.0" } }, {}));
+
+    expect(result.exitCode).toBe(0);
+    expect(result.output).toContain([
+      "Warning: the copied components import npm packages that neither the app's package.json nor the workspace root's lists:",
+      "  @solidjs/web, imported by buttons, checkboxes, tables",
+      "  solid-icons, imported by tables",
+      "Run `pnpm add @solidjs/web solid-icons` in the app to install them.",
+    ].join("\n"));
+  });
+
+  it.each([
+    ["has no package.json", {}],
+    ["has a package.json that isn't valid JSON", { "package.json": "{ not json" }],
+  ])("still checks the app's package.json when the pnpm workspace root %s", async (_, rootFiles) => {
+    const root = createApp({
+      "pnpm-workspace.yaml": "packages:\n  - apps/*\n",
+      ...rootFiles,
+      "apps/web/package.json": JSON.stringify({ dependencies: solid }),
+      "apps/web/src/design-engine/index.ts": "export {};\n",
+    });
+
+    const result = await runCli(["copy", "tables"], join(root, "apps/web"));
+
+    expect(result.exitCode).toBe(0);
+    expect(result.output).toContain([
+      "  solid-icons, imported by tables",
+      "Run `pnpm add solid-icons` in the app to install them.",
+    ].join("\n"));
+  });
+
+  it("says it couldn't check the app's invalid package.json even when the workspace root lists every package", async () => {
+    const root = createApp({
+      "pnpm-workspace.yaml": "packages:\n  - apps/*\n",
+      "package.json": JSON.stringify({ dependencies: { ...solid, "solid-icons": "^1.1.0" } }),
+      "apps/web/package.json": "{ not json",
+      "apps/web/src/design-engine/index.ts": "export {};\n",
+    });
+
+    const result = await runCli(["copy", "tables"], join(root, "apps/web"));
+
+    expect(result.exitCode).toBe(0);
+    expect(result.output).toContain("Warning: the app's package.json isn't a valid JSON object");
+    expect(result.output).toContain("  solid-icons, imported by tables\n");
+  });
+
+  it("checks only its own package.json when the app is the workspace root", async () => {
+    const root = appWithDesignEngine({
+      "pnpm-workspace.yaml": "packages:\n  - packages/*\n",
+      "package.json": JSON.stringify({ dependencies: solid }),
+    });
+
+    const result = await runCli(["copy", "tables"], root);
+
+    expect(result.output).toContain([
+      "Warning: the copied components import npm packages that the app's package.json doesn't list:",
+      "  solid-icons, imported by tables",
+    ].join("\n"));
+  });
+
+  it("includes the packages of the components copied as dependencies, and names every component that imports each", async () => {
+    const result = await runCli(["copy", "tables"], appWithPackages({ dependencies: { "solid-js": "^2.0.0" } }));
+
+    expect(result.output).toContain([
+      "  @solidjs/web, imported by buttons, checkboxes, tables",
+      "  solid-icons, imported by tables",
+      "Run `pnpm add @solidjs/web solid-icons` in the app to install them.",
+    ].join("\n"));
+  });
+
+  it("checks the packages of dependencies the app already has", async () => {
+    const root = appWithDesignEngine({
+      "package.json": JSON.stringify({ dependencies: { "solid-js": "^2.0.0" } }),
+      "src/components/buttons/Button.tsx": "// my button\n",
+    });
+
+    const result = await runCli(["copy", "links"], root);
+
+    expect(copy(root, "buttons/Button.tsx")).toBe("// my button\n");
+    expect(result.output).toContain("  @solidjs/web, imported by buttons, links\n");
+  });
+
+  it("warns with copy components too", async () => {
+    const result = await runCli(["copy", "components"], appWithPackages({ dependencies: solid }));
+
+    expect(result.exitCode).toBe(0);
+    expect(result.output).toContain("  solid-icons, imported by modals, tables\nRun `pnpm add solid-icons` in the app to install them.");
+  });
+
+  it("warns about every package when the app has no package.json", async () => {
+    const result = await runCli(["copy", "buttons"], appWithDesignEngine());
+
+    expect(result.exitCode).toBe(0);
+    expect(result.output).toContain([
+      "Warning: the app has no package.json, and the copied components import these npm packages:",
+      "  @solidjs/web, imported by buttons",
+      "  solid-js, imported by buttons",
+      "Run `pnpm add @solidjs/web solid-js` in the app to install them.",
+    ].join("\n"));
+  });
+
+  it.each([
+    ["isn't valid JSON", "{ not json"],
+    ["is JSON null", "null"],
+    ["is a JSON array", "[]"],
+  ])("says it couldn't check the packages when package.json %s, and still copies", async (_, packageJson) => {
+    const root = appWithDesignEngine({ "package.json": packageJson });
+
+    const result = await runCli(["copy", "buttons"], root);
+
+    expect(result.exitCode).toBe(0);
+    expect(result.output).toContain([
+      "Warning: the app's package.json isn't a valid JSON object, so dsngn couldn't check whether the app has these",
+      "npm packages, which the copied components import:",
+      "  @solidjs/web, imported by buttons",
+      "  solid-js, imported by buttons",
+      "Fix package.json, then run this command again to check them. It keeps the files it already copied.",
+    ].join("\n"));
+    expect(result.output).not.toContain("pnpm add");
+    expect(copy(root, "buttons/Button.tsx")).toBe(master("buttons/Button.tsx"));
+  });
+
+  it("doesn't check packages for copy templates", async () => {
+    const result = await runCli(["copy", "templates"], createApp());
+
+    expect(result.output).not.toContain("Warning");
+    expect(result.output).not.toContain("pnpm add");
+  });
+});
+
 // The barrel lets pages import any component from "@/components", as the components' docs do.
 describe("copy and the barrel", () => {
   it("creates src/components/index.tsx with a re-export of each component file it copied", async () => {
