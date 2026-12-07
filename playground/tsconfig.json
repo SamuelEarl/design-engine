@@ -13,6 +13,8 @@
     "moduleResolution": "bundler",
     "resolveJsonModule": true,
     "noEmit": true,
+    // vite.config.ts imports the plugin as "../src/vite-plugin.ts".
+    "allowImportingTsExtensions": true,
 
     // Type Checking & Safety
     "strict": true,

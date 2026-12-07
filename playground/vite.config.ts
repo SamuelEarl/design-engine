@@ -1,7 +1,10 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 import solid from "@solidjs/vite-plugin";
-import { designEnginePlugin } from "@thega/design-engine/vite";
+// A relative path, not "@thega/design-engine/vite": Vite's config loader leaves a package import to Node, which can't
+// load the package's .ts source, but bundles a relative one. An app imports the package's built dist/ instead, which
+// test:pack checks. Bundled, the plugin's createRequire() resolves mdn-data from here, which finds the root's copy.
+import { designEnginePlugin } from "../src/vite-plugin.ts";
 
 // The playground: a page that shows the master components without an app. It uses the master copies in place, so
 // there is no second copy to drift: the aliases point an app's "@/components/..." and "@/design-engine" imports at
