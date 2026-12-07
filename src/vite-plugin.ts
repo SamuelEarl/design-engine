@@ -4,7 +4,7 @@ import { runnerImport } from "vite";
 import type { ErrorPayload, Plugin, ResolvedConfig, ViteDevServer } from "vite";
 import { buildCSS, buildRuntimeData } from "./builder.js";
 import type { BuildInput, RuntimeData } from "./builder.js";
-import { configFileName, defaultDesignEngineDirectory } from "./config.js";
+import { configFileName, defaultDesignEngineDirectory, generatedCSSFile } from "./config.js";
 import { docsLinks, seeDocs } from "./docs-links.js";
 import { usesFallbacks } from "./first-that-works.js";
 import type { DesignEngineConfig } from "./config.js";
@@ -184,7 +184,7 @@ function resolveEngineFolder(root: string, directory: string): EngineFolder {
     index: inFolder("index.ts"),
     themeFile: inFolder("styles/theme.ts"),
     baseFile: inFolder("styles/base.ts"),
-    generatedCSSFile: inFolder("css/generated.css"),
+    generatedCSSFile: inFolder(generatedCSSFile),
   };
   for (const file of [folder.index, folder.themeFile, folder.baseFile]) {
     if (!isFile(resolve(root, file))) {
@@ -297,7 +297,8 @@ export type DesignEngineOptions = {
   // A glob, relative to the Vite root. The scanner reads css() calls and cssOverrides attributes in every file
   // that matches, unless it also matches a sourceExclude glob.
   sourceGlob?: string;
-  // Globs for files the scanner skips. Tests and fixtures hold invalid styles on purpose.
+  // Globs for files the scanner skips. Tests and fixtures hold invalid styles on purpose. A glob that starts with
+  // "**/" also skips files in the folders next to the root that sourceGlob reaches with "../".
   sourceExclude?: string[];
 };
 
@@ -374,8 +375,14 @@ export function designEnginePlugin({
     return styleModulesGlobs.some((glob) => matchesGlob(file, glob));
   }
 
+  // A file in a folder next to the root, such as "../components/Button.test.tsx", starts with "../", which "**" never
+  // matches. An exclusion that starts with "**/" is also checked without those segments, so "**/*.test.tsx" skips it
+  // too. Other exclusions name folders in the root, so a sibling folder with the same name isn't skipped.
   function isScanned(file: RootPath): boolean {
-    return matchesGlob(file, sourceGlob) && !sourceExclude.some((glob) => matchesGlob(file, glob));
+    const withoutParentSegments = file.replace(/^(\.\.\/)+/, "");
+    return matchesGlob(file, sourceGlob)
+      && !sourceExclude.some((glob) =>
+        matchesGlob(file, glob) || (glob.startsWith("**/") && matchesGlob(withoutParentSegments, glob)));
   }
 
   // In `pnpm build` and `pnpm test` an error throws and fails the run. In `pnpm dev` it goes to the

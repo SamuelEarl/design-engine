@@ -19,7 +19,7 @@ export default defineConfig({
   test: {
     environment: "node",
     // test/app is a fixture app for vite-plugin.test.ts. Its test file is a scan fixture, not a test. The master
-    // components' tests need Solid and run with the playground, once it is ported.
+    // components' tests need Solid, so they run in the playground: `pnpm --filter ./playground test:unit`.
     include: ["src/**/*.test.ts", "test/*.test.ts"],
   },
 });

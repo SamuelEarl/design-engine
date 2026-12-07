@@ -467,6 +467,8 @@ designEnginePlugin({
 
 These are the defaults. The plugin skips tests and fixtures, because some hold invalid styles on purpose.
 
+`sourceGlob` can reach a folder next to the Vite root, such as shared components in a monorepo: `"{src,../shared}/**/*.{ts,tsx}"`. A `sourceExclude` glob that starts with `**/` skips files in that folder too, so the defaults still leave out its tests.
+
 The scanner works out every value a style can have at build time. A style can use:
 
 - string and number literals, and template strings built from them

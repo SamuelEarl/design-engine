@@ -1,4 +1,4 @@
-import "../design-engine/css/main.css";
+import "@/design-engine/css/main.css";
 import { children, createEffect, createMemo, createSignal, flush, For, onSettled, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { RiSystemCloseLine, RiSystemMenuLine } from "solid-icons/ri";

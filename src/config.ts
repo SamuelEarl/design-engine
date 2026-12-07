@@ -11,6 +11,9 @@ export const defaultDesignEngineDirectory = "src/design-engine";
 // The name of the config file in the app root, next to vite.config.ts.
 export const configFileName = "design-engine.config.ts";
 
+// The CSS file the plugin writes, relative to the design engine directory.
+export const generatedCSSFile = "css/generated.css";
+
 // Returns the config unchanged. It only types the object: `export default defineConfig({ ... })`.
 export function defineConfig(config: DesignEngineConfig): DesignEngineConfig {
   return config;

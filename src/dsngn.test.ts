@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
+import { generatedCSSFile } from "./config.js";
 import { runCli } from "./dsngn.js";
 
 // These tests run the CLI against temp app folders with the real file system, the real templates, the real master
@@ -35,7 +36,15 @@ function createApp(files: Record<string, string> = {}): string {
 const templateFiles = readdirSync(templatesDir, { recursive: true, withFileTypes: true })
   .filter((entry) => entry.isFile())
   .map((entry) => relative(templatesDir, join(entry.parentPath, entry.name)).split(sep).join("/"))
+  .filter((file) => file !== generatedCSSFile)
   .sort();
+
+// Makes sure the templates hold a generated.css, as after a playground run. It is left in place: Git and the package
+// ignore it, and removing it could delete the one a running playground dev server just wrote.
+function withGeneratedCSSInTemplates(): void {
+  const path = join(templatesDir, generatedCSSFile);
+  if (!existsSync(path)) writeFileSync(path, "/* generated */\n", "utf-8");
+}
 
 const template = (file: string) => readFileSync(join(templatesDir, file), "utf-8");
 const read = (root: string, file: string) => readFileSync(join(root, file), "utf-8");
@@ -53,6 +62,17 @@ describe("copy templates", () => {
     for (const file of templateFiles) expect(read(root, `src/design-engine/${file}`)).toBe(template(file));
     expect(read(root, "design-engine.config.ts")).toContain("designEngineDirectory: \"src/design-engine\"");
     expect(read(root, "design-engine.config.ts")).toContain("import { defineConfig } from \"@thega/design-engine\";");
+  });
+
+  it("leaves out a generated.css that a playground run left in the templates", async () => {
+    withGeneratedCSSInTemplates();
+    const root = createApp();
+
+    const result = await runCli(["copy", "templates"], root);
+
+    expect(result.exitCode).toBe(0);
+    expect(existsSync(join(root, "src/design-engine/css/generated.css"))).toBe(false);
+    expect(result.output).not.toContain("generated.css");
   });
 
   it("prints the copied files and the next steps", async () => {
@@ -247,6 +267,16 @@ describe("diff templates", () => {
 
     expect(result.output).toContain("Missing: src/design-engine/css/preflight.css\n");
     expect(result.output).not.toContain("generated.css");
+  });
+
+  it("ignores a generated.css that a playground run left in the templates", async () => {
+    withGeneratedCSSInTemplates();
+    const root = createApp();
+    await runCli(["copy", "templates"], root);
+
+    const result = await runCli(["diff", "templates"], root);
+
+    expect(result.output).toBe("The copies in src/design-engine match the current templates.\n");
   });
 
   it("never writes to the app", async () => {

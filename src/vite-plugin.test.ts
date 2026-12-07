@@ -5,6 +5,7 @@ import { resolve } from "node:path";
 import { readFileSync, writeFileSync } from "node:fs";
 import { buildShorthandTable } from "./shorthands.js";
 import { dark, light, theme } from "../templates/styles/theme.js";
+import { generatedCSSFile } from "./config.js";
 import { collectStyles, designEnginePlugin } from "./vite-plugin.js";
 
 // The plugin writes generated.css. The tests check what it does with errors and which files it writes, not the
@@ -30,7 +31,7 @@ vi.mock("vite", async (importOriginal) => {
 // imports run against real files.
 const root = resolve(import.meta.dirname, "../test/app");
 const templates = resolve(import.meta.dirname, "../templates");
-const outPath = resolve(templates, "css/generated.css");
+const outPath = resolve(templates, generatedCSSFile);
 // Matches fixtures/bad.fixture.ts, whose styles all have invalid values. It also matches the template style modules,
 // because the plugin scans the fixture app, and its components import styles from them.
 const badModulesGlob = ["src/fixtures/bad.fixture.ts", "src/**/*.styles.ts", "../../templates/**/*.styles.ts"];
@@ -295,6 +296,33 @@ describe("designEnginePlugin", () => {
 
       expect(runnerImport).not.toHaveBeenCalled();
       expect(result).toBeUndefined();
+    });
+
+    // An app can scan a folder next to its root, as the playground scans the master components. The default
+    // sourceExclude still skips the test files there.
+    it("doesn't rebuild when a test file is saved in a scanned folder outside the root", async () => {
+      const plugin = await startPlugin(fakeConfig("serve", "development"), fakeServer(), {
+        sourceGlob: "{src,../../components}/**/*.{ts,tsx}",
+      });
+      vi.clearAllMocks();
+
+      const result = await hotUpdate(plugin, resolve(root, "../../components/buttons/Button.test.tsx"));
+
+      expect(runnerImport).not.toHaveBeenCalled();
+      expect(result).toBeUndefined();
+    });
+
+    // "components/**" names the app's own components folder, so it must not skip the one next to the root.
+    it("rebuilds when a file in a scanned folder outside the root is saved, despite a root-anchored exclusion", async () => {
+      const plugin = await startPlugin(fakeConfig("serve", "development"), fakeServer(), {
+        sourceGlob: "{src,../../components}/**/*.{ts,tsx}",
+        sourceExclude: ["components/**"],
+      });
+      vi.clearAllMocks();
+
+      await hotUpdate(plugin, resolve(root, "../../components/buttons/Button.tsx"));
+
+      expect(runnerImport).toHaveBeenCalled();
     });
 
     // Vite calls hotUpdate once for each environment. The client one is enough, since the CSS is the same.

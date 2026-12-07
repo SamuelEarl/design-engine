@@ -6,7 +6,7 @@
 // writes.
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
-import { configFileName, defaultDesignEngineDirectory } from "./config.js";
+import { configFileName, defaultDesignEngineDirectory, generatedCSSFile } from "./config.js";
 import { diffCopies } from "./unified-diff.js";
 import { checkDesignEngineDirectory, loadDesignEngineDirectory, type RootPath } from "./vite-plugin.js";
 
@@ -170,11 +170,14 @@ async function designEngineDirectory(appRoot: string): Promise<RootPath | CliRes
   }
 }
 
-// Every template file, relative to the templates folder with "/" separators, such as "styles/theme.ts".
+// Every template file, relative to the templates folder with "/" separators, such as "styles/theme.ts". In the
+// workspace, the playground's Vite plugin writes css/generated.css into the templates. It is build output, not a
+// template, so copy never copies it and diff never compares it. The published package doesn't have it.
 function listTemplates(): string[] {
   return readdirSync(templatesDir, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => relative(templatesDir, join(entry.parentPath, entry.name)).split(sep).join("/"))
+    .filter((file) => file !== generatedCSSFile)
     .sort();
 }
 

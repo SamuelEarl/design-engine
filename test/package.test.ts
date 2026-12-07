@@ -1,7 +1,7 @@
 // @vitest-environment node
 // The repo root is the published package. Its engine and Vite plugin stay framework-neutral, so Solid must never be a
-// dependency of any kind here. The master components need Solid for their tests, which run in the playground package
-// (once it is ported), so the playground brings Solid as its own dev dependency.
+// dependency of any kind here. The master components need Solid for their tests, which run in the playground package,
+// so the playground brings Solid as its own dev dependency.
 import { describe, expect, it } from "vitest";
 import packageJson from "../package.json";
 

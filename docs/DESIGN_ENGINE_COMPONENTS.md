@@ -129,9 +129,15 @@ Test files (`*.test.ts`, `*.test.tsx`) are left out of the registry, so `copy` n
 
 ## The master copy and the playground
 
-The master copy is in `components/`. The playground in `playground/` shows every component without an app, with its own `src/design-engine/`.
+The master copy is in `components/`. The playground in `playground/` shows every component without an app. It uses the master copies in place, with no copies of its own: its `@/components` alias points to `components/` and its `@/design-engine` alias to `templates/`. Its Vite plugin writes `generated.css` into `templates/css/`, where Git ignores it.
 
-The components and the playground need Solid, so they aren't part of the workspace yet: they join it when the playground is ported, in a later slice. Until then, `pnpm test:unit` runs the registry test and the CLI's tests, but not the components' tests, and `pnpm typecheck` doesn't check the components.
+```bash
+pnpm --filter ./playground dev        # the page, on port 4200
+pnpm --filter ./playground test:unit  # the playground's and the components' tests
+pnpm --filter ./playground typecheck  # the playground, the components and the templates
+```
+
+The components need Solid, so they're tested and typechecked in the playground, a private workspace package that brings Solid as its own dev dependency. At the root, `pnpm test:unit` and `pnpm typecheck` cover the engine, the CLI and the registry, but not the components. `pnpm-workspace.yaml` links the playground's Solid packages into the root `node_modules` (`publicHoistPattern`), so the components outside the playground can find them; the root `package.json` still doesn't list Solid.
 
 ## Components
 

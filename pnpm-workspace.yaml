@@ -1,5 +1,7 @@
-# The repo root is the published package, @thega/design-engine. With no `packages` field, it is the only workspace
-# package. The playground joins the workspace when it is ported.
+# The repo root is the published package, @thega/design-engine. The playground is a private workspace package. It
+# brings Solid as its own dev dependency, so Solid never enters the published package's dependencies.
+packages:
+  - playground
 
 # The default catalog pins dependency versions once. Packages reference these with `"<name>": "catalog:"`.
 catalog:
@@ -13,6 +15,29 @@ catalog:
   "@types/css-tree": 3.2.0
   csstype: 3.2.3
   mdn-data: 2.27.1
+
+  # The playground and the master components' tests. Never dependencies of the published package.
+  solid-js: ^2.0.0-rc.11
+  "@solidjs/web": ^2.0.0-rc.11
+  "@solidjs/vite-plugin": ^3.0.0-next.46
+  "@solidjs/diagnostics": ^2.0.0-rc.11
+  "@solidjs/testing-library": ^1.0.0-beta.3
+  "@testing-library/jest-dom": ^7.0.0
+  "@fontsource-variable/inter": ^5.3.0
+  solid-icons: ^1.2.0
+
+# The master components/ and templates/ sit outside the playground, so Node, Vite and tsc look for their imports
+# (solid-js, solid-icons, the Inter font, the testing libraries) in the root node_modules, not in the playground's.
+# These link the playground's copies there too. The root package.json still doesn't list them, so they never become
+# dependencies of the published package. Because they are linked at the root, the root typecheck and unit tests
+# won't catch a src/ file that imports one by mistake; test:pack will, because it installs the package outside the
+# workspace.
+publicHoistPattern:
+  - solid-js
+  - '@solidjs/*'
+  - solid-icons
+  - '@fontsource-variable/inter'
+  - '@testing-library/*'
 
 # The Solid packages release in lockstep and track the prerelease cycle
 # closely — exclude the whole family from any minimumReleaseAge policy so

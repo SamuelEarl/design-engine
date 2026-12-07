@@ -18,10 +18,13 @@
     "strict": true,
     "skipLibCheck": true,
     "types": ["vite/client", "node"],
-    // The same "@" alias as an app, so the master components' "@/components/..." and "@/design-engine" imports
-    // resolve here unchanged.
+    // The same aliases as vite.config.ts: an app's "@/components/..." and "@/design-engine" imports resolve to the
+    // master components and the templates.
     "paths": {
-      "@/*": ["./src/*"]
+      "@/components/*": ["../components/*"],
+      "@/design-engine": ["../templates/index.ts"],
+      "@/design-engine/*": ["../templates/*"]
     }
-  }
+  },
+  "include": ["src", "../components", "../templates", "vite.config.ts", "vitest-setup.ts", "design-engine.config.ts"]
 }

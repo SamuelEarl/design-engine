@@ -59,7 +59,7 @@ export type RowSelection = {
 // A store keyed by id, so toggling one row re-runs only that row: each row reads only its own key.
 export function createRowSelection(initialIds: readonly string[] = []): RowSelection {
   const [selected, setSelected] = createStore<Record<string, true>>(
-    Object.fromEntries(initialIds.map((id) => [id, true])),
+    Object.fromEntries(initialIds.map((id) => [id, true] as const)),
     { name: "rowSelection" },
   );
 

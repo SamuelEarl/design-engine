@@ -1,6 +1,6 @@
 node_modules/
 dist/
 *.tgz
-# The Vite plugin writes generated.css into the design-engine folder it runs against (the templates in the tests,
-# the playground's folder in the playground).
+# The Vite plugin writes generated.css into the design-engine folder it runs against: the templates, in the tests and
+# in the playground.
 generated.css

@@ -3,17 +3,25 @@ import { defineConfig } from "vitest/config";
 import solid from "@solidjs/vite-plugin";
 import { designEnginePlugin } from "@thega/design-engine/vite";
 
-// The playground: a page that shows the master components without an app. `src/` is laid out like an app's
-// `src/`, so the "@" alias resolves the components' "@/components/..." and "@/design-engine" imports unchanged.
+// The playground: a page that shows the master components without an app. It uses the master copies in place, so
+// there is no second copy to drift: the aliases point an app's "@/components/..." and "@/design-engine" imports at
+// the repo's components/ and templates/, and design-engine.config.ts points the plugin at templates/.
+
 export default defineConfig({
   resolve: {
     alias: {
-      "@": fileURLToPath(new URL("./src", import.meta.url)),
+      "@/components": fileURLToPath(new URL("../components", import.meta.url)),
+      "@/design-engine": fileURLToPath(new URL("../templates", import.meta.url)),
     },
   },
   plugins: [
-    designEnginePlugin(),
-    solid({ start: { app: "src/playground/Playground.tsx" }, extensions: [".jsx", ".tsx"], diagnostics: true }),
+    // The plugin's default globs cover src/ and the templates. These add the master components, which sit outside
+    // the Vite root. The default sourceExclude skips their tests too.
+    designEnginePlugin({
+      styleModulesGlob: ["src/**/*.styles.ts", "../templates/**/*.styles.ts", "../components/**/*.styles.ts"],
+      sourceGlob: "{src,../components}/**/*.{ts,tsx}",
+    }),
+    solid({ start: { app: "src/Playground.tsx" }, extensions: [".jsx", ".tsx"], diagnostics: true }),
   ],
   server: {
     // Set HOST=0.0.0.0 to reach the playground from outside a container or sandbox.
@@ -36,6 +44,8 @@ export default defineConfig({
     environment: "jsdom",
     globals: false,
     setupFiles: ["./vitest-setup.ts"],
+    // The playground's own tests, and the master components' tests, which need Solid and so run here, not at the root.
+    include: ["src/**/*.test.{ts,tsx}", "../components/**/*.test.{ts,tsx}"],
   },
   build: {
     target: "esnext",
