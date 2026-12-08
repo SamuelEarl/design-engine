@@ -1,6 +1,6 @@
 // Links from the build and dev check errors to the README sections that explain each fix. The links go to the
 // npm package page, so they keep working after the package moves to its own repository. They are dead until the
-// package is published (#86), so each error also names the section in plain text. docs-links.test.ts checks that
+// package is published (#18), so each error also names the section in plain text. docs-links.test.ts checks that
 // every anchor matches a README heading.
 
 const docsUrl = "https://www.npmjs.com/package/@thega/design-engine";

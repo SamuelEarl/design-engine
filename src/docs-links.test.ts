@@ -9,7 +9,7 @@ import { buildShorthandTable } from "./shorthands.js";
 import { theme } from "../templates/styles/theme.js";
 
 // Each error links to the README section on the npm page that explains its fix, and names that section in plain
-// text, because the links are dead until the package is published (#86).
+// text, because the links are dead until the package is published (#18).
 
 const themeFile = "src/design-engine/styles/theme.ts";
 const modules: ScanInput["modules"] = {

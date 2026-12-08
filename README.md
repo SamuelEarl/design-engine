@@ -610,7 +610,7 @@ The scanner doesn't follow other imports or calls to helper functions. The build
 - A style imported from a file that isn't a style module. Move it to a `.styles.ts` file. See [Style modules](#style-modules).
 - A computed key, such as `[prop]: "red"`. Write the key out. See [Fix B uses a lookup object](#fix-b-uses-a-lookup-object).
 
-Each error names the file, line, column, and expression, says how to fix it, and links to the section of this README that explains the fix. The links go to the package's [npm page](https://www.npmjs.com/package/@thega/design-engine), which doesn't exist until the package is published (#86), so each error also names the section in plain text:
+Each error names the file, line, column, and expression, says how to fix it, and links to the section of this README that explains the fix. The links go to the package's [npm page](https://www.npmjs.com/package/@thega/design-engine), which doesn't exist until the package is published ([#18](https://github.com/SamuelEarl/design-engine/issues/18)), so each error also names the section in plain text:
 
 ```
 design-engine: can't resolve a style value at build time
@@ -646,7 +646,7 @@ design-engine: can't resolve a style value at build time
   See "Dynamic values" in the @thega/design-engine README: https://www.npmjs.com/package/@thega/design-engine#dynamic-values
 ```
 
-Fix A and Fix B below handle a value. A whole style object has its own rules, in [Whole styles and `cssOverrides`](#whole-styles-and-cssoverrides). A dynamic style helper is planned in [#24](https://github.com/SamuelEarl/backops-solidjs/issues/24). Until it ships, use one of these fixes.
+Fix A and Fix B below handle a value. A whole style object has its own rules, in [Whole styles and `cssOverrides`](#whole-styles-and-cssoverrides). There is no dynamic style helper: the Design Engine audit decided against one, because these two fixes cover the same cases ([backops-solidjs#24](https://github.com/SamuelEarl/backops-solidjs/issues/24)).
 
 ### Fix A uses a CSS variable set in `style`
 

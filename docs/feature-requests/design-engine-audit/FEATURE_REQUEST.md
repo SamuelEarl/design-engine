@@ -2,7 +2,7 @@
 
 > Moved from backops-solidjs with the package (backops-solidjs#129). Issue numbers and paths below refer to backops-solidjs at that time. Fanny Pack UI (`packages/fanny-pack-ui`, the `fanny-pack` CLI) is the old name of the Design Engine Components, which the `dsngn` CLI now copies.
 
-GitHub issue: [#59](https://github.com/SamuelEarl/backops-solidjs/issues/59)
+GitHub issue: [#17](https://github.com/SamuelEarl/design-engine/issues/17)
 
 Compare Design Engine's CSS support with native CSS, StyleX and Panda CSS, and decide which missing features to add. Then decide how style objects express conditions (pseudo-classes, pseudo-elements, media queries and other at-rules) before more code depends on the current flat keys.
 
@@ -44,7 +44,7 @@ Both fixes work, but they were made one at a time. `packages/design-engine/TODOS
 
 Build a table with one row per feature and four columns: native CSS, StyleX, Panda CSS and Design Engine. Mark each Design Engine cell as supported, partly supported or missing. Check these first:
 
-- [ ] Media queries other than `min-width` breakpoints: `prefers-reduced-motion`, `prefers-color-scheme`, `hover` and `pointer` (see #43), `print`, and range syntax such as `(400px <= width <= 700px)`
+- [ ] Media queries other than `min-width` breakpoints: `prefers-reduced-motion`, `prefers-color-scheme`, `hover` and `pointer` (see #7), `print`, and range syntax such as `(400px <= width <= 700px)`
 - [ ] `@container` queries
 - [ ] `@supports`
 - [ ] `@starting-style`
@@ -57,9 +57,9 @@ Build a table with one row per feature and four columns: native CSS, StyleX, Pan
 - [ ] Custom property keys, such as `"--size": sizes[4]`
 - [ ] Fallback values as arrays, such as `display: ["-webkit-box", "flex"]`. The engine throws on arrays today.
 - [ ] `!important`. The validator rejects it today.
-- [ ] Recipes and variants (see #20)
+- [ ] Recipes and variants (see backops-solidjs#20)
 - [ ] Theme APIs like StyleX's `defineVars` and `createTheme`
-- [ ] Dynamic values (see #24)
+- [ ] Dynamic values (see backops-solidjs#24)
 
 Also read `packages/design-engine/README.md` and `packages/design-engine/TODOS.md` for other gaps and add them to the table. This list doesn't repeat them.
 
@@ -123,7 +123,7 @@ The fix options are already documented in the "Dynamic values" section of `packa
 Requirements:
 
 - Every dynamic-value error, at build time and in the dev check, includes a link to the matching part of the "Dynamic values" docs, not only a section name. The link has to keep working after the package moves to its own repository (see [Design Engine Repository](https://github.com/SamuelEarl/backops-solidjs/blob/main/docs/feature-requests/design-engine-repo/FEATURE_REQUEST.md)).
-- The docs section mentions #24 for the planned dynamic style helper.
+- The docs section mentions backops-solidjs#24 for the planned dynamic style helper.
 - Tests check that each dynamic-value error includes the link.
 
 ## Testing in real apps
@@ -147,7 +147,7 @@ Each follow-up issue marked **add** includes:
 4. **Migration issue** for the existing compound keys (`Checkbox.tsx`, `RadioButton.tsx`, `types.test-d.ts`, in the master copies and the app copies) if the decision is option B or C.
 5. **Dynamic-value error links** in the scanner and dev-check errors, with tests.
 
-When a follow-up changes anything under `packages/design-engine/templates/`, add a comment on #86 saying what changed.
+When a follow-up changes anything under `packages/design-engine/templates/`, add a comment on #18 saying what changed.
 
 ## Acceptance criteria
 
@@ -177,16 +177,16 @@ When a follow-up changes anything under `packages/design-engine/templates/`, add
 ## Alternatives considered
 
 - **Add features as components need them.** That's the current approach. It works, but each fix adds keys without a plan, and the type union keeps growing.
-- **Switch to StyleX or Panda.** #25 covers the StyleX build-time compile. A full switch would drop the parts of Design Engine the app relies on, such as `cssOverrides` and application-order merges. Out of scope here, but the audit gives #25 better input.
+- **Switch to StyleX or Panda.** #3 covers the StyleX build-time compile. A full switch would drop the parts of Design Engine the app relies on, such as `cssOverrides` and application-order merges. Out of scope here, but the audit gives #3 better input.
 - **Write the missing cases in global CSS.** This works for app-wide rules like the reduced-motion rule. It doesn't work for component styles, because they would leave the atomic system.
 
 ## Related
 
 - [Design Engine Repository](https://github.com/SamuelEarl/backops-solidjs/blob/main/docs/feature-requests/design-engine-repo/FEATURE_REQUEST.md) (own repo, one npm package with Fanny Pack UI, playground app)
-- #17 (Design Engine PRD)
-- #20 (variant recipes)
-- #22 (ESLint rules)
-- #24 (StyleX-style dynamic style helper)
-- #25 (StyleX build-time compile)
-- #43 (wrap hover styles in `@media (hover: hover)`)
-- #86 (publishing)
+- backops-solidjs#17 (Design Engine PRD)
+- backops-solidjs#20 (variant recipes)
+- #1 (ESLint rules)
+- backops-solidjs#24 (StyleX-style dynamic style helper)
+- #3 (StyleX build-time compile)
+- #7 (wrap hover styles in `@media (hover: hover)`)
+- #18 (publishing)

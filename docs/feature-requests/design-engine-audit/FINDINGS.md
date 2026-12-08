@@ -2,28 +2,28 @@
 
 > Moved from backops-solidjs with the package (backops-solidjs#129). Issue numbers and paths below refer to backops-solidjs at that time. Fanny Pack UI (`packages/fanny-pack-ui`, the `fanny-pack` CLI) is the old name of the Design Engine Components, which the `dsngn` CLI now copies.
 
-This file compares native CSS, StyleX, Panda CSS and the Design Engine, one feature per row. The PRD is #110. Each audit issue adds its own row group:
+This file compares native CSS, StyleX, Panda CSS and the Design Engine, one feature per row. The PRD is #29. Each audit issue adds its own row group:
 
-- **At-rules**: #111 (1a)
-- **Selectors and conditions**: #112 (1b)
-- **Values, theme and API**: #113 (1c)
-- **Key-typing measurements**: #114 (1d). These are measurements, not rows, so they have no verdict.
-- **ADR checkpoint**: #117 (1e) added the "Nested and stacked at-rules" row and reworked the `@starting-style` row. The maintainer's decisions are recorded in [ADR 0005](../../adr/0001-DESIGN-ENGINE-CONDITIONS-AND-AT-RULE-ALIASES.md) (accepted 25 Nov 2026), and #117 updated the rows they changed.
+- **At-rules**: #30 (1a)
+- **Selectors and conditions**: #31 (1b)
+- **Values, theme and API**: #32 (1c)
+- **Key-typing measurements**: #33 (1d). These are measurements, not rows, so they have no verdict.
+- **ADR checkpoint**: #36 (1e) added the "Nested and stacked at-rules" row and reworked the `@starting-style` row. The maintainer's decisions are recorded in [ADR 0005](../../adr/0001-DESIGN-ENGINE-CONDITIONS-AND-AT-RULE-ALIASES.md) (accepted 25 Nov 2026), and #36 updated the rows they changed.
 
-Other issues this file refers to by their PRD names: 1d is the key-typing spike (#114), 1e is the ADR checkpoint (#117), issue 2 is `atRuleAliases` replacing `mediaQueries` (#116), and issue 3 is `&` nesting (#118).
+Other issues this file refers to by their PRD names: 1d is the key-typing spike (#33), 1e is the ADR checkpoint (#36), issue 2 is `atRuleAliases` replacing `mediaQueries` (#35), and issue 3 is `&` nesting (#37).
 
 Every verdict here was a **proposal** for the ADR checkpoint (1e). The checkpoint decided them all (ADR 0005, section 12), and most were approved as proposed. Where a decision differs or adds something, the row keeps its proposal for the record and adds a **Decision (ADR 0005)** paragraph, and its summary cell starts with "Changed" or "Approved". The changed rows are Nested and stacked at-rules, Value fallbacks (arrays) and Class names from values. Open questions 1, 3 and 6 in "Alias nesting notes for the ADR" changed too, the "Pseudo-elements end the chain" note is corrected, and "Sample class-name lengths" is superseded by ADR section 8.
 
-An **add** marked "covered by #116" needs no follow-up issue of its own: an alias in `atRuleAliases` is all it takes, and #116 builds that. Only an add without that note would get its own issue after the checkpoint (PRD item 4, "One issue per add verdict").
+An **add** marked "covered by #35" needs no follow-up issue of its own: an alias in `atRuleAliases` is all it takes, and #35 builds that. Only an add without that note would get its own issue after the checkpoint (PRD item 4, "One issue per add verdict").
 
 ## Audit date and versions
 
 | | |
 |---|---|
-| Audit date | At-rules (#111): 20 Nov 2026 (Baseline statuses checked on MDN 21 Nov 2026). Selectors and conditions (#112): 21 Nov 2026 (Baseline statuses checked on MDN the same day). Values, theme and API (#113): 23 Nov 2026 (Baseline statuses checked on MDN the same day). Key-typing measurements (#114): 24 Nov 2026. ADR checkpoint rows (#117): 24 Nov 2026. ADR verdicts and the pseudo-state order builds (#117): 25 Nov 2026 |
-| StyleX | `@stylexjs/stylex` 0.19.2 (npm latest on the #111–#113 and #117 audit dates; #114 doesn't use it). The #117 scratchpad builds used `@stylexjs/babel-plugin` 0.19.2. Docs: <https://stylexjs.com/llms-full.txt> |
-| Panda CSS | `@pandacss/dev` 2.6.0 (npm latest on the #111–#113 and #117 audit dates; #114 doesn't use it). The #117 scratchpad builds added `@pandacss/preset-base` and `@pandacss/preset-panda` 2.6.0. Docs: <https://panda-css.com/llms-full.txt> |
-| Design Engine | At-rules: `packages/design-engine` on branch `feature/issue-111` (base commit `0dc5a98`). Selectors and conditions: branch `feature/issue-112` (base commit `9f689eb`). Values, theme and API: branch `feature/issue-113` (base commit `0b270b7`). Key-typing measurements: branch `feature/issue-114` (base commit `dc5f99b`), TypeScript 5.9.3. ADR checkpoint rows: branch `feature/issue-117` (base commit `b4fb80a`), after #116 replaced `mediaQueries` with `atRuleAliases`. Code line numbers (`engine.ts:146` and the like) are as of the base commit of the audit that wrote the row, so some have moved since. ADR 0005 cites current lines |
+| Audit date | At-rules (#30): 20 Nov 2026 (Baseline statuses checked on MDN 21 Nov 2026). Selectors and conditions (#31): 21 Nov 2026 (Baseline statuses checked on MDN the same day). Values, theme and API (#32): 23 Nov 2026 (Baseline statuses checked on MDN the same day). Key-typing measurements (#33): 24 Nov 2026. ADR checkpoint rows (#36): 24 Nov 2026. ADR verdicts and the pseudo-state order builds (#36): 25 Nov 2026 |
+| StyleX | `@stylexjs/stylex` 0.19.2 (npm latest on the #30–#32 and #36 audit dates; #33 doesn't use it). The #36 scratchpad builds used `@stylexjs/babel-plugin` 0.19.2. Docs: <https://stylexjs.com/llms-full.txt> |
+| Panda CSS | `@pandacss/dev` 2.6.0 (npm latest on the #30–#32 and #36 audit dates; #33 doesn't use it). The #36 scratchpad builds added `@pandacss/preset-base` and `@pandacss/preset-panda` 2.6.0. Docs: <https://panda-css.com/llms-full.txt> |
+| Design Engine | At-rules: `packages/design-engine` on branch `feature/issue-111` (base commit `0dc5a98`). Selectors and conditions: branch `feature/issue-112` (base commit `9f689eb`). Values, theme and API: branch `feature/issue-113` (base commit `0b270b7`). Key-typing measurements: branch `feature/issue-114` (base commit `dc5f99b`), TypeScript 5.9.3. ADR checkpoint rows: branch `feature/issue-117` (base commit `b4fb80a`), after #35 replaced `mediaQueries` with `atRuleAliases`. Code line numbers (`engine.ts:146` and the like) are as of the base commit of the audit that wrote the row, so some have moved since. ADR 0005 cites current lines |
 | Baseline source | MDN page Baseline banners (the `baseline` field of each page's `index.json`) |
 
 ## How to read a row
@@ -67,15 +67,15 @@ So today the engine reads only `theme.mediaQueries`, wraps each value in `@media
 
 | Feature | Native Baseline | StyleX | Panda CSS | Design Engine today | Proposed verdict | Atomic fit |
 |---|---|---|---|---|---|---|
-| Reduced motion | Widely | Raw `@media` condition | `_motionReduce` / `_motionSafe` | Global rule in preflight only | Add, covered by #116 | Fits |
-| Color scheme | Widely | Raw `@media` condition, `light-dark()` recipe | `_osDark` / `_osLight` | Color tokens + `data-theme` | Add, covered by #116; prefer color tokens | Fits |
-| Hover / pointer | Widely | Raw `@media` condition | `_pointerFine` / `_pointerCoarse` / `_anyPointer*` | None | Add, covered by #116 | Fits |
-| Print | Widely | Raw `@media` condition | `_print` | None | Add, covered by #116 | Fits |
-| Range syntax | Widely ¹ | Raw `@media` string, any syntax | Breakpoints output `width >=` | `min-width` only | Add, covered by #116 | Fits |
-| `@container` | Widely | Not in the docs | `@/sm`, `@sidebar/sm`, raw `@container` | None | Add, covered by #116 | Fits with a caveat ⚠️ needs a container on an ancestor |
-| `@supports` | Widely | Raw `@supports` condition | Raw `@supports` key | None | Add, covered by #116 | Fits |
-| `@starting-style` | Newly | Not in the docs; a build sorts it after every other condition | `_starting`; a build emits it last | #116 rejects the alias and links #117 | Approved: add, accepted by `atRuleAliases`; the engine always sorts it after every other alias and adds `:not(#\#)` so it beats pseudo-state rules. Part of #118 | Fits with a caveat ⚠️ needs a transition |
-| Nested and stacked at-rules | Widely ² | Nested condition objects; a build shows the last key written wins | Nested conditions; a build sorts by the outer condition | #116 rejects an alias inside an alias and links #117 | Changed: add, covered by #118; sort by the outer alias (ADR section 10) | Fits |
+| Reduced motion | Widely | Raw `@media` condition | `_motionReduce` / `_motionSafe` | Global rule in preflight only | Add, covered by #35 | Fits |
+| Color scheme | Widely | Raw `@media` condition, `light-dark()` recipe | `_osDark` / `_osLight` | Color tokens + `data-theme` | Add, covered by #35; prefer color tokens | Fits |
+| Hover / pointer | Widely | Raw `@media` condition | `_pointerFine` / `_pointerCoarse` / `_anyPointer*` | None | Add, covered by #35 | Fits |
+| Print | Widely | Raw `@media` condition | `_print` | None | Add, covered by #35 | Fits |
+| Range syntax | Widely ¹ | Raw `@media` string, any syntax | Breakpoints output `width >=` | `min-width` only | Add, covered by #35 | Fits |
+| `@container` | Widely | Not in the docs | `@/sm`, `@sidebar/sm`, raw `@container` | None | Add, covered by #35 | Fits with a caveat ⚠️ needs a container on an ancestor |
+| `@supports` | Widely | Raw `@supports` condition | Raw `@supports` key | None | Add, covered by #35 | Fits |
+| `@starting-style` | Newly | Not in the docs; a build sorts it after every other condition | `_starting`; a build emits it last | #35 rejects the alias and links #36 | Approved: add, accepted by `atRuleAliases`; the engine always sorts it after every other alias and adds `:not(#\#)` so it beats pseudo-state rules. Part of #37 | Fits with a caveat ⚠️ needs a transition |
+| Nested and stacked at-rules | Widely ² | Nested condition objects; a build shows the last key written wins | Nested conditions; a build sorts by the outer condition | #35 rejects an alias inside an alias and links #36 | Changed: add, covered by #37; sort by the outer alias (ADR section 10) | Fits |
 | `@scope` | Newly | Not in the docs | Not in the docs | None | Handle in global CSS | ⚠️ doesn't fit |
 | `@property` | Newly | `stylex.types.*` | `globalVars` | None | Handle in global CSS | ⚠️ doesn't fit |
 | Keyframes next to a component | Widely (`@keyframes`) | `stylex.keyframes()` in the same file | `keyframes()` (inline) | `theme.keyframes` only | Skip | ⚠️ doesn't fit |
@@ -146,7 +146,7 @@ The Reference table on the same page maps `_motionReduce` to `@media (prefers-re
 - The theme template already has a prototype alias, `"@reducedMotion": "@media (prefers-reduced-motion: reduce)"` (`packages/design-engine/templates/styles/theme.ts:298`). Nothing reads it yet.
 - The app turns off all animations and transitions globally with an `!important` rule in the reset layer (`apps/backoffice-frontend/src/design-engine/css/preflight.css:374-390`).
 
-**Proposed verdict: add, covered by #116 (`atRuleAliases`).** No separate "add" issue. The alias lets a component change *what* moves under reduced motion, like a fade in place of a slide.
+**Proposed verdict: add, covered by #35 (`atRuleAliases`).** No separate "add" issue. The alias lets a component change *what* moves under reduced motion, like a fade in place of a slide.
 
 **Conflict with the global rule.** The preflight rule sets `animation-duration` and `transition-duration` to `0.01ms !important` in the `reset` layer. An `!important` declaration in a lower layer beats a normal declaration in a higher layer (`preflight.css:374-376`), so it also beats every atomic class. While that rule stays, `"@reducedMotion": { transition: "opacity 200ms" }` still runs in 0.01ms, and the fade never shows. The alias can only change which properties animate, not how long they take. See open question 6 in "Alias nesting notes for the ADR".
 
@@ -227,7 +227,7 @@ Built-in `_osDark` and `_osLight`. "Conditional Styles > Media Queries > Color S
 - Theme colors already follow the color scheme. The builder emits light colors on `:root`, dark colors on `[data-theme="dark"]`, and dark colors inside `@media (prefers-color-scheme: dark){:root:not([data-theme="light"])…}` (`packages/design-engine/src/builder.ts:124-131`). So the OS setting applies unless the user picks a theme.
 - There is no per-style color-scheme condition (`engine.ts:190-192`).
 
-**Proposed verdict: add, covered by #116 (`atRuleAliases`).** A developer can define `"@osDark": "@media (prefers-color-scheme: dark)"` with no engine change. The docs should still steer developers to color tokens for theme colors. A `prefers-color-scheme` alias follows the OS setting and **ignores the user's explicit theme toggle** (`data-theme`), so it would disagree with the rest of the page whenever the user picks a theme. Keep the alias for things that should follow the OS and not the app theme, which are rare. `light-dark()` already works as a plain value today and does follow the user's theme toggle. It picks its value from the element's `color-scheme`, and the builder sets `color-scheme` in all three color-mode rules (`builder.ts:115-118`, used at `builder.ts:128-130`). So for a one-off color that isn't worth a token, `light-dark()` is a better choice than a `prefers-color-scheme` alias. Shared colors still belong in color tokens, so they stay in one place.
+**Proposed verdict: add, covered by #35 (`atRuleAliases`).** A developer can define `"@osDark": "@media (prefers-color-scheme: dark)"` with no engine change. The docs should still steer developers to color tokens for theme colors. A `prefers-color-scheme` alias follows the OS setting and **ignores the user's explicit theme toggle** (`data-theme`), so it would disagree with the rest of the page whenever the user picks a theme. Keep the alias for things that should follow the OS and not the app theme, which are rare. `light-dark()` already works as a plain value today and does follow the user's theme toggle. It picks its value from the element's `color-scheme`, and the builder sets `color-scheme` in all three color-mode rules (`builder.ts:115-118`, used at `builder.ts:128-130`). So for a one-off color that isn't worth a token, `light-dark()` is a better choice than a `prefers-color-scheme` alias. Shared colors still belong in color tokens, so they stay in one place.
 
 **API sketch and sort position**
 
@@ -296,7 +296,7 @@ export default defineConfig({
 - `:hover` is a plain pseudo key, so it applies on touch devices too (`packages/design-engine/src/mappings.ts:5`, `pseudoSelectors`).
 - A media condition can't hold a pseudo key, and a pseudo key can't hold a media condition (scratchpad builds 4 and 5).
 
-**Proposed verdict: add, covered by #116 (`atRuleAliases`)**, with nesting from #118 for the hover-plus-pseudo case. Opt-in hover wrapping is then `"@hoverable": { "&:hover": { … } }`. 1c posts that note on #43, and #43 only has to decide automatic wrapping.
+**Proposed verdict: add, covered by #35 (`atRuleAliases`)**, with nesting from #37 for the hover-plus-pseudo case. Opt-in hover wrapping is then `"@hoverable": { "&:hover": { … } }`. 1c posts that note on #7, and #7 only has to decide automatic wrapping.
 
 **API sketch and sort position**
 
@@ -343,7 +343,7 @@ css({ display: 'block', _print: { display: 'none' } })
 
 No print condition (`engine.ts:190-192`).
 
-**Proposed verdict: add, covered by #116 (`atRuleAliases`).**
+**Proposed verdict: add, covered by #35 (`atRuleAliases`).**
 
 **API sketch and sort position**
 
@@ -399,7 +399,7 @@ css({ fontWeight: { mdToXl: 'bold' } })
 - The validator requires a length, one unit, narrow to wide (`packages/design-engine/src/validator.ts:86-125`).
 - The JS breakpoint check builds its own `(min-width: …)` query (`apps/backoffice-frontend/src/App.tsx:34`).
 
-**Proposed verdict: add, covered by #116 (`atRuleAliases`).** Alias values are full at-rule strings, so range syntax comes for free. The width-order check must recognize both `min-width: X` and `width >= X` (PRD "At-rule aliases").
+**Proposed verdict: add, covered by #35 (`atRuleAliases`).** Alias values are full at-rule strings, so range syntax comes for free. The width-order check must recognize both `min-width: X` and `width >= X` (PRD "At-rule aliases").
 
 **API sketch and sort position**
 
@@ -466,9 +466,9 @@ Raw `@container` keys also work ("Arbitrary selectors"):
 - The theme template has a prototype `"@containerSm": "@container (width >= 400px)"` (`templates/styles/theme.ts:300`). Nothing reads it yet.
 - `containerType` and `containerName` work as plain properties already.
 
-**Proposed verdict: add, covered by #116 (`atRuleAliases`).**
+**Proposed verdict: add, covered by #35 (`atRuleAliases`).**
 
-**Flag for #116:** today's order check expects every breakpoint to be a width length in one unit, narrow to wide (`validator.ts:86-125`). A container alias like `@container (width >= 400px)` also contains `width >=`. The check must apply only to `@media` width aliases, or `@containerSm` would be checked against `@sm`…`@xxl` and fail. Container aliases get their own order. If the ADR wants a narrow-to-wide check there too, it checks container aliases only against each other.
+**Flag for #35:** today's order check expects every breakpoint to be a width length in one unit, narrow to wide (`validator.ts:86-125`). A container alias like `@container (width >= 400px)` also contains `width >=`. The check must apply only to `@media` width aliases, or `@containerSm` would be checked against `@sm`…`@xxl` and fail. Container aliases get their own order. If the ADR wants a narrow-to-wide check there too, it checks container aliases only against each other.
 
 **API sketch and sort position**
 
@@ -516,7 +516,7 @@ Raw `@supports` key. "Conditional Styles > Arbitrary selectors" (`/docs/styling/
 - No `@supports` condition (`engine.ts:190-192`).
 - The theme template has a prototype `"@supportGrid": "@supports (display: grid)"` (`templates/styles/theme.ts:302`). Nothing reads it yet.
 
-**Proposed verdict: add, covered by #116 (`atRuleAliases`).**
+**Proposed verdict: add, covered by #35 (`atRuleAliases`).**
 
 **API sketch and sort position**
 
@@ -531,7 +531,7 @@ Rules sort in the at-rule group at the alias's position. The width-order check s
 
 ### `@starting-style`
 
-Reworked in #117. The first version followed a made-up Panda example and planned the sort around a theme without `atRuleAliases`. This version uses the docs and two scratchpad builds.
+Reworked in #36. The first version followed a made-up Panda example and planned the sort around a theme without `atRuleAliases`. This version uses the docs and two scratchpad builds.
 
 **Native CSS**
 
@@ -553,7 +553,7 @@ A starting value takes part in the normal cascade. It has the same specificity a
 
 The docs never mention `@starting-style`. A full-text search of `llms-full.txt` (24 Nov 2026) finds no match. StyleX accepts it as a condition key anyway, like any `@` rule ("Defining styles > Media queries (and other `@` rules)", `/docs/learn/styling-ui/defining-styles`).
 
-Scratchpad build (#117, `@stylexjs/babel-plugin` 0.19.2, `processStylexRules`), for `opacity: { default: 1, '@starting-style': 0 }`:
+Scratchpad build (#36, `@stylexjs/babel-plugin` 0.19.2, `processStylexRules`), for `opacity: { default: 1, '@starting-style': 0 }`:
 
 ```css
 .x1hc1fzr{opacity:1}
@@ -570,7 +570,7 @@ Built-in `_starting` → `@starting-style` ("Conditional Styles > Reference", `/
 | \_starting             | `@starting-style`                                                                                |
 ```
 
-Scratchpad build (#117, `@pandacss/dev` 2.6.0 with `@pandacss/preset-base` and `@pandacss/preset-panda`, `panda cssgen`). Input:
+Scratchpad build (#36, `@pandacss/dev` 2.6.0 with `@pandacss/preset-base` and `@pandacss/preset-panda`, `panda cssgen`). Input:
 
 ```js
 css({ opacity: '1', _starting: { opacity: '0' }, xl: { opacity: '0.5' }, sm: { opacity: '0.8' } });
@@ -594,7 +594,7 @@ A top-level `_starting` comes last, after the breakpoints and `@container`. A `_
 
 **Design Engine**
 
-#116 rejects a `@starting-style` alias. The build fails with `@starting-style aliases aren't supported yet. See https://github.com/SamuelEarl/backops-solidjs/issues/117` (`packages/design-engine/src/validator.ts:93-94` and `:122`). The aliases it accepts are `@media`, `@container` and `@supports`, and each needs a condition (`validator.ts:90-91`, `:123-124`).
+#35 rejects a `@starting-style` alias. The build fails with `@starting-style aliases aren't supported yet. See https://github.com/SamuelEarl/design-engine/issues/36` (`packages/design-engine/src/validator.ts:93-94` and `:122`). The aliases it accepts are `@media`, `@container` and `@supports`, and each needs a condition (`validator.ts:90-91`, `:123-124`).
 
 **Does an alias cover it? Yes, with one engine rule.** `"@starting": "@starting-style"` is a valid alias value: the at-rule takes no prelude. Alias rules already sort after the plain and pseudo-state groups (`engine.ts:207-241`), so a starting value comes after the plain value. What an alias alone doesn't settle is the order against other aliases. Alias rules follow `atRuleAliases` order, so if `"@starting"` isn't listed last, a later breakpoint rule for the same property overrides the starting value (see Native CSS above).
 
@@ -603,11 +603,11 @@ Two ways to fix that, for the ADR to pick:
 1. **The engine always sorts starting-style rules after every other alias rule** (recommended). It matches StyleX, which always puts it last, and Panda's top-level `_starting`. The developer can't get it wrong.
 2. **A build check that the starting-style alias is listed last** in `atRuleAliases`. This needs no sort change, but it puts a rule on the developer that the engine can enforce for them.
 
-A starting value under a state, such as `[open]` or `:popover-open`, nests the alias in a `&` key: `"&:popover-open": { "@starting": { opacity: "0" } }`. That comes with #118.
+A starting value under a state, such as `[open]` or `:popover-open`, nests the alias in a `&` key: `"&:popover-open": { "@starting": { opacity: "0" } }`. That comes with #37.
 
-**Proposed verdict: add.** `atRuleAliases` accepts `@starting-style`, and the engine sorts it as option 1 above. That needs a small change after the ADR: #116's validator drops the rejection and lets `@starting-style` through without a condition. The theme template gets a `"@starting"` example alias, which needs a comment on #86 (AGENTS.md "Publishing").
+**Proposed verdict: add.** `atRuleAliases` accepts `@starting-style`, and the engine sorts it as option 1 above. That needs a small change after the ADR: #35's validator drops the rejection and lets `@starting-style` through without a condition. The theme template gets a `"@starting"` example alias, which needs a comment on #18 (AGENTS.md "Publishing").
 
-**Decision (ADR 0005, section 11):** approved as proposed, with option 1 (the engine sorts it last). It is built as part of #118, not as its own issue. The README adds the caveat that a starting value needs a `transition` on the same element.
+**Decision (ADR 0005, section 11):** approved as proposed, with option 1 (the engine sorts it last). It is built as part of #37, not as its own issue. The README adds the caveat that a starting value needs a `transition` on the same element.
 
 Added after the walkthrough: sorting last only decides ties, so a top-level starting value would still lose to a pseudo-state rule such as `"&:popover-open": { opacity: 1 }` ((0,2,0) against (0,1,0)). The engine adds `:not(#\#)` to every starting-style selector, as the StyleX build above does. It matches every element without `id="#"` and adds an ID's specificity, so a starting value always wins, and a nested one still beats a top-level one.
 
@@ -634,7 +634,7 @@ Rules sort at the end of the at-rule group, after every other alias, wherever `"
 
 ### Nested and stacked at-rules
 
-Added in #117. This row covers one alias inside another, such as `"@md": { "@reducedMotion": { … } }`, and how those rules sort against single aliases. The forms that mix an alias and `&` are in "Alias nesting notes for the ADR".
+Added in #36. This row covers one alias inside another, such as `"@md": { "@reducedMotion": { … } }`, and how those rules sort against single aliases. The forms that mix an alias and `&` are in "Alias nesting notes for the ADR".
 
 **The test case.** A panel slides with `transition: transform 200ms`, and slower from `@lg` up (`300ms`). From `@md` up, a reduced-motion user gets no transition. At 1200px wide with reduced motion on, all three rules match. The right answer is `transition: none`.
 
@@ -683,7 +683,7 @@ const styles = stylex.create({
 
 The docs don't say how a nested media query sorts against a single one. They mention an `enableMediaQueryOrder` option only in a note under `defineConsts` ("`defineConsts` does not currently have `enableMediaQueryOrder` config"). The babel-plugin source turns it on by default. It rewrites sibling `@media` keys at each level so that each earlier key excludes the later ones, which makes the last key written win.
 
-Scratchpad build (#117, `@stylexjs/babel-plugin` 0.19.2), the test case written as StyleX (`'@media (width >= 1024px)'` for `@lg`, and `'@media (width >= 768px)': { default: null, '@media (prefers-reduced-motion: reduce)': 'none' }` for the nested rule):
+Scratchpad build (#36, `@stylexjs/babel-plugin` 0.19.2), the test case written as StyleX (`'@media (width >= 1024px)'` for `@lg`, and `'@media (width >= 768px)': { default: null, '@media (prefers-reduced-motion: reduce)': 'none' }` for the nested rule):
 
 | Case | `enableMediaQueryOrder` on (default) | Off |
 |---|---|---|
@@ -709,7 +709,7 @@ Two sibling breakpoints (`768px` written before `1024px`) with the option on giv
 
 "Conditions" (`/docs/theming/conditions`), on custom conditions: "Each path from the root down to an `@slot` becomes its own CSS block". The docs don't say how nested at-rules sort.
 
-Scratchpad build (#117, `@pandacss/dev` 2.6.0 with the presets). Input:
+Scratchpad build (#36, `@pandacss/dev` 2.6.0 with the presets). Input:
 
 ```js
 css({ transition: 'transform 200ms', lg: { transition: 'transform 300ms' }, md: { _motionReduce: { transition: 'none' } } });
@@ -741,7 +741,7 @@ Output (`utilities` layer, other rules left out):
 
 **Design Engine**
 
-#116 rejects an alias inside an alias. The build fails with `Nesting one alias inside another ("@md" > "@reducedMotion") isn't supported yet. See https://github.com/SamuelEarl/backops-solidjs/issues/117` (`packages/design-engine/src/builder.ts:142-169`). The style type allows only CSS properties under an alias key (`packages/design-engine/src/types.ts:28-32`). Single alias rules sort in `atRuleAliases` order (`engine.ts:68-74`). The template lists `@sm`, `@md`, `@lg`, `@xl`, `@xxl`, `@reducedMotion`, `@containerSm`, `@supportGrid` (`templates/styles/theme.ts:284-297`).
+#35 rejects an alias inside an alias. The build fails with `Nesting one alias inside another ("@md" > "@reducedMotion") isn't supported yet. See https://github.com/SamuelEarl/design-engine/issues/36` (`packages/design-engine/src/builder.ts:142-169`). The style type allows only CSS properties under an alias key (`packages/design-engine/src/types.ts:28-32`). Single alias rules sort in `atRuleAliases` order (`engine.ts:68-74`). The template lists `@sm`, `@md`, `@lg`, `@xl`, `@xxl`, `@reducedMotion`, `@containerSm`, `@supportGrid` (`templates/styles/theme.ts:284-297`).
 
 **The sort options**, run against the test case. With the template order, `@md` is alias 1, `@lg` is 2 and `@reducedMotion` is 5 (counting from 0, so `@sm` is 0).
 
@@ -754,14 +754,14 @@ Output (`utilities` layer, other rules left out):
 
 StyleX's default (last key written wins) isn't in the table: the engine's rule order never depends on where in a style a key is written.
 
-**Proposed verdict: add, covered by #118.** The ADR picks the sort and the class name, and #118 builds them with `&` nesting (its acceptance criteria get the nested-alias cases after the ADR is approved). Recommended:
+**Proposed verdict: add, covered by #37.** The ADR picks the sort and the class name, and #37 builds them with `&` nesting (its acceptance criteria get the nested-alias cases after the ADR is approved). Recommended:
 
 - **Sort:** by the last-listed alias in `atRuleAliases`, then by condition count (more conditions later). It's stable under swapped nesting, gets the test case right, and keeps "a later alias wins".
 - **Class name:** the aliases in `atRuleAliases` order, whatever order they're written in, so swapped nesting gives one class (StyleX does the same; Panda gives two names).
 - **At-rule order in the CSS:** the aliases nested in `atRuleAliases` order too, so one class has one rule.
 - **Depth:** no limit (open question 5).
 
-**Decision (ADR 0005, section 10): changed.** Add, covered by #118, but sorted by the **outer** alias, the one written outside (Panda's approach), not the recommendation above.
+**Decision (ADR 0005, section 10): changed.** Add, covered by #37, but sorted by the **outer** alias, the one written outside (Panda's approach), not the recommendation above.
 
 - Inside the at-rule group, a rule sorts by the position of its outer alias in `atRuleAliases`.
 - Rules with the same outer alias compare their next aliases the same way, in the order written. A rule whose aliases stop sooner comes first, so a nested rule beats its plain parent.
@@ -770,7 +770,7 @@ StyleX's default (last key written wins) isn't in the table: the engine's rule o
 - **At-rules in the CSS:** nested in the order written, outermost first.
 - **Depth:** no limit.
 
-For the test case, write `@reducedMotion` outside: `"@reducedMotion": { "@md": { transition: "none" } }` sorts as alias 5, after `@lg`. #118's README explains the sort with examples and adds a Roadmap note that the design may be revisited.
+For the test case, write `@reducedMotion` outside: `"@reducedMotion": { "@md": { transition: "none" } }` sorts as alias 5, after `@lg`. #37's README explains the sort with examples and adds a Roadmap note that the design may be revisited.
 
 **API sketch and sort position** (updated to the decision)
 
@@ -960,11 +960,11 @@ Panda also keeps `theme.keyframes` for shared animations.
 
 ## Selectors and conditions
 
-Written by #112 (1b). The PRD already settles all four rows: issue 3 (#118) replaces bare `:` keys with native `&` nesting, and the ADR (#117) picks the rule order for chains. The rows still record every column, as evidence for the ADR. "Ordering notes for the ADR" at the end of this group compares how each library orders competing chained conditions.
+Written by #31 (1b). The PRD already settles all four rows: issue 3 (#37) replaces bare `:` keys with native `&` nesting, and the ADR (#36) picks the rule order for chains. The rows still record every column, as evidence for the ADR. "Ordering notes for the ADR" at the end of this group compares how each library orders competing chained conditions.
 
 Specificities below are written as (ids, classes, types). Every atomic rule starts from one class, so a plain atomic rule is (0,1,0).
 
-### Scratchpad builds (#112)
+### Scratchpad builds (#31)
 
 These continue the numbering of the At-rules builds and use the same method and test theme (`buildCSS` from `packages/design-engine/src/builder.ts`, `mediaQueries: { "@md": "768px" }`). The scripts lived in the session scratchpad and aren't committed. Builds 9–19 are atomic styles, and builds 20–22 are base styles. The type column comes from a separate `tsc --noEmit` check of each key against `StyleObject`.
 
@@ -989,17 +989,17 @@ So today:
 
 - The engine already emits any `:` key verbatim, chains included. Only the type (`packages/design-engine/src/types.ts:23,30`) limits keys to one pseudo-class plus one pseudo-element.
 - A functional pseudo key (`:where(…)`, `:is(…)`, `:has(…)`) passes the type check with any selector inside, so ancestor and sibling conditions already slip through it (builds 15–17). A chain also passes if it starts with a functional pseudo and ends in `)`, as in `":is(:hover):not(:disabled)"`, because the type is `` `:is(${string})` ``.
-- Atomic `:` keys aren't validated. The builder only passes base-style selectors to the validator (`packages/design-engine/src/builder.ts:202`, `packages/design-engine/src/validator.ts:57`), so a typo that gets past the type check makes broken CSS (build 19). #118's "unknown-pseudo detection" test should cover resolved atomic selectors too.
-- Build 22 is a bug that predates this audit. `collectBaseRules` resolves `&` by replacing it with the parent's text (`packages/design-engine/src/engine.ts:317-320`), so a selector-list parent loses its grouping. No base style in the templates, master copies or app copies nests `&` under a selector list today, so nothing renders wrong yet. The fix for #118 is in the Nesting row's verdict.
+- Atomic `:` keys aren't validated. The builder only passes base-style selectors to the validator (`packages/design-engine/src/builder.ts:202`, `packages/design-engine/src/validator.ts:57`), so a typo that gets past the type check makes broken CSS (build 19). #37's "unknown-pseudo detection" test should cover resolved atomic selectors too.
+- Build 22 is a bug that predates this audit. `collectBaseRules` resolves `&` by replacing it with the parent's text (`packages/design-engine/src/engine.ts:317-320`), so a selector-list parent loses its grouping. No base style in the templates, master copies or app copies nests `&` under a selector list today, so nothing renders wrong yet. The fix for #37 is in the Nesting row's verdict.
 
 ### Summary
 
 | Feature | Native Baseline | StyleX | Panda CSS | Design Engine today | Proposed verdict | Atomic fit |
 |---|---|---|---|---|---|---|
-| Chained pseudo-classes | Widely | Not in the docs | Nested conditions, or a raw `'&:hover:not(:active)'` key | Works at runtime, fails the type check, sorts first | Add, covered by #118 | Fits |
-| Pseudo-states inside breakpoints | Widely | Nested conditions in a property value | Nested conditions (no doc example mixes a breakpoint with a pseudo-state) | Throws | Add, covered by #116 + #118 | Fits |
-| Ancestor and sibling conditions | Widely ² | `stylex.when.*` + markers | `_group*`, `_peer*`, raw `&` selectors | `&` keys throw; `:where()`/`:is()`/`:has()` keys work | Add, covered by #118; skip named `group`/`peer`/`when` APIs | `label:hover &`: fits, with a caveat ⚠️ (needs the DOM structure); `& > li`: fits, with a caveat ⚠️ (styles another element) |
-| Nesting (`&`, flat vs nested) | Widely ³ | Nested conditions, no `&` | `&` required; nested conditions | Base styles only; atomic nesting throws | Add, covered by #118 | Fits |
+| Chained pseudo-classes | Widely | Not in the docs | Nested conditions, or a raw `'&:hover:not(:active)'` key | Works at runtime, fails the type check, sorts first | Add, covered by #37 | Fits |
+| Pseudo-states inside breakpoints | Widely | Nested conditions in a property value | Nested conditions (no doc example mixes a breakpoint with a pseudo-state) | Throws | Add, covered by #35 + #37 | Fits |
+| Ancestor and sibling conditions | Widely ² | `stylex.when.*` + markers | `_group*`, `_peer*`, raw `&` selectors | `&` keys throw; `:where()`/`:is()`/`:has()` keys work | Add, covered by #37; skip named `group`/`peer`/`when` APIs | `label:hover &`: fits, with a caveat ⚠️ (needs the DOM structure); `& > li`: fits, with a caveat ⚠️ (styles another element) |
+| Nesting (`&`, flat vs nested) | Widely ³ | Nested conditions, no `&` | `&` required; nested conditions | Base styles only; atomic nesting throws | Add, covered by #37 | Fits |
 
 ² `:has()` became Widely available on 19 Jun 2026; the other selectors in this row have been Widely available for longer. See its row.
 
@@ -1073,7 +1073,7 @@ The built-in conditions are already compound selectors: the Reference table on "
 - The class prefix is the key with its leading colons removed and whitespace replaced with `-` (`engine.ts:177-179`). `:hover:focus` and `:focus:hover` therefore make two classes for the same condition (build 18).
 - A chain isn't in the pseudo-selector order list (`packages/design-engine/src/mappings.ts:5-12`), so `sortRules` gives it index -1 and it sorts before every listed pseudo (`engine.ts:141-144`, build 12). It still wins over `:hover` in the browser, because its specificity is higher. Two unlisted keys with equal specificity keep the order they were first seen in.
 
-**Proposed verdict: add, covered by #118 (`&` nesting).** The PRD settles it (stories 2–4). No separate issue.
+**Proposed verdict: add, covered by #37 (`&` nesting).** The PRD settles it (stories 2–4). No separate issue.
 
 **API sketch and sort position**
 
@@ -1154,7 +1154,7 @@ No doc example combines a breakpoint with a pseudo-state. The "Responsive Design
 - `@` keys resolve only against `theme.mediaQueries` as `min-width` queries (`engine.ts:66-73`, `engine.ts:190-205`).
 - `mergeStyles` merges only one level deep (see the Nesting row), so nothing deeper would merge anyway.
 
-**Proposed verdict: add, covered by #116 (`atRuleAliases`) and #118 (`&` nesting).** "Alias nesting notes for the ADR" already covers the forms and the class name.
+**Proposed verdict: add, covered by #35 (`atRuleAliases`) and #37 (`&` nesting).** "Alias nesting notes for the ADR" already covers the forms and the class name.
 
 **API sketch and sort position**
 
@@ -1254,9 +1254,9 @@ css({
 - A functional pseudo key already gives ancestor and sibling conditions on the element itself, and passes the type check (builds 15–17). The checkbox uses one: `":where(label:hover *)"` in `checkableStyles` (`packages/design-engine/templates/styles/elements.styles.ts:87`, and the same line in the Fanny Pack UI master copy and both app copies). Its comment explains why `:where()` was used: "`:where()` adds no specificity, so the `:disabled` rule still wins." The rule is (0,1,0), and it sorts in the pseudo group, so it beats the plain `boxShadow` rule and loses to `:disabled` (0,2,0).
 - Base styles accept `&` in any position and at any depth (`collectBaseRules`, `packages/design-engine/src/engine.ts:309-330`; build 20).
 
-**Proposed verdict: add, covered by #118 (`&` nesting); skip a named `group`/`peer`/`stylex.when` API.** The PRD settles both (stories 6 and 7, and "Out of scope"). A plain selector needs no marker class and works for previous siblings, and `:has()` covers next siblings and descendants now that it is Widely.
+**Proposed verdict: add, covered by #37 (`&` nesting); skip a named `group`/`peer`/`stylex.when` API.** The PRD settles both (stories 6 and 7, and "Out of scope"). A plain selector needs no marker class and works for previous siblings, and `:has()` covers next siblings and descendants now that it is Widely.
 
-**Specificity trap for the checkbox migration.** #118 replaces the checkbox's hand-written key. The obvious rewrite, `"label:hover &"`, resolves to `label:hover .cls`, which is (0,2,1). That beats `.cls:disabled` (0,2,0), so a disabled checkbox inside a hovered label would get the hover shadow back. The rewrite has to keep zero added specificity: `":where(label:hover) &"` (0,1,0), or the mechanical `"&:where(label:hover *)"`, which gives the same CSS as today.
+**Specificity trap for the checkbox migration.** #37 replaces the checkbox's hand-written key. The obvious rewrite, `"label:hover &"`, resolves to `label:hover .cls`, which is (0,2,1). That beats `.cls:disabled` (0,2,0), so a disabled checkbox inside a hovered label would get the hover shadow back. The rewrite has to keep zero added specificity: `":where(label:hover) &"` (0,1,0), or the mechanical `"&:where(label:hover *)"`, which gives the same CSS as today.
 
 **API sketch and sort position**
 
@@ -1277,7 +1277,7 @@ const styles = css({
 });
 ```
 
-These rules sort in the pseudo group, at the rank the ADR picks. Notes for #118:
+These rules sort in the pseudo group, at the rank the ADR picks. Notes for #37:
 
 - In atomic styles, both `&`s in `"& + &"` resolve to the *declaration's* class (`.cls + .cls`), not a component class. It matches when the previous sibling has the same declaration class, which is the case for repeated elements styled by the same `css()` call.
 - An ancestor condition such as `:where(label:hover) &` keeps the class on the styled element. A child selector such as `& > li` puts the class on the parent and styles the children.
@@ -1285,7 +1285,7 @@ These rules sort in the pseudo group, at the rank the ADR picks. Notes for #118:
 **Atomic fit**
 
 - Ancestor and sibling *state* (`label:hover &`, `&:has(…)`): fits, with a caveat. ⚠️ One property per class on the styled element, but it depends on DOM structure the engine can't check.
-- Child and descendant *targets* (`& > li`, `& span`): fits, with a caveat. ⚠️ One property per class, but the class styles a different element. `.cls > li` is (0,1,1), so it beats every plain and breakpoint atomic class on the `li` itself (0,1,0). This is the "specificity issues" Panda warns about, and the "styling at a distance" StyleX forbids. Recommendation for the README in #118: put the class on the child when you can, and keep `& > li` for children you don't render (such as slotted or third-party markup).
+- Child and descendant *targets* (`& > li`, `& span`): fits, with a caveat. ⚠️ One property per class, but the class styles a different element. `.cls > li` is (0,1,1), so it beats every plain and breakpoint atomic class on the `li` itself (0,1,0). This is the "specificity issues" Panda warns about, and the "styling at a distance" StyleX forbids. Recommendation for the README in #37: put the class on the child when you can, and keep `& > li` for children you don't render (such as slotted or third-party markup).
 
 ### Nesting (`&`, flat vs nested)
 
@@ -1360,7 +1360,7 @@ const card = css({
 - Atomic styles: no `&` and no nesting. A nested object under any key throws (`flattenEntries`, `engine.ts:114-124`; builds 13, 14 and At-rules builds 4–7). `mergeStyles` merges one level deep per condition key (`packages/design-engine/src/css.ts:57-75`).
 - A bare `:` key means "on this element" (`engine.ts:175-188`), which is not what it means in native nesting (a descendant).
 
-**Proposed verdict: add, covered by #118.** The PRD settles flat and nested forms, any depth, and the bare-key error (stories 2–5, 11). One addition from this audit: #118 should resolve `&` against a selector-list parent as `:is(…)`, as native nesting does (build 22), because base and atomic styles will share that code.
+**Proposed verdict: add, covered by #37.** The PRD settles flat and nested forms, any depth, and the bare-key error (stories 2–5, 11). One addition from this audit: #37 should resolve `&` against a selector-list parent as `:is(…)`, as native nesting does (build 22), because base and atomic styles will share that code.
 
 **API sketch and sort position**
 
@@ -1380,7 +1380,7 @@ Both forms resolve to one selector and one class, so they sort as one rule: in t
 
 ### Ordering notes for the ADR
 
-#117 picks the rule order for chains. The PRD's options: (a) keep the pseudo-selector order list, ranking a chain by its highest listed pseudo, then by its condition count; (b) rank by computed specificity only.
+#36 picks the rule order for chains. The PRD's options: (a) keep the pseudo-selector order list, ranking a chain by its highest listed pseudo, then by its condition count; (b) rank by computed specificity only.
 
 **What each library does**
 
@@ -1398,11 +1398,11 @@ Both forms resolve to one selector and one class, so they sort as one rule: in t
 3. **First-seen order isn't stable across apps today.** Two unlisted keys with equal specificity, such as `:hover:not(:disabled)` and `:focus-visible:not(:disabled)` (both (0,3,0)), keep the order the scanner met them in (`engine.ts:137-144`). That order depends on which file is read first, which is the problem Panda v2's text sort was made to fix. Whichever option the ADR picks should leave no tie unresolved.
 4. **Option (a) needs a rule for pseudos inside functional pseudos.** In `&:hover:not(:disabled)`, the "highest listed pseudo" could be `:disabled` (listed last) if `:not()`'s argument counts, or `:hover` if only the top level counts. Counting only top-level pseudos is one option to put to the ADR, because `:not(:disabled)` means "not disabled"; counting every pseudo is the other.
 5. **`:where()` adds no specificity, so the group order still matters.** `&:where(label:hover *)` is (0,1,0), the same as a plain atomic rule. It wins over the plain `boxShadow` rule only because the pseudo group comes after the plain group. Under (b) it would tie with plain rules. Either option must keep pseudo rules after plain rules.
-6. **Same condition written in two orders.** `&:hover:focus` and `&:focus:hover` make two classes (build 18), and they tie in both options. Normalizing the order of the pseudos in the class name isn't safe in general (`::before` must stay last, and `:not()` arguments are selectors). Leaving them as two classes costs only CSS size. The ADR can either accept that or ask #118 to warn on it.
+6. **Same condition written in two orders.** `&:hover:focus` and `&:focus:hover` make two classes (build 18), and they tie in both options. Normalizing the order of the pseudos in the class name isn't safe in general (`::before` must stay last, and `:not()` arguments are selectors). Leaving them as two classes costs only CSS size. The ADR can either accept that or ask #37 to warn on it.
 
-**Pseudo-state order (#117 scratchpad builds)**
+**Pseudo-state order (#36 scratchpad builds)**
 
-The order list (`mappings.ts:5-12`) has six entries, so most pseudo-states sort first. #117 measured how StyleX and Panda order every pseudo-state, to extend the list. The scripts lived in the session scratchpad and aren't committed.
+The order list (`mappings.ts:5-12`) has six entries, so most pseudo-states sort first. #36 measured how StyleX and Panda order every pseudo-state, to extend the list. The scripts lived in the session scratchpad and aren't committed.
 
 - **StyleX** (`@stylexjs/babel-plugin` 0.19.2). Each pseudo-class gets a number priority, and a higher number sorts later. The build compiled `{ color: { default: "blue", "<pseudo>": "red" } }` once per pseudo and read the priority from the compiler's output.
   - A pseudo-class StyleX doesn't rank gets the default priority, 3040. A made-up `:zzz-fake` compiles to 3040, and so do `:focus-visible`, `:user-valid` and `:open`, so none of the three has a rank of its own.
@@ -1432,9 +1432,9 @@ The order list (`mappings.ts:5-12`) has six entries, so most pseudo-states sort 
 
 ## Values, theme and API
 
-Written by #113 (1c). These rows cover values (custom properties, fallbacks, `!important`), theme variables, and two API questions with their own issues: recipes (#20) and dynamic values (#24). The last row covers the gaps listed in the Design Engine TODOS, mainly how class names come from values.
+Written by #32 (1c). These rows cover values (custom properties, fallbacks, `!important`), theme variables, and two API questions with their own issues: recipes (backops-solidjs#20) and dynamic values (backops-solidjs#24). The last row covers the gaps listed in the Design Engine TODOS, mainly how class names come from values.
 
-### Scratchpad builds (#113)
+### Scratchpad builds (#32)
 
 These continue the numbering of the earlier builds and use the same method (`buildCSS` from `packages/design-engine/src/builder.ts`). The test theme adds one color token (`ink`) and one shadow, `boxShadows: { card: "0px 2px 4px 0px var(--colors-ink)" }`. The scripts lived in the session scratchpad and aren't committed. The type column comes from a separate `tsc --noEmit` check against `CSSProperties` (`packages/design-engine/src/types.ts:5-7`).
 
@@ -1445,7 +1445,7 @@ These continue the numbering of the earlier builds and use the same method (`bui
 | 25 | `{ ":hover": { "--childColor": "blue" } }` | ❌ fails | `.hover__--childColor_\[blue\]:hover{--child-color:blue}`. Renamed the same way. |
 | 26 | `{ width: "var(--progress)" }` (Fix A) | ✅ passes | `.width_\[var\(--progress\)\]{width:var(--progress)}` |
 | 27 | `{ minHeight: ["100vh", "100dvh"] }` | ❌ fails | Throws `design-engine: "minHeight" has an object or array value…` |
-| 28 | `{ color: "red !important" }` | ✅ passes | Build fails: `` `!important` is not supported ``. #123 later added the reason to the message, with one reason for `css()` styles and others for base styles, keyframes, and color tokens. |
+| 28 | `{ color: "red !important" }` | ✅ passes | Build fails: `` `!important` is not supported ``. #42 later added the reason to the message, with one reason for `css()` styles and others for base styles, keyframes, and color tokens. |
 | 29 | `{ boxShadow: theme.boxShadows.card }` | ✅ passes | `.boxShadow_boxShadows-card{box-shadow:0px 2px 4px 0px var(--colors-ink)}` |
 | 30 | `{ boxShadow: "var(--colors-ink) 0px 2px 4px 0px" }` (color first) | ✅ passes | `.boxShadow_\[var\(--colors-ink\)-0px-2px-4px-0px\]{…}`. Valid CSS, but no token name. |
 | 31 | `{ boxShadow: "0px  2px 4px 0px var(--colors-ink)" }` (two spaces) | ✅ passes | `.boxShadow_\[0px-2px-4px-0px-var\(--colors-ink\)\]{…}`. Valid CSS, but no token name. |
@@ -1465,9 +1465,9 @@ So today:
 | Value fallbacks (arrays) | n/a ⁴ | `stylex.firstThatWorks()` | `firstThatWorks()`; arrays mean breakpoints | Throws | Changed: add (own issue) as `firstThatWorks()`, preferred value first; one class with both declarations; plain arrays stay an error | Fits |
 | `!important` | n/a ⁴ | Lint rule rejects it by default | `'red !important'` or `'red!'` | Rejected by the validator | Approved: skip; add the reason to the error message | Fits with a caveat ⚠️ reverses layer order |
 | `defineVars` / `createTheme` | Widely (custom properties), Widely (`light-dark()`) ⁵ | `defineVars`, `createTheme`, `types.*` | `semanticTokens`, `themes`, `globalVars` | Color tokens as variables, light and dark modes | Skip a new API; keep `colorModes` | ⚠️ doesn't fit (theme-level, not a class) |
-| Recipes (#20) | n/a | No API; the "Variants" lookup pattern | `cva`, `sva`, config recipes | Lookup objects + `css()` merge (Fix B) | Approved: skip; re-scope #20 as a docs issue | Fits |
-| Dynamic values (#24) | Widely (custom properties) | Function styles set a variable at runtime | Not supported; `staticCss` or `token()` + `style` | Build error + Fix A / Fix B | Skip; close #24 | Fits |
-| Class names from values (README and TODOS gaps) | Widely (`box-shadow`) | Not in the docs | Value in the class name | Exact token match, whitespace collapsed | Changed: a lossless class-name encoding, part of #118; skip `boxShadow` reordering | Fits |
+| Recipes (backops-solidjs#20) | n/a | No API; the "Variants" lookup pattern | `cva`, `sva`, config recipes | Lookup objects + `css()` merge (Fix B) | Approved: skip; re-scope backops-solidjs#20 as a docs issue | Fits |
+| Dynamic values (backops-solidjs#24) | Widely (custom properties) | Function styles set a variable at runtime | Not supported; `staticCss` or `token()` + `style` | Build error + Fix A / Fix B | Skip; close backops-solidjs#24 | Fits |
+| Class names from values (README and TODOS gaps) | Widely (`box-shadow`) | Not in the docs | Value in the class name | Exact token match, whitespace collapsed | Changed: a lossless class-name encoding, part of #37; skip `boxShadow` reordering | Fits |
 
 ⁴ No Baseline banner on MDN: `!important`'s page has an empty `baseline` field, and repeated declarations (the native fallback) have no page of their own. Both are part of CSS 1 and work in every browser.
 
@@ -1612,7 +1612,7 @@ css({
 **Proposed verdict: skip.**
 
 - A fallback is only needed for a value some target browsers lack, so the case is rare.
-- A `@supports` alias from #116 covers it, and says what it's for: `{ minHeight: "100vh", "@supportsDvh": { minHeight: "100dvh" } }` with `"@supportsDvh": "@supports (height: 100dvh)"`. That is two classes instead of one, but no new API.
+- A `@supports` alias from #35 covers it, and says what it's for: `{ minHeight: "100vh", "@supportsDvh": { minHeight: "100dvh" } }` with `"@supportsDvh": "@supports (height: 100dvh)"`. That is two classes instead of one, but no new API.
 - An array would clash with Panda's meaning (breakpoints), which could confuse people coming from Panda.
 
 **Decision (ADR 0005, section 12, row 18): changed.** Add, as its own issue, as a `firstThatWorks()` function, the name StyleX and Panda use.
@@ -1642,7 +1642,7 @@ css({ minHeight: theme.sizes.screenHeight })
 /* the token form: .minHeight_sizes-screenHeight, same declarations */
 ```
 
-Proposed class name: the call as written, in brackets, with #118's lossless encoding. The shorter `minHeight_[100dvh,_100vh]` would collide: `fontFamily: "Inter, Arial"` (one declaration) and `fontFamily: firstThatWorks("Inter", "Arial")` (two) would share `fontFamily_[Inter,_Arial]`. No CSS value contains `firstThatWorks(`, so the longer name stays lossless.
+Proposed class name: the call as written, in brackets, with #37's lossless encoding. The shorter `minHeight_[100dvh,_100vh]` would collide: `fontFamily: "Inter, Arial"` (one declaration) and `fontFamily: firstThatWorks("Inter", "Arial")` (two) would share `fontFamily_[Inter,_Arial]`. No CSS value contains `firstThatWorks(`, so the longer name stays lossless.
 
 The rule sorts like any other single-property rule.
 
@@ -1793,7 +1793,7 @@ themes: {
 
 **Atomic fit:** ⚠️ doesn't fit. Theme variables are declared on `:root` or a theme selector, not on an atomic class.
 
-### Recipes (#20)
+### Recipes (backops-solidjs#20)
 
 **Native CSS**
 
@@ -1861,17 +1861,17 @@ const button = cva({
 **Proposed verdict: skip.**
 
 - The lookup pattern already gives typed variants (`keyof typeof btnVariantStyles`), default values in the component, compound variants, and full scanner coverage. StyleX, which the engine follows for merging, made the same choice.
-- A `cva()` API would add a second way to write the same thing, and its `variants` object would pull styles like `buttonSizes` out of the shared `elementStyles`, which the maintainer wants to keep (#20).
+- A `cva()` API would add a second way to write the same thing, and its `variants` object would pull styles like `buttonSizes` out of the shared `elementStyles`, which the maintainer wants to keep (backops-solidjs#20).
 - What `cva` adds is mostly bookkeeping: `defaultVariants` and a generated props type. Both are one line each with lookup objects.
-- If #20 stays open, it could become a README section, "Variants", that documents the lookup pattern with `Button` as the example.
+- If backops-solidjs#20 stays open, it could become a README section, "Variants", that documents the lookup pattern with `Button` as the example.
 
-**Decision (ADR 0005, section 12, row 21):** approved: skip. The findings go in a comment on #20, and #20 is re-scoped as a docs issue for that README "Variants" section.
+**Decision (ADR 0005, section 12, row 21):** approved: skip. The findings go in a comment on backops-solidjs#20, and backops-solidjs#20 is re-scoped as a docs issue for that README "Variants" section.
 
 **API sketch and sort position:** none (not an add).
 
 **Atomic fit:** fits. A variant is a group of atomic styles, and each one is still a one-property class.
 
-### Dynamic values (#24)
+### Dynamic values (backops-solidjs#24)
 
 **Native CSS**
 
@@ -1929,9 +1929,9 @@ Runtime values don't work, and the `no-dynamic-styling` lint rule flags them. Th
 - In `pnpm dev`, a class with no rule makes `css()` throw, and the message ends with `See "Dynamic values" in the @thega/design-engine README.` (`packages/design-engine/src/css.ts:85-90`).
 - The README explains why there is no `staticCss` list ("Dynamic values > Why there's no staticCss list").
 
-**Proposed verdict: skip, and close #24.**
+**Proposed verdict: skip, and close backops-solidjs#24.**
 
-#24 asks whether the error and the docs are enough. They are:
+backops-solidjs#24 asks whether the error and the docs are enough. They are:
 
 - The build error says what is wrong, where, and both fixes. The dev check points to the right README section.
 - Fix A is one class plus one `style` entry. StyleX's helper saves writing the variable name twice, and nothing else.
@@ -1951,9 +1951,9 @@ The Design Engine README lists no other value gaps. Its stated limits are design
 
 - `css()` takes only style objects, not a class string, because a class name doesn't say which property it sets (`packages/design-engine/README.md:179`). A design choice that the merge depends on.
 - `!important` isn't supported (`README.md:146`). See the `!important` row.
-- A value known only at runtime fails the build (README "Dynamic values"). See the Dynamic values (#24) row.
+- A value known only at runtime fails the build (README "Dynamic values"). See the Dynamic values (backops-solidjs#24) row.
 - A style can't read a raw color from `palette` or `colorModes` (`README.md:263`). A design choice, so that dark mode can change every class; see the `defineVars` / `createTheme` row.
-- A style object can't nest one pseudo-state inside another (`README.md:582`). Covered by `&` nesting (#118) in the Selectors and conditions group.
+- A style object can't nest one pseudo-state inside another (`README.md:582`). Covered by `&` nesting (#37) in the Selectors and conditions group.
 - A style object declared in a `const` skips TypeScript's unknown-key check unless it uses `satisfies` (`README.md:647`). That belongs to 1d, the key-typing spike.
 - The build doesn't check that a font's `src` file exists (`README.md:728`). A build check, not a CSS feature, so it's outside this audit.
 
@@ -1992,7 +1992,7 @@ The value goes into the class name, escaped. "Value Fallbacks > Usage" (`/docs/s
 
 **Proposed verdict:**
 
-- **Skip reordering `boxShadow` values.** Normalizing would mean parsing every shadow layer, and it only helps a hand-written copy of a theme value, which should use the theme value instead. Reword the template comment to say that, as part of the follow-up below (a template change, so it also gets a #86 comment).
+- **Skip reordering `boxShadow` values.** Normalizing would mean parsing every shadow layer, and it only helps a hand-written copy of a theme value, which should use the theme value instead. Reword the template comment to say that, as part of the follow-up below (a template change, so it also gets a #18 comment).
 - **Add a value collision check (own issue after the checkpoint).** When two different values for the same property and condition make one class, fail the build the way the pseudo-state check does: `design-engine: the values "Open Sans" and "Open-Sans" both make the class "fontFamily_[Open-Sans]".` This is a bug fix, not a feature.
 
 **API sketch and sort position**
@@ -2010,13 +2010,13 @@ if (seen.has(rule.cls)) {
 
 `normalize` trims and collapses whitespace the way `toClassName` does, so `"0px  2px"` and `"0px 2px"` still share a class without an error.
 
-**Decision (ADR 0005, section 12, row 23): changed.** A lossless class-name encoding replaces the value collision check proposed above, as part of #118.
+**Decision (ADR 0005, section 12, row 23): changed.** A lossless class-name encoding replaces the value collision check proposed above, as part of #37.
 
 - A run of whitespace becomes `_`, a literal `\` becomes `\\`, and a literal `_` becomes `\_` (Tailwind's approach). Whitespace collapses, except inside quoted strings, where each space becomes `_` and any other whitespace character fails the build (ADR section 8).
 - Different values can't share a class, so build 32's silent drop can't happen.
-- The existing duplicate-class check stays as a safety net (PRD story 34). #118 widens it from pseudo-state conditions to the whole rule, so a missed gap in the encoding fails the build instead of dropping a rule.
+- The existing duplicate-class check stays as a safety net (PRD story 34). #37 widens it from pseudo-state conditions to the whole rule, so a missed gap in the encoding fails the build instead of dropping a rule.
 - The token lookup collapses whitespace first, so a hand-written copy of a theme shadow with extra spaces still gets the token name.
-- No `boxShadow` reordering. The template comment is reworded (#86 comment).
+- No `boxShadow` reordering. The template comment is reworded (#18 comment).
 
 ```ts
 { fontFamily: "Open Sans" }  // .fontFamily_[Open_Sans]
@@ -2032,7 +2032,7 @@ The same encoding applies to selectors in class names (ADR section 8).
 
 ## Key-typing measurements
 
-Written by #114 (1d). The ADR (#117, 1e) reads this section to pick the key typing. The numbers are recorded with no verdict: the maintainer decides at the checkpoint.
+Written by #33 (1d). The ADR (#36, 1e) reads this section to pick the key typing. The numbers are recorded with no verdict: the maintainer decides at the checkpoint.
 
 ### Setup
 
@@ -2179,7 +2179,7 @@ In both options, the types also accept nested keys at any depth (`"&:hover": { "
 
 ### Sample class-name lengths
 
-> **Superseded by ADR 0005, section 8.** Both formats below were written before #116's QA change, which made class prefixes keep their key's `:` or `@` (`:hover__…`, `@md__…`), and both collapse whitespace to `-`. The ADR chose neither. The class is the condition path in the order written, keeping every key character including the leading `&`, with whitespace as `_` and a literal `_` as `\_`. The same samples in that format:
+> **Superseded by ADR 0005, section 8.** Both formats below were written before #35's QA change, which made class prefixes keep their key's `:` or `@` (`:hover__…`, `@md__…`), and both collapse whitespace to `-`. The ADR chose neither. The class is the condition path in the order written, keeping every key character including the leading `&`, with whitespace as `_` and a literal `_` as `\_`. The same samples in that format:
 >
 > | Sample | Class name | Class | Selector |
 > |---|---|---|---|
@@ -2188,9 +2188,9 @@ In both options, the types also accept nested keys at any depth (`"&:hover": { "
 > | Checkbox | `&:where(label:hover_*)__boxShadow_boxShadows-surface` | 52 | 80 |
 > | Long | `@md__@reducedMotion__label:hover_&:not(:disabled)::before__transform_[scale(1)]` | 79 | 129 |
 >
-> The #114 text below is kept as the record.
+> The #33 text below is kept as the record.
 
-The PRD format: the alias, then the resolved selector with an `&` marker and whitespace collapsed to dashes, then `prop_token` (`toClassName`, `packages/design-engine/src/engine.ts:146`). The PRD's own example, `md__hover-not(disabled)__…`, has no marker for a leading `&`. So these samples read the spec as: a leading `&` (the common case, `"&:hover"`) is dropped, and an `&` anywhere else stays in the class name as the marker (the long sample). #118 decides the exact escaping, so two candidates are shown for the selector part:
+The PRD format: the alias, then the resolved selector with an `&` marker and whitespace collapsed to dashes, then `prop_token` (`toClassName`, `packages/design-engine/src/engine.ts:146`). The PRD's own example, `md__hover-not(disabled)__…`, has no marker for a leading `&`. So these samples read the spec as: a leading `&` (the common case, `"&:hover"`) is dropped, and an `&` anywhere else stays in the class name as the marker (the long sample). #37 decides the exact escaping, so two candidates are shown for the selector part:
 
 - **Format 1**: drop a leading `&` together with the `:` or `::` right after it, collapse whitespace to `-`, and keep the rest as written (today's rule for `:` keys, `engine.ts:178`). A leading `&` followed by anything other than a colon, such as the space in `"& :hover"`, is kept.
 - **Format 2**: drop any leading `&`, turn every `:` / `::` into `-`, collapse whitespace and repeated dashes to one `-`, drop a `-` right after `(`, and trim a leading `-`. This matches the PRD example.
@@ -2209,7 +2209,7 @@ The tokens are the app theme's: `primaryFillColor`, and `boxShadows-surface` for
 
 For comparison, today's `":hover"` → `color` class is 29 characters (selector 36), and the checkbox's `":where(label:hover *)"` class is 50 (selector 76). The short sample matches today's format in both formats. The real sample matches it in Format 1 only: Format 2 turns `label:hover` into `label-hover`, so its selector is 75 characters, not 76.
 
-Notes for #118:
+Notes for #37:
 
 - **Format 2 can collide.** `"& :hover"` (descendant) and `"&:hover"` both become `hover`: the `&` is dropped, the space and the colon both become `-`, and the leading `-` is trimmed. Format 1 keeps them apart (`&-:hover` vs `hover`), because it drops the `&` only when a colon follows it. The duplicate-class build error would catch a collision, but format 2 would make it reachable from ordinary keys.
 - A raw value (not a token) adds its own length: `[scale(1)]` is 10 characters here, and a raw `boxShadow` value would add far more. Class names grow with every nesting level and alias, and there's no depth limit (open question 5 in "Alias nesting notes for the ADR").
@@ -2232,10 +2232,10 @@ Native CSS nesting (`&`): Baseline **Widely** available. Newly since 11 Dec 2023
 
 Notes:
 
-- **The first two forms produce the same rule.** PRD story 9 already requires them to resolve to the same class, so this is settled. What is still open is swapped order of two *aliases* (`"@md": { "@reducedMotion": … }` against `"@reducedMotion": { "@md": … }`): PRD "Class names" leaves that to issue 3 (#118). See open question 3.
+- **The first two forms produce the same rule.** PRD story 9 already requires them to resolve to the same class, so this is settled. What is still open is swapped order of two *aliases* (`"@md": { "@reducedMotion": … }` against `"@reducedMotion": { "@md": … }`): PRD "Class names" leaves that to issue 3 (#37). See open question 3.
 - **Alias inside alias** can be written two ways: nested at-rules (as above), or joined into one at-rule when both are `@media` (`@media (width >= 768px) and (prefers-reduced-motion: reduce)`). Nested at-rules are valid CSS and need no parsing of the alias strings, so the engine should nest them. Joining only works for two `@media` aliases, and not for `@media` + `@container` or `@supports`.
 - **Mixed at-rule kinds nest fine.** `@container` inside `@media`, or `@starting-style` inside `@media`, are both valid nested at-rules.
-- **Pseudo-elements end the chain.** Nothing can be nested inside a pseudo-element. A *selector* condition after a pseudo-element, like `&::before { &:hover { … } }`, is invalid. An at-rule nested in one, like `&::placeholder { @md { … } }`, doesn't apply either, because `&` can't represent a pseudo-element (MDN, "& nesting selector > Cannot represent pseudo-elements"). *Corrected by #117: this note first said the at-rule form was fine.* Write the at-rule outside instead: `@md { &::placeholder { … } }`. *Corrected again in #118 planning (ADR 0005, section 14, A3): the at-rule form is fine after all. CSS Nesting §5 says a nested declarations rule "matches the exact same elements and pseudo-elements as its parent style rule", so `&::placeholder { @md { … } }` styles the placeholder at `@md`. MDN's wording predates that. Only a selector nested under a pseudo-element matches nothing, so the engine allows an alias there and keeps the error for a selector key.* Panda documents the same rule ("Conditional Styles > Pseudo Elements > Notes", `/docs/styling/conditional-styles`):
+- **Pseudo-elements end the chain.** Nothing can be nested inside a pseudo-element. A *selector* condition after a pseudo-element, like `&::before { &:hover { … } }`, is invalid. An at-rule nested in one, like `&::placeholder { @md { … } }`, doesn't apply either, because `&` can't represent a pseudo-element (MDN, "& nesting selector > Cannot represent pseudo-elements"). *Corrected by #36: this note first said the at-rule form was fine.* Write the at-rule outside instead: `@md { &::placeholder { … } }`. *Corrected again in #37 planning (ADR 0005, section 14, A3): the at-rule form is fine after all. CSS Nesting §5 says a nested declarations rule "matches the exact same elements and pseudo-elements as its parent style rule", so `&::placeholder { @md { … } }` styles the placeholder at `@md`. MDN's wording predates that. Only a selector nested under a pseudo-element matches nothing, so the engine allows an alias there and keeps the error for a selector key.* Panda documents the same rule ("Conditional Styles > Pseudo Elements > Notes", `/docs/styling/conditional-styles`):
 
   ```jsx
   css({
@@ -2260,6 +2260,6 @@ None of the three forms work. Every nested object under a condition key throws `
 1. **Sort order of stacked aliases.** `"@md": { "@reducedMotion": … }` and `"@reducedMotion": { "@md": … }` are the same condition. Proposal: sort a stacked rule by the position of its **last-listed** alias in `atRuleAliases`, then by condition count, so a rule under more conditions comes after a rule under fewer. That matches "a later alias wins" for single aliases. **Decision (ADR 0005, section 10): changed.** Sort by the **outer** alias, the one written outside. Rules with the same outer alias compare their next aliases the same way, and a rule whose aliases stop sooner comes first. Then the chain rules apply.
 2. **Sort order of an alias with a `&` chain inside**, against a plain `&` chain. Proposal: the at-rule group still comes after the plain and pseudo groups (PRD story 32), whatever the `&` chain is. Inside the at-rule group, sort by alias first, then by the `&` chain rule the ADR picks for pseudos. **Decision:** approved. Aliases first (outer alias), then the chain rules (ADR sections 7 and 10).
 3. **Class name for stacked aliases.** The PRD format is alias, then resolved selector (`md__hover…__color_…`). Stacked aliases would be `md__reducedMotion__…`. If swapped order must give one class, aliases in the name are written in `atRuleAliases` order, not source order. **Decision (ADR 0005, sections 8 and 10): changed.** The aliases are written in the order written, so swapped nesting gives two classes. That follows from the outer-alias sort: the two nestings sort to different places. The class names keep the `@` (`@md__@reducedMotion__…`).
-4. **Should base styles accept aliases?** Today base styles allow only `&` nesting (`engine.ts:304-335`), so a global reduced-motion or print rule still has to be hand-written CSS. Allowing alias keys in `theme.base` would cover the "handle in global CSS" rows (`@scope` donut boundaries aside) without raw at-rules. That isn't in the PRD, so 1e decides whether to take it. **Decision:** approved: add, as its own issue after #118 (ADR section 2).
+4. **Should base styles accept aliases?** Today base styles allow only `&` nesting (`engine.ts:304-335`), so a global reduced-motion or print rule still has to be hand-written CSS. Allowing alias keys in `theme.base` would cover the "handle in global CSS" rows (`@scope` donut boundaries aside) without raw at-rules. That isn't in the PRD, so 1e decides whether to take it. **Decision:** approved: add, as its own issue after #37 (ADR section 2).
 5. **Depth limit.** Native nesting has none. A depth limit isn't needed for correctness. Proposal: no limit, but the class name grows with every level, and 1d records sample lengths. **Decision:** approved: no limit (ADR section 10).
-6. **The global reduced-motion rule and the `@reducedMotion` alias.** The preflight rule (`apps/backoffice-frontend/src/design-engine/css/preflight.css:374-390`) forces every duration to `0.01ms !important`, so no component-level reduced-motion transition can run (see the Reduced motion row). Options: keep it (the alias only changes which properties animate), narrow it to animations, or drop it once components use the alias. 1e decides. **Decision (ADR 0005, section 9): changed.** Narrow it now, as its own issue. The issue drops the transition lines from the preflight rule and adds `@reducedMotion` styles to the Fanny Pack UI components in the same change (a template change, so it gets a #86 comment). The README Roadmap note then says to write `@reducedMotion` at the outer level.
+6. **The global reduced-motion rule and the `@reducedMotion` alias.** The preflight rule (`apps/backoffice-frontend/src/design-engine/css/preflight.css:374-390`) forces every duration to `0.01ms !important`, so no component-level reduced-motion transition can run (see the Reduced motion row). Options: keep it (the alias only changes which properties animate), narrow it to animations, or drop it once components use the alias. 1e decides. **Decision (ADR 0005, section 9): changed.** Narrow it now, as its own issue. The issue drops the transition lines from the preflight rule and adds `@reducedMotion` styles to the Fanny Pack UI components in the same change (a template change, so it gets a #18 comment). The README Roadmap note then says to write `@reducedMotion` at the outer level.

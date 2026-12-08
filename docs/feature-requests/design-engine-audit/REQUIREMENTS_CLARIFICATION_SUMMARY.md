@@ -4,7 +4,7 @@ Session Date: 20 Nov 2026
 
 > Moved from backops-solidjs with the package (backops-solidjs#129). Issue numbers and paths below refer to backops-solidjs at that time. Fanny Pack UI (`packages/fanny-pack-ui`, the `fanny-pack` CLI) is the old name of the Design Engine Components, which the `dsngn` CLI now copies.
 
-GitHub issue: [#59](https://github.com/SamuelEarl/backops-solidjs/issues/59). Source feature request: [FEATURE_REQUEST.md](./FEATURE_REQUEST.md).
+GitHub issue: [#17](https://github.com/SamuelEarl/design-engine/issues/17). Source feature request: [FEATURE_REQUEST.md](./FEATURE_REQUEST.md).
 
 This file is the input to `/requirements-to-prd`. Where a decision below differs from `FEATURE_REQUEST.md`, the decision here wins.
 
@@ -100,7 +100,7 @@ The session ran `/requirements-clarification` on the Design Engine audit feature
      - `types.ts`: `Breakpoint<Theme>`.
      - `engine.ts`: `buildMediaQueryMap` and `buildConditionOrder`, which stop wrapping values in `min-width`.
      - `apps/backoffice-frontend/src/App.tsx:34` `matchMedia`, which strips the `@media ` prefix.
-     - `templates/styles/theme.ts`. This is a template change, so comment on #86.
+     - `templates/styles/theme.ts`. This is a template change, so comment on #18.
      - The app and Fanny Pack UI theme copies.
      - Test fixtures in `builder.test.ts`, `vite-plugin.config.test.ts` and `scripts/test-pack.mjs`.
      - Docs: `packages/design-engine/README.md` (around lines 210 and 631), `COMPONENT_LIBRARY.md` and the Fanny Pack UI README.
@@ -110,7 +110,7 @@ The session ran `/requirements-clarification` on the Design Engine audit feature
 
 11. **Links point at the npm package page**, e.g. `https://www.npmjs.com/package/@thega/design-engine#fix-a-uses-a-css-variable-set-in-style`.
     - The link is tied to the package name, so it survives the move to a separate repository.
-    - It's dead until #86 publishes the package, so each error also names its README section in plain text.
+    - It's dead until #18 publishes the package, so each error also names its README section in plain text.
     - Rejected alternatives: a GitHub URL to the current repository, which breaks on the move, and a section name with no link, which the feature request rules out.
 12. **All five errors get their own anchor:**
 
@@ -123,7 +123,7 @@ The session ran `/requirements-clarification` on the Design Engine audit feature
     | Dev check (`src/css.ts`) | `#the-dev-check` |
 
     - Tests: one per error asserting its exact URL, plus one asserting that each anchor matches a README heading slug.
-    - The "Dynamic values" section mentions #24.
+    - The "Dynamic values" section mentions backops-solidjs#24.
 
 ### Audit method and table
 
@@ -149,12 +149,12 @@ The session ran `/requirements-clarification` on the Design Engine audit feature
       - `defineVars` / `createTheme`
       - gaps from the README and TODOS, such as `boxShadow` value-order class names
 16. **Existing issues are linked, not duplicated.**
-    - #20 (recipes), #24 (dynamic helper) and #43 (hover wrapping) each get a comment with the findings.
-    - The #43 comment notes that an `"@hoverable": "@media (hover: hover)"` alias already lets a component opt in by hand, so #43 only decides automatic wrapping.
+    - backops-solidjs#20 (recipes), backops-solidjs#24 (dynamic helper) and #7 (hover wrapping) each get a comment with the findings.
+    - The #7 comment notes that an `"@hoverable": "@media (hover: hover)"` alias already lets a component opt in by hand, so #7 only decides automatic wrapping.
 
 ### Scope, issues and process
 
-17. **Everything is in scope for the #59 PRD**, including the implementation. This replaces the feature request's "mostly research" and "follow-up issues in the Backlog" framing.
+17. **Everything is in scope for the #17 PRD**, including the implementation. This replaces the feature request's "mostly research" and "follow-up issues in the Backlog" framing.
     - The research itself happens when `/implement` runs on the audit issues. It doesn't happen in `/requirements-to-prd` or `/prd-to-issues`.
     - All issues are `category:feature`.
     - Issues, in order:
@@ -172,9 +172,9 @@ The session ran `/requirements-clarification` on the Design Engine audit feature
        - **1c. Value, theme and API rows:**
          - custom property keys, array fallbacks, `!important`
          - `defineVars` / `createTheme`
-         - recipes (#20) and dynamic values (#24)
+         - recipes (backops-solidjs#20) and dynamic values (backops-solidjs#24)
          - the gaps from the README and TODOS
-         - also the comments on #20, #24 and #43, and the TODOS.md cleanup (decision 20)
+         - also the comments on backops-solidjs#20, backops-solidjs#24 and #7, and the TODOS.md cleanup (decision 20)
        - **1d. Key-typing measurement spike:**
          - prototype both typing options (decision 4)
          - record the `tsc --extendedDiagnostics` numbers (median of 3) and the tsserver completion latency
@@ -198,7 +198,7 @@ The session ran `/requirements-clarification` on the Design Engine audit feature
     2. **`atRuleAliases` replaces `mediaQueries`** (decisions 9–10). It doesn't depend on the ADR.
     3. **The `&` nesting engine change plus the migration of every existing key, in one issue** so the build never breaks.
        - Scope: about 110 bare pseudo keys in about 25 files, across the master copies, the app copies and the templates.
-       - Files include `Button.styles`, `elements.styles` (a template, so comment on #86), `Modal`, `Checkbox`, `RadioButton`, `Link`, `Table`, `ThemeToggle`, `routes/products/index.tsx` and `types.test-d.ts`.
+       - Files include `Button.styles`, `elements.styles` (a template, so comment on #18), `Modal`, `Checkbox`, `RadioButton`, `Link`, `Table`, `ThemeToggle`, `routes/products/index.tsx` and `types.test-d.ts`.
        - It's mostly a mechanical `":x"` → `"&:x"` change, and the `CompoundPseudo` type goes away.
        - This replaces the feature request's migration issue, which covered only the compound keys.
     4. **One issue per add verdict**, created only after the checkpoint. Each depends on issue 3 when it uses conditions.
@@ -221,8 +221,8 @@ The session ran `/requirements-clarification` on the Design Engine audit feature
 ## Current state
 
 - No code was changed in this session. The only output is this file. The session ran mostly in plan mode, and its working notes are in `/home/agent/.claude/plans/docs-feature-requests-design-engine-aud-nested-hammock.md`. Everything in those notes is included above.
-- The user's own uncommitted change to `packages/design-engine/templates/styles/theme.ts` adds an `atRuleAliases` prototype next to `mediaQueries`. It isn't wired into the engine yet, and `theme.atRuleAliases` is unused. Issue 2 makes it real and removes `mediaQueries`. Because it's a template change, it needs a comment on #86 when that issue lands.
-- No ADR, `FINDINGS.md` or GitHub issue exists yet. #59 is still `category:enhancement` + `status:needs-triage`.
+- The user's own uncommitted change to `packages/design-engine/templates/styles/theme.ts` adds an `atRuleAliases` prototype next to `mediaQueries`. It isn't wired into the engine yet, and `theme.atRuleAliases` is unused. Issue 2 makes it real and removes `mediaQueries`. Because it's a template change, it needs a comment on #18 when that issue lands.
+- No ADR, `FINDINGS.md` or GitHub issue exists yet. #17 is still `category:enhancement` + `status:needs-triage`.
 - `CONTEXT.md` needed no new terms. Every term here is an implementation detail.
 - **Layer and stubs:** the project's UI → API → DB layering doesn't apply to this feature. It's a build-time styling library. Its seams are the `css()` output and the generated `generated.css`, tested by unit tests, `pnpm test:pack` and the Fanny Pack UI playground. There are no stubs.
 
@@ -235,7 +235,7 @@ The session ran `/requirements-clarification` on the Design Engine audit feature
 
 ## Next steps
 
-1. Run `/requirements-to-prd` with this file as input. The PRD becomes the #59 PRD.
+1. Run `/requirements-to-prd` with this file as input. The PRD becomes the #17 PRD.
    - Warning: the default UI → API → DB slicing doesn't fit. Slice by the issues in decision 17 instead.
 2. Run `/prd-to-issues` to create issues 1a–1f, 2 and 3, all `category:feature`, with the blocking order from decision 17. Don't create add issues yet.
 3. Run `/implement` on 1a, 1b, 1c and 1d. This is the actual audit. 1f and 2 can run at any time.
@@ -248,7 +248,7 @@ Project rules that apply to every step:
 - Never commit.
 - Read the StyleX, Panda and Vite `llms.txt` docs before answering questions about them. If a docs site is blocked, ask for network approval instead of falling back to `node_modules`.
 - No changesets.
-- Comment on #86 for template changes.
+- Comment on #18 for template changes.
 - New Markdown files use UPPERCASE names.
 
 ## Suggested skills
@@ -259,9 +259,9 @@ Project rules that apply to every step:
 
 ## References
 
-- Feature request: [FEATURE_REQUEST.md](./FEATURE_REQUEST.md) (#59)
+- Feature request: [FEATURE_REQUEST.md](./FEATURE_REQUEST.md) (#17)
 - Related feature request: [Design Engine Repository](https://github.com/SamuelEarl/backops-solidjs/blob/main/docs/feature-requests/design-engine-repo/FEATURE_REQUEST.md)
-- Related issues: #17 (Design Engine PRD), #20, #22, #24, #25, #43, #86
+- Related issues: backops-solidjs#17 (Design Engine PRD), backops-solidjs#20, #1, backops-solidjs#24, #3, #7, #18
 - Session notes: `/home/agent/.claude/plans/docs-feature-requests-design-engine-aud-nested-hammock.md`
 - Code: `packages/design-engine/src/` (`types.ts`, `css.ts`, `engine.ts`, `mappings.ts`, `scanner.ts`, `validator.ts`, `builder.ts`), `packages/design-engine/README.md`, `packages/design-engine/TODOS.md`
 - Existing ADRs: `docs/adr/0001`–`0004`
