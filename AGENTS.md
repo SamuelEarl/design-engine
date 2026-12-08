@@ -1,0 +1,81 @@
+# Agent Guide
+
+This repo is `@thega/design-engine`: an atomic CSS engine, its Vite plugin, the templates an app copies, the Design Engine Components (copy-paste Solid components) and the `dsngn` CLI that copies them. The repo root is the published package. See [README.md](README.md) for how an app uses it, and [docs/DESIGN_ENGINE_COMPONENTS.md](docs/DESIGN_ENGINE_COMPONENTS.md) for the components.
+
+## Layout
+
+- `src/`: the engine, the Vite plugin and the CLI. Framework-neutral: nothing in `src/` may import Solid.
+  - `index.ts` is the browser entry point (`@thega/design-engine`), and `vite-plugin.ts` is `@thega/design-engine/vite`.
+  - `dsngn.ts` is the `dsngn` CLI, and `cli.ts` runs it. `unified-diff.ts` prints `dsngn diff`'s output.
+  - The README's [Files](README.md#files) section lists every file.
+- `bin/dsngn.js`: the `dsngn` command in this repo. It runs `src/cli.ts` through `tsx`, so it needs no build. The published package runs `dist/cli.js` instead (`publishConfig.bin`).
+- `templates/`: the master copy of the files `dsngn copy templates` copies into an app: `index.ts`, `css/` and `styles/`.
+- `components/`: the master copy of the Design Engine Components, one folder per component, plus shared files (`types.ts`, `utils.ts`). Each folder has its docs (such as `BUTTONS.md`) and its tests. These are **Solid 2** components.
+- `registry.json`: what `dsngn copy` and `dsngn diff` copy and compare for each component: its files, the components it needs, the npm packages it imports and its shared files. `test/registry.test.ts` checks it against `components/`.
+- `playground/`: `@thega/design-engine-playground`, a private workspace package. It shows every component on one page, using the master `components/` and `templates/` in place through its `@/components` and `@/design-engine` aliases. It brings Solid as its own dev dependency, so Solid never becomes a dependency of the published package.
+- `test/`: package-level tests (`package.test.ts`, `registry.test.ts`) and `test/app`, a fixture app for the Vite plugin tests.
+- `scripts/test-pack.mjs`: the `test:pack` script.
+- `docs/`: the components doc, the ADRs (`docs/adr/`) and the feature requests. The audit and feature-request records moved here from backops-solidjs, and their paths and issue numbers refer to backops-solidjs. Don't rewrite them.
+
+## Words
+
+- **The master copy**: the files in `templates/` and `components/`. **The app's copy**: what `dsngn copy` wrote into an app. The app owns its copy, and the package never rewrites it.
+- **Design Engine Components**: the components' only name. The audit records in `docs/feature-requests/design-engine-audit/` use an older one; their provenance note explains it.
+
+## Commands
+
+pnpm is the package manager (`packageManager` in `package.json`). In docs and CLI messages, give the pnpm command first and the npm one only as an alternative.
+
+At the root (the engine, the CLI and the registry, not the components):
+
+```sh
+pnpm install
+pnpm typecheck   # tsc --noEmit
+pnpm test:unit   # vitest: src/**/*.test.ts and test/*.test.ts
+pnpm build       # compiles src/ into dist/
+pnpm test:pack   # packs the .tgz, checks its contents, installs it into a temporary app outside the workspace, builds it and runs the dsngn commands
+```
+
+The components and the playground:
+
+```sh
+pnpm --filter ./playground dev        # the playground page, on port 4200
+pnpm --filter ./playground test:unit  # the playground's and the components' tests
+pnpm --filter ./playground typecheck  # the playground, the components and the templates
+```
+
+Run `dsngn` from this repo against an app, from the app's folder:
+
+```sh
+node <path-to-design-engine>/bin/dsngn.js diff components
+```
+
+Run single test files while working, and every suite above once at the end. When a change touches the package's contents (`files`, `exports`, `bin`, `templates/`, `components/`, `registry.json`), run `pnpm test:pack` too: in the workspace the package is linked as source, so only `test:pack` sees what npm users get.
+
+## Rules
+
+- `src/` stays framework-neutral. The root `package.json` never lists Solid. The playground's Solid packages are hoisted to the root `node_modules` (`publicHoistPattern` in `pnpm-workspace.yaml`), so the root typecheck won't catch a `src/` file that imports Solid by mistake. `test:pack` will.
+- When a component gains a file, imports another component or a shared file, or imports a new npm package, update `registry.json`.
+- `templates` and `components` are reserved target names: no component folder may use either.
+- `dsngn` error messages start with `dsngn:`, say what went wrong and give the exact `pnpm exec dsngn ...` command to run next.
+- The `pnpm-workspace.yaml` entry `minimumReleaseAgeExclude` for `solid-js` and `@solidjs/*` stays until Solid 2.0 is stable.
+
+## Trying a change in an app: never commit the `link:` override
+
+To try an unreleased change in an app that installs `@thega/design-engine` from npm, link the app to this clone from the app's folder (the BackOps apps still use `workspace:*`, so this applies to them once they move to the npm package), as the README's [Trying an unreleased change in an app](README.md#trying-an-unreleased-change-in-an-app) section shows:
+
+```sh
+cd apps/backoffice-frontend
+pnpm link ../../../design-engine
+```
+
+With pnpm 10, `pnpm link <dir>` writes a `link:` override into the workspace root's `pnpm-workspace.yaml`, a `link:` dependency into the root `package.json`, and both into `pnpm-lock.yaml`. **Never commit them.** The `link:` path exists only on one machine.
+
+`pnpm unlink` doesn't undo it on pnpm 10 (it prints `Nothing to unlink`). In the workspace root, restore the three files and reinstall:
+
+```sh
+git checkout -- pnpm-workspace.yaml package.json pnpm-lock.yaml
+pnpm install
+```
+
+Before committing in that workspace, check that none of the three files mentions `link:`.

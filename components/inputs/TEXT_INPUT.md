@@ -85,7 +85,7 @@ When there is no visible label, such as a search box in a toolbar, pass `aria-la
 
 ## Disabled
 
-`disabled` applies the disabled styles and blocks input. Disable fields while a form loads. Fields don't get separate loading or error colors (see the note in `src/components/index.tsx`).
+`disabled` applies the disabled styles and blocks input. Disable fields while a form loads. Fields don't get separate loading or error colors: a form disables its fields while it loads, and an error shows as a message under the field.
 
 ```tsx
 <TextInput label="Customer name" disabled={isSaving()} />

@@ -2,7 +2,7 @@ Session Date: 20 Nov 2026
 
 # Design Engine Audit: Requirements Clarification Summary
 
-> Moved from backops-solidjs with the package (backops-solidjs#129). Issue numbers and paths below refer to backops-solidjs at that time.
+> Moved from backops-solidjs with the package (backops-solidjs#129). Issue numbers and paths below refer to backops-solidjs at that time. Fanny Pack UI (`packages/fanny-pack-ui`, the `fanny-pack` CLI) is the old name of the Design Engine Components, which the `dsngn` CLI now copies.
 
 GitHub issue: [#59](https://github.com/SamuelEarl/backops-solidjs/issues/59). Source feature request: [FEATURE_REQUEST.md](./FEATURE_REQUEST.md).
 

@@ -91,7 +91,7 @@ Don't use a placeholder for this. A placeholder disappears once the user types, 
 
 `error` shows a message under the control and marks the control as invalid. `FieldWrapper` doesn't validate anything. Your form code or form validator decides whether the field is valid and passes the message for that field to `error`. While `error` has a value, `FieldWrapper`:
 
-1. Renders a `<p>` with the message under the description, in the normal text color. Fields don't get separate error colors (see the note in `src/components/index.tsx`).
+1. Renders a `<p>` with the message under the description, in the normal text color. Fields don't get separate error colors: the message under the field shows the error.
 2. Puts the `<p>`'s id in the control's `aria-describedby`, so a screen reader reads the message with the field.
 3. Sets `aria-invalid="true"` on the control, so a screen reader says the field is invalid.
 

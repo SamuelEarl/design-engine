@@ -1,10 +1,20 @@
 # Design Engine
 
-A hand-rolled atomic Design Engine that replaces Panda CSS. It generates class names from style objects, and the build writes the matching CSS rules into `css/generated.css`.
+An atomic CSS engine: you write style objects in TypeScript, and the build writes one stylesheet. `css()` generates class names from the style objects, and the Vite plugin writes the matching CSS rules into `css/generated.css`.
+
+## What's in the package
+
+`@thega/design-engine` holds three things:
+
+- **The engine and the Vite plugin** (`@thega/design-engine` and `@thega/design-engine/vite`). They are framework-neutral: they read style objects and write CSS, and work in any Vite app, with or without a UI framework. The package has no Solid dependency.
+- **The templates**, which `dsngn copy templates` copies into the app: its theme, base styles, CSS entry file (`css/main.css`) and local barrel (`index.ts`).
+- **The Design Engine Components**, which `dsngn copy <component>` copies into the app. They are **Solid 2** components. Copy them only into a Solid app. See [Design Engine Components](docs/DESIGN_ENGINE_COMPONENTS.md).
 
 ## Getting started
 
 ### Install
+
+Install the package first:
 
 ```sh
 pnpm add @thega/design-engine
@@ -12,7 +22,9 @@ pnpm add @thega/design-engine
 
 With npm: `npm install @thega/design-engine`.
 
-The package needs `vite` and `typescript` in the app. An app in the same pnpm workspace can depend on it with `"@thega/design-engine": "workspace:*"` instead, so edits to the engine show up without publishing.
+The package needs `vite` and `typescript` in the app.
+
+**Install first, then run `dsngn`.** Once the package is installed, `pnpm exec dsngn` (or `npx dsngn` with npm) runs the `dsngn` that comes with it. In an app without the package, `npx dsngn` downloads and runs whatever npm package is named `dsngn`, which isn't this one.
 
 ### Copy the templates with `dsngn copy templates`
 
@@ -22,7 +34,7 @@ Run this in the app root, next to `vite.config.ts`:
 pnpm exec dsngn copy templates
 ```
 
-With npm: `npx dsngn copy templates`. Install the package first, as above: `pnpm exec` and `npx` then run the package's own `dsngn`. Without the package, `npx` would download and run whatever npm package is named `dsngn`.
+With npm: `npx dsngn copy templates`.
 
 `copy templates` copies the templates into the app's Design Engine folder (`src/design-engine` unless `design-engine.config.ts` names another one):
 
@@ -32,11 +44,9 @@ With npm: `npx dsngn copy templates`. Install the package first, as above: `pnpm
 
 It writes `design-engine.config.ts` only when the app doesn't have one, and then prints the next steps.
 
-The copies belong to the app, the same way shadcn components do: edit them freely. The package never rewrites them. `copy templates` keeps every template file the app already has, copies the missing ones and lists the files it kept. To replace them all with the current templates, run `dsngn copy templates --force`. `--force` never overwrites `design-engine.config.ts`.
+The copies belong to the app, the same way shadcn components do: edit them freely. The package never rewrites them. `copy templates` keeps every template file the app already has, copies the missing ones and lists the files it kept. To replace them all with the current templates, run `pnpm exec dsngn copy templates --force`. `--force` never overwrites `design-engine.config.ts`.
 
-The grammar is `dsngn <verb> <target...> [--force]`, with the verbs `copy` and `diff`. A target is `templates`, `components` (every Design Engine Component) or a component name, such as `buttons`. You can mix targets, and they run in the order given. See [Design Engine Components](docs/DESIGN_ENGINE_COMPONENTS.md#commands) for the component targets. `--force` only works with `copy`. With no arguments, an unknown verb or target, or no target, `dsngn` prints its usage and exits with code 1. `dsngn --help` prints the usage.
-
-In this repo the `dsngn` command (`bin/dsngn.js`) runs the TypeScript source through `tsx`, so it needs no build. The published package runs the compiled `dist/cli.js` instead.
+[The `dsngn` CLI](#the-dsngn-cli) covers every command.
 
 ### Register the Vite plugin
 
@@ -71,6 +81,121 @@ pnpm exec dsngn diff templates
 With npm: `npx dsngn diff templates`.
 
 It prints a unified diff for each template file that differs from the app's copy. Lines starting with `-` are in the app's copy, and lines starting with `+` are in the template. It also lists any template file the app doesn't have, and ignores files that only the app has, such as `css/generated.css`. Merge the changes you want by hand. `diff` never writes anything, so it can't be combined with `--force`.
+
+## The `dsngn` CLI
+
+`dsngn` copies the master copy of the templates and the Design Engine Components into the app, and shows how the app's copies differ from the master copy. Run it in the app root, next to `vite.config.ts`, after [installing the package](#install). With npm, use `npx dsngn` in place of `pnpm exec dsngn`.
+
+The grammar is:
+
+```sh
+pnpm exec dsngn <copy | diff> <target...> [--force]
+```
+
+- `copy` copies each target's master copy into the app. It keeps every file the app already has, and lists the files it kept.
+- `diff` prints how the app's copies differ from the master copy, as a unified diff per file. Lines starting with `-` are in the app's copy, and lines starting with `+` are in the master copy. It never writes anything.
+
+A target is one of:
+
+- `templates`: `index.ts`, `css/` and `styles/` in the app's Design Engine folder.
+- `components`: every Design Engine Component, plus the shared files such as `types.ts`.
+- a component name, such as `buttons` or `links`: a folder name in `components/`, as `registry.json` lists it. An unknown name makes `dsngn` print the list.
+
+`pnpm exec dsngn --help` prints the usage. With no arguments, an unknown verb, an unknown option or no target, `dsngn` prints the usage and exits with code 1.
+
+### Copy
+
+```sh
+pnpm exec dsngn copy templates             # the templates, and design-engine.config.ts if it's missing
+pnpm exec dsngn copy buttons               # one component
+pnpm exec dsngn copy buttons links tables  # several components
+pnpm exec dsngn copy components            # every component and every shared file
+```
+
+- `copy <component...>` also copies the components it depends on and the shared files it needs. `copy links` copies `links/`, `buttons/` (`ButtonLink` uses the button styles) and `types.ts`.
+- It re-exports each copied component from the app's `src/components/index.tsx`, so pages can import it from `@/components`.
+- The components import their styles from the app's Design Engine folder, so copying a component in an app that has neither `design-engine.config.ts` nor `src/design-engine/` copies nothing and exits with code 1. Run `pnpm exec dsngn copy templates` first.
+
+### `--force`: what it overwrites
+
+`copy` never overwrites a file the app has unless you pass `--force`, and `--force` overwrites only what you named:
+
+| Command | Overwrites | Keeps |
+| --- | --- | --- |
+| `copy templates --force` | every template file | `design-engine.config.ts` |
+| `copy links --force` | the named components' own files (`links/`) | the components they depend on (`buttons/`) and the shared files (`types.ts`) |
+| `copy components --force` | every component and every shared file | nothing |
+
+To refresh a component a named one depends on, name it too: `pnpm exec dsngn copy buttons links --force`. `copy components --force` is the only command that overwrites the shared files, which other components may depend on.
+
+### Diff
+
+```sh
+pnpm exec dsngn diff templates       # the app's templates
+pnpm exec dsngn diff buttons links   # the named components' own files and their shared files
+pnpm exec dsngn diff components      # every component the app has, and every shared file it has
+```
+
+- `diff <component>` doesn't compare the components it depends on: name them too, or use `diff components`. Naming a component the app doesn't have prints an error and exits with code 1. The other components are still compared.
+- `diff components` skips the components the app doesn't have, and never compares the templates.
+- A master file the app doesn't have is listed as `Missing:`. Files only the app has are ignored.
+- `diff` exits with code 0 even when the copies differ. The diff goes to stdout and errors to stderr, so `pnpm exec dsngn diff components > changes.diff` saves just the changes.
+- `diff` has no `--force`: `diff ... --force` exits with code 1.
+
+### Mixed targets
+
+One command can mix targets. They run in the order given. Component names next to each other run together, so `copy buttons links` lists each file once, and a target named twice runs once:
+
+```sh
+pnpm exec dsngn copy templates buttons links  # set up a new app in one step
+pnpm exec dsngn diff templates components     # everything the app copied
+```
+
+`dsngn` checks every target before running any. An unknown name, such as `button`, makes it exit with code 1 before it copies or compares anything, and the message lists the component names. The exit code is 1 if any target fails.
+
+### Missing npm packages
+
+The copied components import npm packages, such as `solid-js`, `@solidjs/web` and `solid-icons`. After copying, `copy` checks that the app's `package.json` lists each of them in `dependencies`, `devDependencies`, `peerDependencies` or `optionalDependencies`. In a pnpm workspace, the workspace root's `package.json` counts too. It warns about every package that neither lists, with the components that import it and the command that installs it:
+
+```
+Warning: the copied components import npm packages that the app's package.json doesn't list:
+  solid-icons, imported by tables
+Run `pnpm add solid-icons` in the app to install them.
+```
+
+In a workspace, the first line reads "Warning: the copied components import npm packages that neither the app's package.json nor the workspace root's lists:".
+
+It only warns: the files are copied anyway, and the exit code stays 0. `copy templates` doesn't check. See [Design Engine Components](docs/DESIGN_ENGINE_COMPONENTS.md#commands) for more on the component commands.
+
+## Trying an unreleased change in an app
+
+To try a change to this repo in an app before it's published, link the app to your clone. This is for an app that installs `@thega/design-engine` from npm. The BackOps apps still use `workspace:*` and the workspace's own copy of the package today, so this applies to them once they move to the npm package. Run `pnpm install` in this repo first, so the clone has its dev dependencies: a linked package runs from its TypeScript source, and its `dsngn` runs through `tsx`.
+
+In the app's folder, run `pnpm link` with the path to your clone, relative to the app. In BackOps, with `design-engine` cloned next to `backops-solidjs`:
+
+```sh
+cd apps/backoffice-frontend
+pnpm link ../../../design-engine
+```
+
+The app now uses your clone: edits to the engine show up without publishing, and `pnpm exec dsngn` runs your clone's CLI. The clone's `package.json` points `@thega/design-engine/vite` at `src/vite-plugin.ts`, not the built `dist/`, so the app must run Vite with `--configLoader runner` (as `vite --configLoader runner`) for `vite.config.ts` to load the plugin's TypeScript source. The BackOps apps' scripts already pass it.
+
+> **Never commit the link.** With pnpm 10, `pnpm link <dir>` changes three files at the workspace root:
+>
+> - `pnpm-workspace.yaml` gets an `overrides` entry such as `'@thega/design-engine': link:../design-engine`;
+> - `package.json` gets a `link:` dependency on the clone;
+> - `pnpm-lock.yaml` records both.
+>
+> The `link:` path exists only on your machine, so a commit with it breaks every other clone and CI.
+
+When you're done, undo the link before committing. With pnpm 10 (tested on 10.11), `pnpm unlink` doesn't undo `pnpm link <dir>`: it prints `Nothing to unlink` and leaves the three files changed. Restore them instead, in the workspace root:
+
+```sh
+git checkout -- pnpm-workspace.yaml package.json pnpm-lock.yaml
+pnpm install
+```
+
+If those files have other changes you want to keep, remove just the `link:` lines by hand, then run `pnpm install`. Check `git status` before committing: none of the three files should still mention `link:`.
 
 ## Core Principles
 

@@ -1,6 +1,6 @@
 # Design Engine Audit
 
-> Moved from backops-solidjs with the package (backops-solidjs#129). Issue numbers and paths below refer to backops-solidjs at that time.
+> Moved from backops-solidjs with the package (backops-solidjs#129). Issue numbers and paths below refer to backops-solidjs at that time. Fanny Pack UI (`packages/fanny-pack-ui`, the `fanny-pack` CLI) is the old name of the Design Engine Components, which the `dsngn` CLI now copies.
 
 GitHub issue: [#59](https://github.com/SamuelEarl/backops-solidjs/issues/59)
 

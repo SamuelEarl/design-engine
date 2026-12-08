@@ -24,7 +24,7 @@ const descriptionStyles = {
   fontSize: sizes[3.5],
 } satisfies StyleObject;
 
-// The normal text color, because field states don't get their own colors (see the note in components/index.tsx).
+// The normal text color: fields don't get separate error colors, because the message under the field shows the error.
 const errorStyles = {
   margin: "0",
   color: colors.textColor,

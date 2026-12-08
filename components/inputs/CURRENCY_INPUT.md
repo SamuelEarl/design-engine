@@ -94,7 +94,7 @@ When there is no visible label, such as a price cell in a table, pass `aria-labe
 
 ## Sizes, width, and disabled
 
-`size` takes `"xs"`, `"sm"`, `"md"`, `"lg"`, or `"xl"` and defaults to `"md"`. `width` takes `"auto"`, `"100%"`, or `"fit-content"`. Without it, the input sets no width. `disabled` applies the disabled styles and blocks input. Disable fields while a form loads. Fields don't get separate loading or error colors (see the note in `src/components/index.tsx`).
+`size` takes `"xs"`, `"sm"`, `"md"`, `"lg"`, or `"xl"` and defaults to `"md"`. `width` takes `"auto"`, `"100%"`, or `"fit-content"`. Without it, the input sets no width. `disabled` applies the disabled styles and blocks input. Disable fields while a form loads. Fields don't get separate loading or error colors: a form disables its fields while it loads, and an error shows as a message under the field.
 
 ```tsx
 <CurrencyInput label="Price" size="sm" width="100%" disabled={isSaving()} value={price()} onValueChange={setPrice} />

@@ -1,6 +1,6 @@
 # Design Engine Audit: Findings
 
-> Moved from backops-solidjs with the package (backops-solidjs#129). Issue numbers and paths below refer to backops-solidjs at that time.
+> Moved from backops-solidjs with the package (backops-solidjs#129). Issue numbers and paths below refer to backops-solidjs at that time. Fanny Pack UI (`packages/fanny-pack-ui`, the `fanny-pack` CLI) is the old name of the Design Engine Components, which the `dsngn` CLI now copies.
 
 This file compares native CSS, StyleX, Panda CSS and the Design Engine, one feature per row. The PRD is #110. Each audit issue adds its own row group:
 
