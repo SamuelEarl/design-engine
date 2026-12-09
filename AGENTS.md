@@ -84,7 +84,7 @@ Before committing in that workspace, check that none of the three files mentions
 
 ### Issue tracker
 
-Issues and PRDs live in GitHub Issues on SamuelEarl/design-engine, tracked on the "Design Engine" project board (#14). See `docs/agents/issue-tracker.md`.
+Issues and PRDs live in GitHub Issues on SamuelEarl/design-engine, tracked on the "Design Engine" project board (#14). See `docs/agents/ISSUE_TRACKER.md`.
 
 ### Labels
 
@@ -92,4 +92,4 @@ Labels and column mappings are in `docs/agents/KANBAN_BOARD.md`. Status labels (
 
 ### Domain docs
 
-Single-context: one `CONTEXT.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+Single-context: one `CONTEXT.md` and `docs/adr/` at the repo root. See `docs/agents/DOMAIN.md`.
