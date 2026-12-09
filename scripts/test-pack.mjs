@@ -158,6 +158,8 @@ try {
   checkHas(filesUnder("templates").filter((path) => !isGeneratedCSS(path)), "the tarball has every template");
   checkHas(filesUnder("components").filter((path) => !isTestFile(path)), "the tarball has every master component file");
   checkHas(["registry.json"], "the tarball has registry.json");
+  // CHANGELOG.md holds the snippets an app pastes into its copy of the templates when they change.
+  checkHas(["LICENSE", "CHANGELOG.md"], "the tarball has the LICENSE and the CHANGELOG");
   checkHasNo(isGeneratedCSS, "the tarball has no generated.css");
   checkHasNo(isTestFile, "the tarball has no test files");
 
@@ -175,6 +177,7 @@ try {
     JSON.stringify(packedManifest.bin) === JSON.stringify({ dsngn: "./dist/cli.js" }),
     "the packed bin is dsngn, pointing at the built CLI",
   );
+  check(!("private" in packedManifest), "the packed package.json isn't private");
 
   for (const [path, lines] of Object.entries(appFiles)) {
     mkdirSync(dirname(join(appDir, path)), { recursive: true });

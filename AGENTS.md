@@ -13,8 +13,12 @@ This repo is `@thega/design-engine`: an atomic CSS engine, its Vite plugin, the 
 - `components/`: the master copy of the Design Engine Components, one folder per component, plus shared files (`types.ts`, `utils.ts`). Each folder has its docs (such as `BUTTONS.md`) and its tests. These are **Solid 2** components.
 - `registry.json`: what `dsngn copy` and `dsngn diff` copy and compare for each component: its files, the components it needs, the npm packages it imports and its shared files. `test/registry.test.ts` checks it against `components/`.
 - `playground/`: `@thega/design-engine-playground`, a private workspace package. It shows every component on one page, using the master `components/` and `templates/` in place through its `@/components` and `@/design-engine` aliases. It brings Solid as its own dev dependency, so Solid never becomes a dependency of the published package.
-- `test/`: package-level tests (`package.test.ts`, `registry.test.ts`) and `test/app`, a fixture app for the Vite plugin tests.
+- `test/`: package-level tests (`package.test.ts`, `registry.test.ts`, `dsngn-placeholder.test.ts`) and `test/app`, a fixture app for the Vite plugin tests.
 - `scripts/test-pack.mjs`: the `test:pack` script.
+- `.changeset/`: the Changesets config and the changesets waiting for the next release. `CHANGELOG.md` is what Changesets writes from them.
+- `.github/workflows/`: `ci.yml` runs every check on pull requests and on pushes to `main` and `dev`; `release.yml` opens the Version Packages PR and publishes to npm through trusted publishing.
+- `placeholder/dsngn/`: the `dsngn` placeholder package on npm. It is outside the workspace and published by hand, never by the release workflow.
+- `CONTRIBUTING.md`: changesets, the release flow and the one-time npm setup. `LICENSE`: MIT.
 - `docs/`: the components doc, the ADRs (`docs/adr/`) and the feature requests. The audit and feature-request records moved here from backops-solidjs, and their paths and issue numbers refer to backops-solidjs. Don't rewrite them.
 
 ## Words
@@ -58,6 +62,10 @@ Run single test files while working, and every suite above once at the end. When
 - When a component gains a file, imports another component or a shared file, or imports a new npm package, update `registry.json`.
 - `templates` and `components` are reserved target names: no component folder may use either.
 - `dsngn` error messages start with `dsngn:`, say what went wrong and give the exact `pnpm exec dsngn ...` command to run next.
+- A change to what npm users get (`src/`, `templates/`, `components/`, `registry.json`, or `package.json`'s `exports`, `bin`, `files` or dependencies) needs a changeset: `pnpm changeset`. While the version is 0.x, a breaking change is a minor bump and its entry starts with **Breaking:**; anything else is a patch. See [CONTRIBUTING.md](CONTRIBUTING.md#changesets).
+- A changeset for a change to `templates/` or `components/` gives the snippet an app pastes into its copy, and the `pnpm exec dsngn diff ...` command that shows the difference. An app owns its copy, so the changelog is the only way it learns of the change.
+- The root package is published and must never be private; the playground must stay private. `test/package.test.ts` guards both, and the release workflow's shape.
+- Never add an npm token to the release workflow: it publishes through trusted publishing, and only its publish job has `id-token: write`.
 - The `pnpm-workspace.yaml` entry `minimumReleaseAgeExclude` for `solid-js` and `@solidjs/*` stays until Solid 2.0 is stable.
 
 ## Trying a change in an app: never commit the `link:` override

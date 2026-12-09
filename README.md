@@ -24,7 +24,7 @@ With npm: `npm install @thega/design-engine`.
 
 The package needs `vite` and `typescript` in the app.
 
-**Install first, then run `dsngn`.** Once the package is installed, `pnpm exec dsngn` (or `npx dsngn` with npm) runs the `dsngn` that comes with it. In an app without the package, `npx dsngn` downloads and runs whatever npm package is named `dsngn`, which isn't this one.
+**Install first, then run `dsngn`.** Once the package is installed, `pnpm exec dsngn` (or `npx dsngn` with npm) runs the `dsngn` that comes with it. In an app without the package, `npx dsngn` downloads the npm package named `dsngn`, a placeholder that only prints how to install `@thega/design-engine`.
 
 ### Copy the templates with `dsngn copy templates`
 
@@ -294,6 +294,15 @@ export default defineConfig({ designEngineDirectory: "src/design-engine" });
 - `dsngn.ts` is the `dsngn` CLI. `copy templates` copies `templates/` into the app's Design Engine folder, and `diff templates` prints how the app's copies differ from it. `copy`/`diff` with `components` or a component name do the same for the components in `components/`, as `registry.json` lists them. It reads the config with the plugin's own loader. `cli.ts` runs it with the process's arguments. The published `bin` is `dist/cli.js`, and in the workspace `bin/dsngn.js` runs `cli.ts` through `tsx`
 - `templates/` holds the files `dsngn copy templates` copies into an app: `index.ts`, `css/` and `styles/`
 - `index.ts` is the browser entry point (`@thega/design-engine`). It exports what an app's barrel and theme files import. The Vite plugin is exported from `@thega/design-engine/vite`
+
+The repo's other files:
+
+- `CHANGELOG.md` lists every release. When a template or component changes, its entry has the snippet an app pastes into its copy. The published package includes it
+- `LICENSE` is the MIT license
+- `CONTRIBUTING.md` explains how to work on the package, add a changeset and release
+- `.changeset/` holds the Changesets config and the changesets waiting for the next release
+- `.github/workflows/ci.yml` checks every pull request and every push to `main` and `dev`, and `.github/workflows/release.yml` opens the Version Packages PR and publishes to npm
+- `placeholder/dsngn/` is the `dsngn` package on npm, which only tells whoever runs it to install `@thega/design-engine`. It is published by hand, outside the workspace and the release workflow
 
 ## How css() works
 
@@ -610,7 +619,7 @@ The scanner doesn't follow other imports or calls to helper functions. The build
 - A style imported from a file that isn't a style module. Move it to a `.styles.ts` file. See [Style modules](#style-modules).
 - A computed key, such as `[prop]: "red"`. Write the key out. See [Fix B uses a lookup object](#fix-b-uses-a-lookup-object).
 
-Each error names the file, line, column, and expression, says how to fix it, and links to the section of this README that explains the fix. The links go to the package's [npm page](https://www.npmjs.com/package/@thega/design-engine), which doesn't exist until the package is published ([#18](https://github.com/SamuelEarl/design-engine/issues/18)), so each error also names the section in plain text:
+Each error names the file, line, column, and expression, says how to fix it, and links to the section of this README that explains the fix. The links go to the package's [npm page](https://www.npmjs.com/package/@thega/design-engine). Each error also names the section in plain text, so it still makes sense where the link can't be opened:
 
 ```
 design-engine: can't resolve a style value at build time

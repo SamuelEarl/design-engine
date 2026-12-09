@@ -1,0 +1,23 @@
+{
+  "name": "dsngn",
+  "version": "0.0.1",
+  "description": "Placeholder: the dsngn CLI comes with @thega/design-engine. Install that package, then run dsngn.",
+  "keywords": [
+    "design-engine",
+    "dsngn"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SamuelEarl/design-engine.git",
+    "directory": "placeholder/dsngn"
+  },
+  "homepage": "https://www.npmjs.com/package/@thega/design-engine",
+  "type": "module",
+  "bin": {
+    "dsngn": "./index.js"
+  },
+  "files": [
+    "index.js"
+  ]
+}

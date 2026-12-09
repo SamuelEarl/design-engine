@@ -1,0 +1,57 @@
+# Checks every pull request and every push to main and dev: the root package (engine, Vite plugin, dsngn CLI and
+# the publish guards in test/package.test.ts), the playground and the components, and the package the way npm users
+# get it (test:pack).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - dev
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Installs the pnpm version in package.json's packageManager field.
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck the package
+        run: pnpm typecheck
+
+      - name: Test the package
+        run: pnpm test:unit
+
+      - name: Typecheck the playground and components
+        run: pnpm --filter ./playground typecheck
+
+      - name: Test the playground and components
+        run: pnpm --filter ./playground test:unit
+
+      # Packs the .tgz (prepack builds dist/), checks its contents, installs it into an app outside the workspace,
+      # builds that app and runs the dsngn commands from the installed bin.
+      - name: Test the packed package
+        run: pnpm test:pack

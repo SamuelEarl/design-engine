@@ -1,6 +1,9 @@
 # The repo root is the published package, @thega/design-engine. The playground is a private workspace package. It
 # brings Solid as its own dev dependency, so Solid never enters the published package's dependencies.
+# "." lists the root too. pnpm always includes it, but Changesets only versions and publishes the packages these globs
+# match, so without "." it would never see @thega/design-engine.
 packages:
+  - "."
   - playground
 
 # The default catalog pins dependency versions once. Packages reference these with `"<name>": "catalog:"`.

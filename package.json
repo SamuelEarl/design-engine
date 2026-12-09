@@ -1,9 +1,26 @@
 {
   "name": "@thega/design-engine",
-  "version": "0.0.0",
-  "private": true,
-  "packageManager": "pnpm@10.11.0",
+  "version": "0.1.0",
+  "packageManager": "pnpm@10.34.9",
   "description": "An atomic CSS engine: style objects in TypeScript, one generated stylesheet at build time.",
+  "keywords": [
+    "css",
+    "atomic-css",
+    "css-in-js",
+    "design-system",
+    "vite",
+    "vite-plugin",
+    "solid"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SamuelEarl/design-engine.git"
+  },
+  "homepage": "https://github.com/SamuelEarl/design-engine#readme",
+  "bugs": {
+    "url": "https://github.com/SamuelEarl/design-engine/issues"
+  },
   "type": "module",
   "engines": {
     "node": ">=20.12"
@@ -44,15 +61,17 @@
     "components",
     "!components/**/*.test.*",
     "!components/**/*.test-d.*",
-    "registry.json"
+    "registry.json",
+    "CHANGELOG.md"
   ],
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json && cp src/virtual-module.d.ts dist/",
     "prepack": "pnpm build",
     "typecheck": "tsc --noEmit",
     "test:unit": "vitest run",
-    "__TEST_PACK_COMMENT__": "`pack` is `pnpm pack`, not short for `packages`. `test:pack` packs this package into the .tgz that npm would get, checks that the tarball holds the build output, templates, components and registry.json but no generated.css or test files, installs it into a temporary app outside the workspace, runs a client and an SSR build there, and runs the five dsngn commands from the installed bin. That catches bugs the unit tests can't, because in the workspace the package is linked as source instead of installed.",
-    "test:pack": "node scripts/test-pack.mjs"
+    "__TEST_PACK_COMMENT__": "`pack` is `pnpm pack`, not short for `packages`. `test:pack` packs this package into the .tgz that npm would get, checks that the tarball holds the build output, templates, components, registry.json, LICENSE and CHANGELOG.md but no generated.css or test files, and that its package.json isn't private, installs it into a temporary app outside the workspace, runs a client and an SSR build there, and runs the five dsngn commands from the installed bin. That catches bugs the unit tests can't, because in the workspace the package is linked as source instead of installed.",
+    "test:pack": "node scripts/test-pack.mjs",
+    "changeset": "changeset"
   },
   "dependencies": {
     "css-tree": "catalog:",
@@ -64,6 +83,7 @@
     "vite": "catalog:"
   },
   "devDependencies": {
+    "@changesets/cli": "^3.1.0",
     "@types/css-tree": "catalog:",
     "@types/node": "^22",
     "jsdom": "catalog:",
