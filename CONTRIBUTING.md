@@ -2,6 +2,22 @@
 
 This repo is `@thega/design-engine`. The repo root is the published package. [README.md](README.md) explains how an app uses it, and [AGENTS.md](AGENTS.md) describes the layout, the commands and the rules for changing it.
 
+## Release checklist
+
+**With each change** to what npm users get (`src/`, `templates/`, `components/`, `registry.json`, or `package.json`'s `exports`, `bin`, `files` or dependencies):
+
+- [ ] Run `pnpm changeset` and commit the file it writes with the change. See [Changesets](#changesets).
+
+**To release:**
+
+1. [ ] Merge `dev` into `main` and push: `git switch main && git merge --ff-only dev && git push`. If `--ff-only` stops, `main` has a commit `dev` lacks: merge `main` into `dev` first.
+2. [ ] Wait for the release workflow to open the **Version Packages** pull request (branch `changeset-release/main`). Check its version bump and `CHANGELOG.md` entry.
+3. [ ] Merge it: on GitHub, or `git switch main && git pull && git merge origin/changeset-release/main && git push`. That push publishes the new version to npm.
+4. [ ] Check the Release run passed (`gh run watch`) and the version is on npm (`npm view @thega/design-engine version`).
+5. [ ] Merge `main` back into `dev`: `git switch dev && git merge main && git push`.
+
+[Releases](#releases) explains each step.
+
 ## Setup
 
 pnpm is the package manager, at the version in `package.json`'s `packageManager` field (`corepack enable` installs it). Use Node 22.11 or later: `@changesets/cli` needs it, so `pnpm changeset` won't run on Node 20. Node 24 matches CI.

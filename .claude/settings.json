@@ -13,6 +13,20 @@
     "mode": "replace",
     "verbs": ["Working"]
   },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/release-reminder.mjs\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
   "theme": "dark-daltonized",
   "tui": "default"
 }
