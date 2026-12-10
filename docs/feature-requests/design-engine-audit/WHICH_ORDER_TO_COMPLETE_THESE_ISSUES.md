@@ -1,9 +1,9 @@
 # Which order should I complete the design-engine-audit and the design-engine-repo issues?
 
-> Moved from backops-solidjs with the package (backops-solidjs#129). Issue numbers and paths below refer to backops-solidjs at that time.
+> Moved from backops with the package (backops#129). Issue numbers and paths below refer to backops at that time.
 
 1. Complete issues #30 to #37.
-2. Move Design Engine to its own repo (issues backops-solidjs#66 and #18).
+2. Move Design Engine to its own repo (issues backops#66 and #18).
 3. The error links issue(s) and the follow-up "add" issues. I think the "add" issues will be all the issues after #37.
 
 ---

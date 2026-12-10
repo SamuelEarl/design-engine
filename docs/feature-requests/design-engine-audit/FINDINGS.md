@@ -1,6 +1,6 @@
 # Design Engine Audit: Findings
 
-> Moved from backops-solidjs with the package (backops-solidjs#129). Issue numbers and paths below refer to backops-solidjs at that time. Fanny Pack UI (`packages/fanny-pack-ui`, the `fanny-pack` CLI) is the old name of the Design Engine Components, which the `dsngn` CLI now copies.
+> Moved from backops with the package (backops#129). Issue numbers and paths below refer to backops at that time. Fanny Pack UI (`packages/fanny-pack-ui`, the `fanny-pack` CLI) is the old name of the Design Engine Components, which the `dsngn` CLI now copies.
 
 This file compares native CSS, StyleX, Panda CSS and the Design Engine, one feature per row. The PRD is #29. Each audit issue adds its own row group:
 
@@ -1432,7 +1432,7 @@ The order list (`mappings.ts:5-12`) has six entries, so most pseudo-states sort 
 
 ## Values, theme and API
 
-Written by #32 (1c). These rows cover values (custom properties, fallbacks, `!important`), theme variables, and two API questions with their own issues: recipes (backops-solidjs#20) and dynamic values (backops-solidjs#24). The last row covers the gaps listed in the Design Engine TODOS, mainly how class names come from values.
+Written by #32 (1c). These rows cover values (custom properties, fallbacks, `!important`), theme variables, and two API questions with their own issues: recipes (backops#20) and dynamic values (backops#24). The last row covers the gaps listed in the Design Engine TODOS, mainly how class names come from values.
 
 ### Scratchpad builds (#32)
 
@@ -1465,8 +1465,8 @@ So today:
 | Value fallbacks (arrays) | n/a ⁴ | `stylex.firstThatWorks()` | `firstThatWorks()`; arrays mean breakpoints | Throws | Changed: add (own issue) as `firstThatWorks()`, preferred value first; one class with both declarations; plain arrays stay an error | Fits |
 | `!important` | n/a ⁴ | Lint rule rejects it by default | `'red !important'` or `'red!'` | Rejected by the validator | Approved: skip; add the reason to the error message | Fits with a caveat ⚠️ reverses layer order |
 | `defineVars` / `createTheme` | Widely (custom properties), Widely (`light-dark()`) ⁵ | `defineVars`, `createTheme`, `types.*` | `semanticTokens`, `themes`, `globalVars` | Color tokens as variables, light and dark modes | Skip a new API; keep `colorModes` | ⚠️ doesn't fit (theme-level, not a class) |
-| Recipes (backops-solidjs#20) | n/a | No API; the "Variants" lookup pattern | `cva`, `sva`, config recipes | Lookup objects + `css()` merge (Fix B) | Approved: skip; re-scope backops-solidjs#20 as a docs issue | Fits |
-| Dynamic values (backops-solidjs#24) | Widely (custom properties) | Function styles set a variable at runtime | Not supported; `staticCss` or `token()` + `style` | Build error + Fix A / Fix B | Skip; close backops-solidjs#24 | Fits |
+| Recipes (backops#20) | n/a | No API; the "Variants" lookup pattern | `cva`, `sva`, config recipes | Lookup objects + `css()` merge (Fix B) | Approved: skip; re-scope backops#20 as a docs issue | Fits |
+| Dynamic values (backops#24) | Widely (custom properties) | Function styles set a variable at runtime | Not supported; `staticCss` or `token()` + `style` | Build error + Fix A / Fix B | Skip; close backops#24 | Fits |
 | Class names from values (README and TODOS gaps) | Widely (`box-shadow`) | Not in the docs | Value in the class name | Exact token match, whitespace collapsed | Changed: a lossless class-name encoding, part of #37; skip `boxShadow` reordering | Fits |
 
 ⁴ No Baseline banner on MDN: `!important`'s page has an empty `baseline` field, and repeated declarations (the native fallback) have no page of their own. Both are part of CSS 1 and work in every browser.
@@ -1793,7 +1793,7 @@ themes: {
 
 **Atomic fit:** ⚠️ doesn't fit. Theme variables are declared on `:root` or a theme selector, not on an atomic class.
 
-### Recipes (backops-solidjs#20)
+### Recipes (backops#20)
 
 **Native CSS**
 
@@ -1861,17 +1861,17 @@ const button = cva({
 **Proposed verdict: skip.**
 
 - The lookup pattern already gives typed variants (`keyof typeof btnVariantStyles`), default values in the component, compound variants, and full scanner coverage. StyleX, which the engine follows for merging, made the same choice.
-- A `cva()` API would add a second way to write the same thing, and its `variants` object would pull styles like `buttonSizes` out of the shared `elementStyles`, which the maintainer wants to keep (backops-solidjs#20).
+- A `cva()` API would add a second way to write the same thing, and its `variants` object would pull styles like `buttonSizes` out of the shared `elementStyles`, which the maintainer wants to keep (backops#20).
 - What `cva` adds is mostly bookkeeping: `defaultVariants` and a generated props type. Both are one line each with lookup objects.
-- If backops-solidjs#20 stays open, it could become a README section, "Variants", that documents the lookup pattern with `Button` as the example.
+- If backops#20 stays open, it could become a README section, "Variants", that documents the lookup pattern with `Button` as the example.
 
-**Decision (ADR 0005, section 12, row 21):** approved: skip. The findings go in a comment on backops-solidjs#20, and backops-solidjs#20 is re-scoped as a docs issue for that README "Variants" section.
+**Decision (ADR 0005, section 12, row 21):** approved: skip. The findings go in a comment on backops#20, and backops#20 is re-scoped as a docs issue for that README "Variants" section.
 
 **API sketch and sort position:** none (not an add).
 
 **Atomic fit:** fits. A variant is a group of atomic styles, and each one is still a one-property class.
 
-### Dynamic values (backops-solidjs#24)
+### Dynamic values (backops#24)
 
 **Native CSS**
 
@@ -1929,9 +1929,9 @@ Runtime values don't work, and the `no-dynamic-styling` lint rule flags them. Th
 - In `pnpm dev`, a class with no rule makes `css()` throw, and the message ends with `See "Dynamic values" in the @thega/design-engine README.` (`packages/design-engine/src/css.ts:85-90`).
 - The README explains why there is no `staticCss` list ("Dynamic values > Why there's no staticCss list").
 
-**Proposed verdict: skip, and close backops-solidjs#24.**
+**Proposed verdict: skip, and close backops#24.**
 
-backops-solidjs#24 asks whether the error and the docs are enough. They are:
+backops#24 asks whether the error and the docs are enough. They are:
 
 - The build error says what is wrong, where, and both fixes. The dev check points to the right README section.
 - Fix A is one class plus one `style` entry. StyleX's helper saves writing the variable name twice, and nothing else.
@@ -1951,7 +1951,7 @@ The Design Engine README lists no other value gaps. Its stated limits are design
 
 - `css()` takes only style objects, not a class string, because a class name doesn't say which property it sets (`packages/design-engine/README.md:179`). A design choice that the merge depends on.
 - `!important` isn't supported (`README.md:146`). See the `!important` row.
-- A value known only at runtime fails the build (README "Dynamic values"). See the Dynamic values (backops-solidjs#24) row.
+- A value known only at runtime fails the build (README "Dynamic values"). See the Dynamic values (backops#24) row.
 - A style can't read a raw color from `palette` or `colorModes` (`README.md:263`). A design choice, so that dark mode can change every class; see the `defineVars` / `createTheme` row.
 - A style object can't nest one pseudo-state inside another (`README.md:582`). Covered by `&` nesting (#37) in the Selectors and conditions group.
 - A style object declared in a `const` skips TypeScript's unknown-key check unless it uses `satisfies` (`README.md:647`). That belongs to 1d, the key-typing spike.

@@ -20,7 +20,7 @@ This repo is `@thega/design-engine`: an atomic CSS engine, its Vite plugin, the 
 - `placeholder/dsngn/`: the `dsngn` placeholder package on npm. It is outside the workspace and published by hand, never by the release workflow.
 - `CONTRIBUTING.md`: changesets, the release checklist, the release flow and the one-time npm setup. `LICENSE`: MIT.
 - `.claude/hooks/release-reminder.mjs`: a Claude Code hook (`.claude/settings.json`). After a Bash command closes an issue with `gh issue close`, as `/qa` does, it shows the release reminder.
-- `docs/`: the components doc, the ADRs (`docs/adr/`) and the feature requests. The audit and feature-request records moved here from backops-solidjs, and their paths and issue numbers refer to backops-solidjs. Don't rewrite them.
+- `docs/`: the components doc, the ADRs (`docs/adr/`) and the feature requests. The audit and feature-request records moved here from backops, and their paths and issue numbers refer to backops. Don't rewrite them.
 
 ## Words
 

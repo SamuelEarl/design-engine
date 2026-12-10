@@ -2,14 +2,14 @@ Session Date: 14 Oct 2026
 
 # Design Engine requirements clarification summary
 
-> Moved from backops-solidjs with the package (backops-solidjs#129). Issue numbers and paths below refer to backops-solidjs at that time.
+> Moved from backops with the package (backops#129). Issue numbers and paths below refer to backops at that time.
 
 Source: `docs/feature-requests/design-engine/FEATURE_REQUEST.md`
 Engine: `apps/admin/src/design-engine`
 
 *Superseded (19 Nov 2026) by reorganize-monorepo D15/D16/D18: the engine code is in `packages/design-engine/src`, and each app has its own copy of the templates (`index.ts`, `css/`, `styles/`) in `src/design-engine`, e.g. `apps/backoffice-frontend/src/design-engine`.*
 
-PRD: [#17](https://github.com/SamuelEarl/backops-solidjs/issues/17)
+PRD: [#17](https://github.com/SamuelEarl/backops/issues/17)
 
 This file covers four sessions:
 - **Session 1 (13 Oct 2026)** set the original scope: validation, standard property names, dark mode, and theme fonts. PRD #17 was written from it.
@@ -415,7 +415,7 @@ None blocking. Smaller points for the PRD or the implementation:
 
 ## References
 
-- PRD: https://github.com/SamuelEarl/backops-solidjs/issues/17
+- PRD: https://github.com/SamuelEarl/backops/issues/17
 - Open enhancements:
   - #18: save the theme choice on the User record (API and DB passes)
   - #20: variant recipes (a `cva()` equivalent)
@@ -524,7 +524,7 @@ The user asked for the session's explanation to go in the README. It uses `Butto
 
 ## References
 
-- PRD: https://github.com/SamuelEarl/backops-solidjs/issues/17
+- PRD: https://github.com/SamuelEarl/backops/issues/17
 - StyleX `styleResolution` setting: https://stylexjs.com/docs/api/configuration/babel-plugin/
 - StyleX `application-order.js`: https://github.com/facebook/stylex/blob/main/packages/%40stylexjs/babel-plugin/src/shared/preprocess-rules/application-order.js
 - StyleX `property-specificity.js`: https://github.com/facebook/stylex/blob/main/packages/%40stylexjs/babel-plugin/src/shared/preprocess-rules/property-specificity.js

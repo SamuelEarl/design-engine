@@ -1,6 +1,6 @@
 # Design Engine conditions, key typing, rule order and at-rule aliases
 
-> Was backops-solidjs ADR 0005 (moved with the package, backops-solidjs#129). Issue numbers and paths such as `packages/design-engine` below refer to backops-solidjs at that time.
+> Was backops ADR 0005 (moved with the package, backops#129). Issue numbers and paths such as `packages/design-engine` below refer to backops at that time.
 
 ## Status
 
@@ -390,8 +390,8 @@ Every proposed verdict in FINDINGS. "Covered by" means the issue that already bu
 | 18 | Values | Value fallbacks (arrays) | Skip; use a `@supports` alias | None | Changed: add, own issue, as a `firstThatWorks()` function (the name StyleX and Panda use). The preferred value comes first and each later argument is a fallback: `minHeight: firstThatWorks("100dvh", "100vh")` writes one class with both declarations, reversed into CSS order (`min-height: 100vh; min-height: 100dvh`). Theme tokens can hold the same call (`sizes.screenHeight`). A plain array stays an error, so `padding: [a, b]` can't silently become a fallback. The class keeps the call (`minHeight_[firstThatWorks(100dvh,_100vh)]`) so it can't collide with a comma value such as `fontFamily: "Inter, Arial"`. The issue adds a README section with examples of both (decided after the walkthrough; the first decision was an array in CSS order) |
 | 19 | Values | `!important` | Skip | None | Approved: skip; keep the validator error and add the reason to its message ("`css()` already makes the last argument win") |
 | 20 | Values | `defineVars` / `createTheme` | Skip a new API; keep `colorModes` | None | Approved: skip; keep `colorModes` (subtree themes and `@property` in global CSS) |
-| 21 | Values | Recipes (backops-solidjs#20) | Skip | Findings comment on backops-solidjs#20 | Approved: skip; comment the findings on backops-solidjs#20 and re-scope it as a docs issue for a README "Variants" section (lookup objects, `Button` as the example) |
-| 22 | Values | Dynamic values (backops-solidjs#24) | Skip; close backops-solidjs#24 | Close backops-solidjs#24 | Approved: skip; comment the findings on backops-solidjs#24 and close it |
+| 21 | Values | Recipes (backops#20) | Skip | Findings comment on backops#20 | Approved: skip; comment the findings on backops#20 and re-scope it as a docs issue for a README "Variants" section (lookup objects, `Button` as the example) |
+| 22 | Values | Dynamic values (backops#24) | Skip; close backops#24 | Close backops#24 | Approved: skip; comment the findings on backops#24 and close it |
 | 23 | Values | Class names from values | Skip `boxShadow` reordering; add a value collision check | **Own issue** (collision check) | Changed: a lossless class-name encoding instead of the collision check, part of #37. A space becomes `_`, a literal `\` becomes `\\` and a literal `_` becomes `\_` (Tailwind style); whitespace runs collapse except inside quoted strings, where a non-space whitespace character fails the build (section 8). Different values can't share a class. The duplicate-class check stays as a safety net, widened to the whole rule (section 8, PRD story 34); with this encoding it shouldn't fire. The token lookup collapses whitespace first, so a hand-written copy of a theme shadow gets the token name. No `boxShadow` reordering. The template comment is reworded (#18 comment) |
 
 The open questions from "Alias nesting notes" have these verdicts:
@@ -445,7 +445,7 @@ This ADR now records every decision, and its status is `accepted`. Steps 1–5 a
    - #40: aliases in base styles (Q4);
    - #41: narrowing the global reduced-motion rule, with `@reducedMotion` styles in the Design Engine Components (Q6);
    - #42: the `!important` error message reword (row 19; not blocked).
-4. **Existing issues** (done): the findings are commented on backops-solidjs#20, which is re-scoped as a README "Variants" docs issue (row 21), and on backops-solidjs#24, which is closed as not planned (row 22). The outdated class-name wording in #29 is rewritten to match section 8, and #33 and #36 have a "Superseded" note.
+4. **Existing issues** (done): the findings are commented on backops#20, which is re-scoped as a README "Variants" docs issue (row 21), and on backops#24, which is closed as not planned (row 22). The outdated class-name wording in #29 is rewritten to match section 8, and #33 and #36 have a "Superseded" note.
 5. **#18 comments** for each template change. The keyframes/animations reorder in the theme template is posted. The `@starting` alias and the `boxShadow` comment are posted by #37, and the reduced-motion rule by #41, when those issues change the templates (each lists it in its acceptance criteria).
 6. Remove the #36 links from #35's errors as their features are built (`validator.ts:93-94`, `builder.ts:142-143`). Listed in #37.
 

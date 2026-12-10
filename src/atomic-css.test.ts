@@ -269,7 +269,7 @@ describe("one class, one rule", () => {
     });
 
     expect(() => generateClashing([])).toThrow(
-      "design-engine: two different rules make the class \"color_red\": \".color_red{color:red}\" and \".color_red{color:rgb(255 0 0)}\". This is a bug in the class-name encoding. Please report it at https://github.com/SamuelEarl/backops-solidjs/issues",
+      "design-engine: two different rules make the class \"color_red\": \".color_red{color:red}\" and \".color_red{color:rgb(255 0 0)}\". This is a bug in the class-name encoding. Please report it at https://github.com/SamuelEarl/design-engine/issues",
     );
   });
 });

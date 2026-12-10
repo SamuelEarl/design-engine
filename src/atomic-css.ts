@@ -144,7 +144,7 @@ export function createAtomicCSS(
       // have one rule, so if two ever share one, the build fails instead of writing a stylesheet that picks one.
       if (seenText !== undefined) {
         throw new Error(
-          `design-engine: two different rules make the class "${rule.cls}": "${seenText}" and "${text}". This is a bug in the class-name encoding. Please report it at https://github.com/SamuelEarl/backops-solidjs/issues`,
+          `design-engine: two different rules make the class "${rule.cls}": "${seenText}" and "${text}". This is a bug in the class-name encoding. Please report it at https://github.com/SamuelEarl/design-engine/issues`,
         );
       }
       seen.set(rule.cls, text);

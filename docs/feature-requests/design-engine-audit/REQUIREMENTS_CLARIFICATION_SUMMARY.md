@@ -2,7 +2,7 @@ Session Date: 20 Nov 2026
 
 # Design Engine Audit: Requirements Clarification Summary
 
-> Moved from backops-solidjs with the package (backops-solidjs#129). Issue numbers and paths below refer to backops-solidjs at that time. Fanny Pack UI (`packages/fanny-pack-ui`, the `fanny-pack` CLI) is the old name of the Design Engine Components, which the `dsngn` CLI now copies.
+> Moved from backops with the package (backops#129). Issue numbers and paths below refer to backops at that time. Fanny Pack UI (`packages/fanny-pack-ui`, the `fanny-pack` CLI) is the old name of the Design Engine Components, which the `dsngn` CLI now copies.
 
 GitHub issue: [#17](https://github.com/SamuelEarl/design-engine/issues/17). Source feature request: [FEATURE_REQUEST.md](./FEATURE_REQUEST.md).
 
@@ -123,7 +123,7 @@ The session ran `/requirements-clarification` on the Design Engine audit feature
     | Dev check (`src/css.ts`) | `#the-dev-check` |
 
     - Tests: one per error asserting its exact URL, plus one asserting that each anchor matches a README heading slug.
-    - The "Dynamic values" section mentions backops-solidjs#24.
+    - The "Dynamic values" section mentions backops#24.
 
 ### Audit method and table
 
@@ -149,7 +149,7 @@ The session ran `/requirements-clarification` on the Design Engine audit feature
       - `defineVars` / `createTheme`
       - gaps from the README and TODOS, such as `boxShadow` value-order class names
 16. **Existing issues are linked, not duplicated.**
-    - backops-solidjs#20 (recipes), backops-solidjs#24 (dynamic helper) and #7 (hover wrapping) each get a comment with the findings.
+    - backops#20 (recipes), backops#24 (dynamic helper) and #7 (hover wrapping) each get a comment with the findings.
     - The #7 comment notes that an `"@hoverable": "@media (hover: hover)"` alias already lets a component opt in by hand, so #7 only decides automatic wrapping.
 
 ### Scope, issues and process
@@ -172,9 +172,9 @@ The session ran `/requirements-clarification` on the Design Engine audit feature
        - **1c. Value, theme and API rows:**
          - custom property keys, array fallbacks, `!important`
          - `defineVars` / `createTheme`
-         - recipes (backops-solidjs#20) and dynamic values (backops-solidjs#24)
+         - recipes (backops#20) and dynamic values (backops#24)
          - the gaps from the README and TODOS
-         - also the comments on backops-solidjs#20, backops-solidjs#24 and #7, and the TODOS.md cleanup (decision 20)
+         - also the comments on backops#20, backops#24 and #7, and the TODOS.md cleanup (decision 20)
        - **1d. Key-typing measurement spike:**
          - prototype both typing options (decision 4)
          - record the `tsc --extendedDiagnostics` numbers (median of 3) and the tsserver completion latency
@@ -260,8 +260,8 @@ Project rules that apply to every step:
 ## References
 
 - Feature request: [FEATURE_REQUEST.md](./FEATURE_REQUEST.md) (#17)
-- Related feature request: [Design Engine Repository](https://github.com/SamuelEarl/backops-solidjs/blob/main/docs/feature-requests/design-engine-repo/FEATURE_REQUEST.md)
-- Related issues: backops-solidjs#17 (Design Engine PRD), backops-solidjs#20, #1, backops-solidjs#24, #3, #7, #18
+- Related feature request: [Design Engine Repository](https://github.com/SamuelEarl/backops/blob/main/docs/feature-requests/design-engine-repo/FEATURE_REQUEST.md)
+- Related issues: backops#17 (Design Engine PRD), backops#20, #1, backops#24, #3, #7, #18
 - Session notes: `/home/agent/.claude/plans/docs-feature-requests-design-engine-aud-nested-hammock.md`
 - Code: `packages/design-engine/src/` (`types.ts`, `css.ts`, `engine.ts`, `mappings.ts`, `scanner.ts`, `validator.ts`, `builder.ts`), `packages/design-engine/README.md`, `packages/design-engine/TODOS.md`
 - Existing ADRs: `docs/adr/0001`–`0004`

@@ -376,7 +376,7 @@ export function createEngine(theme: EngineTheme) {
   // template "&:hover::before", the same as the flat key, and both make the same class, because consecutive "&" keys
   // make one class prefix. An alias key wraps its rules in its at-rule and adds its own part to the class prefix.
   function walkStyle(obj: Record<string, unknown>): StyleWalk {
-    // backops-solidjs#31 removed the base key. Untyped callers can still pass one, so say so
+    // backops#31 removed the base key. Untyped callers can still pass one, so say so
     // instead of the generic object-value error from flattenEntries.
     if ("base" in obj) {
       throw new Error(
