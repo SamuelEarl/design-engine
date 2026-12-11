@@ -1,6 +1,6 @@
 {
   "name": "@thega/design-engine",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "packageManager": "pnpm@10.34.9",
   "description": "An atomic CSS engine: style objects in TypeScript, one generated stylesheet at build time.",
   "keywords": [

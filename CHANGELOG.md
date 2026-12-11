@@ -1,5 +1,13 @@
 # @thega/design-engine
 
+## 0.1.1
+
+### Patch Changes
+
+- f02aadd: The class-name encoding error now asks you to report the bug at https://github.com/SamuelEarl/design-engine/issues, not in the old BackOps repository.
+- 6b170c5: An app linked to a local clone of design-engine now runs with Vite's default config loader, so it no longer needs the deprecated `--configLoader runner` flag. Linking needs Node 22.18 or later, which runs the clone's TypeScript source directly. The published JavaScript is unchanged; its type files now import `.ts` names, which TypeScript resolves the same way.
+- 7d52ede: The published types now include `virtual:design-engine`. In 0.1.0 an app's `tsc` failed on `import { classNames } from "virtual:design-engine"` with "Cannot find module 'virtual:design-engine'", because `dist/css.d.ts` didn't reference `dist/virtual-module.d.ts`. No change is needed in the app. If the app declared `virtual:design-engine` itself to work around this, remove that declaration: it now clashes with the package's.
+
 ## 0.1.0
 
 ### Minor Changes
