@@ -7,7 +7,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 import registry from "../registry.json";
-import { type RegistryEntry, reservedTargets } from "../src/dsngn.js";
+import { type RegistryEntry, reservedTargets } from "../src/dsngn.ts";
 
 const components = registry.components as Record<string, RegistryEntry>;
 

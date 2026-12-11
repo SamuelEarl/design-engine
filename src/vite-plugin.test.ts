@@ -3,10 +3,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { runnerImport, type ResolvedConfig, type UserConfig, type ViteDevServer } from "vite";
 import { resolve } from "node:path";
 import { readFileSync, writeFileSync } from "node:fs";
-import { buildShorthandTable } from "./shorthands.js";
-import { dark, light, theme } from "../templates/styles/theme.js";
-import { generatedCSSFile } from "./config.js";
-import { collectStyles, designEnginePlugin } from "./vite-plugin.js";
+import { buildShorthandTable } from "./shorthands.ts";
+import { dark, light, theme } from "../templates/styles/theme.ts";
+import { generatedCSSFile } from "./config.ts";
+import { collectStyles, designEnginePlugin } from "./vite-plugin.ts";
 
 // The plugin writes generated.css. The tests check what it does with errors and which files it writes, not the
 // file itself. globSync stays real, so the plugin finds real style modules. readFileSync returns "" for

@@ -1,7 +1,7 @@
 import ts from "typescript";
-import { docsLinks, seeDocs } from "./docs-links.js";
-import { firstThatWorks, inStringMessage, isFirstThatWorks } from "./first-that-works.js";
-import type { StyleObject } from "./types.js";
+import { docsLinks, seeDocs } from "./docs-links.ts";
+import { firstThatWorks, inStringMessage, isFirstThatWorks } from "./first-that-works.ts";
+import type { StyleObject } from "./types.ts";
 
 export type ScanInput = {
   source: string;
@@ -32,7 +32,12 @@ export type ScanResult = {
 // A value only known at runtime, such as a prop or a signal. `node` is the expression it depends on. `fromProp`
 // is true for a function parameter and anything read from one, such as `props.cssOverrides`.
 class Dynamic {
-  constructor(readonly node: ts.Node, readonly fromProp = false) {}
+  readonly node: ts.Node;
+  readonly fromProp: boolean;
+  constructor(node: ts.Node, fromProp = false) {
+    this.node = node;
+    this.fromProp = fromProp;
+  }
 }
 
 // A value the scanner already reported an error for. Anything built from it is dropped without a second error.

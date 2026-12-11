@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { buildCSS, buildRuntimeData } from "./builder.js";
-import { createEngine } from "./engine.js";
-import { firstThatWorks } from "./first-that-works.js";
-import type { StyleObject } from "./types.js";
-import { buildShorthandTable } from "./shorthands.js";
-import { colorModes as appColorModes, dark as appDark, light as appLight, theme as appTheme } from "../templates/styles/theme.js";
-import { colorVariables } from "./utils.js";
-import { base as appBase } from "../templates/styles/base.js";
+import { buildCSS, buildRuntimeData } from "./builder.ts";
+import { createEngine } from "./engine.ts";
+import { firstThatWorks } from "./first-that-works.ts";
+import type { StyleObject } from "./types.ts";
+import { buildShorthandTable } from "./shorthands.ts";
+import { colorModes as appColorModes, dark as appDark, light as appLight, theme as appTheme } from "../templates/styles/theme.ts";
+import { colorVariables } from "./utils.ts";
+import { base as appBase } from "../templates/styles/base.ts";
 
 // A small theme whose values differ from the app theme, so the output shows which theme was used.
 const theme = {

@@ -2,9 +2,9 @@
 // css-tree, so it runs only in Node. The browser's css() uses engine.ts, which has no css-tree.
 import { parse } from "css-tree";
 import type { CssNode, List } from "css-tree";
-import { createAliasOrder, createEngine, isStartingStyle, toCSSProperty, wrapInAtRules } from "./engine.js";
-import type { CSSRule, EngineTheme, ShorthandTable } from "./engine.js";
-import { forgivingPseudoClasses, pseudoSelectors } from "./mappings.js";
+import { createAliasOrder, createEngine, isStartingStyle, toCSSProperty, wrapInAtRules } from "./engine.ts";
+import type { CSSRule, EngineTheme, ShorthandTable } from "./engine.ts";
+import { forgivingPseudoClasses, pseudoSelectors } from "./mappings.ts";
 
 // The groups of a rule's selector, in stylesheet order. The at-rule rules come after all three, and each run of them with
 // the same aliases has the three groups again.

@@ -10,7 +10,11 @@
     "verbatimModuleSyntax": true,
     // test/registry.test.ts and test/package.test.ts import registry.json and package.json.
     "resolveJsonModule": true,
-    // Relative imports use .js, which Vite and tsc resolve to the .ts source, so the published ESM runs in Node.
+    // Relative imports name the .ts file, so Node can run src/ itself when an app links to this repo (Node 22.18 or
+    // later strips the types). The build rewrites them to .js, so the published ESM in dist/ runs in Node too.
+    // erasableSyntaxOnly keeps out the TypeScript syntax that Node's type stripping can't run, such as enums.
+    "rewriteRelativeImportExtensions": true,
+    "erasableSyntaxOnly": true,
     "noEmit": true,
     "types": ["node", "vite/client"],
     "paths": {

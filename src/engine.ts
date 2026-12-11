@@ -1,6 +1,6 @@
 import type { AtRule } from "csstype";
-import { callText, cssOrder, type FirstThatWorks, isFirstThatWorks } from "./first-that-works.js";
-import { startingStylePattern } from "./mappings.js";
+import { callText, cssOrder, type FirstThatWorks, isFirstThatWorks } from "./first-that-works.ts";
+import { startingStylePattern } from "./mappings.ts";
 
 // The parts of a theme the engine reads. Other top-level groups (borders, boxShadows, ...)
 // only feed the token map, so any extra keys are allowed.

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { createAtomicCSS } from "./atomic-css.js";
-import { collectBaseRules, collectKeyframes, createEngine, serializeBaseRules, serializeKeyframes } from "./engine.js";
-import { firstThatWorks } from "./first-that-works.js";
-import { buildShorthandTable } from "./shorthands.js";
-import { theme } from "../templates/styles/theme.js";
+import { createAtomicCSS } from "./atomic-css.ts";
+import { collectBaseRules, collectKeyframes, createEngine, serializeBaseRules, serializeKeyframes } from "./engine.ts";
+import { firstThatWorks } from "./first-that-works.ts";
+import { buildShorthandTable } from "./shorthands.ts";
+import { theme } from "../templates/styles/theme.ts";
 
 const { sizes } = theme;
 const { generateAtomicCSS } = createAtomicCSS(theme, buildShorthandTable());

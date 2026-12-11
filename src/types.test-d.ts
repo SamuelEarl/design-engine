@@ -1,9 +1,9 @@
 // Type tests for style objects. tsc checks this file (pnpm typecheck); vitest runs only *.test.ts.
 import { describe, expectTypeOf, it } from "vitest";
-import type { EngineTheme } from "./engine.js";
-import { firstThatWorks } from "./first-that-works.js";
-import type { FirstThatWorks } from "./first-that-works.js";
-import type { BaseStyles, Keyframes, PseudoKey, StyleObjectFor } from "./types.js";
+import type { EngineTheme } from "./engine.ts";
+import { firstThatWorks } from "./first-that-works.ts";
+import type { FirstThatWorks } from "./first-that-works.ts";
+import type { BaseStyles, Keyframes, PseudoKey, StyleObjectFor } from "./types.ts";
 
 type Theme = { atRuleAliases: { "@md": string; "@reducedMotion": string; "@starting": string } };
 type Style = StyleObjectFor<Theme>;

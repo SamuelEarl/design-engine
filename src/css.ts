@@ -3,13 +3,13 @@
 // eslint-disable-next-line @typescript-eslint/triple-slash-reference
 /// <reference path="./virtual-module.d.ts" />
 import { classNames, shorthands } from "virtual:design-engine";
-import { missingClassEvent } from "./dev-events.js";
-import type { MissingClassData } from "./dev-events.js";
-import { docsLinks, seeDocs } from "./docs-links.js";
-import { describeValue, isFirstThatWorks } from "./first-that-works.js";
-import { createEngine } from "./engine.js";
-import type { CSSRule, EngineTheme, ShorthandTable } from "./engine.js";
-import type { ClassNames, StyleObject, StyleObjectFor } from "./types.js";
+import { missingClassEvent } from "./dev-events.ts";
+import type { MissingClassData } from "./dev-events.ts";
+import { docsLinks, seeDocs } from "./docs-links.ts";
+import { describeValue, isFirstThatWorks } from "./first-that-works.ts";
+import { createEngine } from "./engine.ts";
+import type { CSSRule, EngineTheme, ShorthandTable } from "./engine.ts";
+import type { ClassNames, StyleObject, StyleObjectFor } from "./types.ts";
 
 // css() skips a falsy argument, so `condition && styles` works.
 type CSSArgument<Style = StyleObject> = Style | false | null | undefined;

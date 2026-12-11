@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { createAtomicCSS } from "./atomic-css.js";
-import { buildShorthandTable } from "./shorthands.js";
-import { theme } from "../templates/styles/theme.js";
+import { createAtomicCSS } from "./atomic-css.ts";
+import { buildShorthandTable } from "./shorthands.ts";
+import { theme } from "../templates/styles/theme.ts";
 
 const { generateAtomicCSS } = createAtomicCSS(theme, buildShorthandTable());
 

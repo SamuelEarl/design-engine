@@ -240,6 +240,35 @@ try {
   writeFileSync(join(templatesApp, "src/components/buttons/Button.tsx"), `${copiedButton}// Edited by test:pack.\n`, "utf-8");
   check(run(bin, ["diff", "buttons"], templatesApp).includes("// Edited by test:pack."), "diff buttons shows an edited copy");
 
+  // The README's "Trying an unreleased change in an app": an app linked to this repo loads the TypeScript source in
+  // src/, because the unpacked package.json points its exports there. Vite's default config loader leaves the linked
+  // package to Node, which runs .ts files itself (Node 22.18 or later) but doesn't turn a "./builder.js" import into
+  // builder.ts, so src/ imports its own files with .ts names. No --configLoader flag: Vite deprecated "runner".
+  console.log("Linked app:");
+  check(
+    process.features.typescript !== undefined && process.features.typescript !== false,
+    `Node ${process.version} runs TypeScript files, which a linked app needs (Node 22.18 or later)`,
+  );
+  const linkedAppDir = join(tempDir, "linked-app");
+  for (const [path, lines] of Object.entries(appFiles)) {
+    mkdirSync(dirname(join(linkedAppDir, path)), { recursive: true });
+    writeFileSync(join(linkedAppDir, path), lines.join("\n"), "utf-8");
+  }
+  writeFileSync(join(linkedAppDir, "package.json"), JSON.stringify({
+    name: "design-engine-linked-app",
+    private: true,
+    type: "module",
+    packageManager,
+    dependencies: { "@thega/design-engine": `link:${packageDir}` },
+    devDependencies: { vite: viteVersion },
+  }, null, 2));
+  run("pnpm", ["install", "--prefer-offline"], linkedAppDir);
+  run("pnpm", ["exec", "vite", "build"], linkedAppDir);
+  check(
+    readFileSync(join(linkedAppDir, "src/design-engine/css/generated.css"), "utf-8").includes("--colors-ink:#123456"),
+    "vite build works in an app linked to this repo, with no --configLoader flag",
+  );
+
   passed = true;
   console.log("test:pack passed.");
 }

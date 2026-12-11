@@ -169,7 +169,7 @@ It only warns: the files are copied anyway, and the exit code stays 0. `copy tem
 
 ## Trying an unreleased change in an app
 
-To try a change to this repo in an app before it's published, link the app to your clone. This is for an app that installs `@thega/design-engine` from npm. The BackOps apps still use `workspace:*` and the workspace's own copy of the package today, so this applies to them once they move to the npm package. Run `pnpm install` in this repo first, so the clone has its dev dependencies: a linked package runs from its TypeScript source, and its `dsngn` runs through `tsx`.
+To try a change to this repo in an app before it's published, link the app to your clone. This is for an app that installs `@thega/design-engine` from npm. Run `pnpm install` in this repo first, so the clone has its dev dependencies: a linked package runs from its TypeScript source, and its `dsngn` runs through `tsx`.
 
 In the app's folder, run `pnpm link` with the path to your clone, relative to the app. In BackOps, with `design-engine` cloned next to `backops`:
 
@@ -178,7 +178,7 @@ cd apps/backoffice-frontend
 pnpm link ../../../design-engine
 ```
 
-The app now uses your clone: edits to the engine show up without publishing, and `pnpm exec dsngn` runs your clone's CLI. The clone's `package.json` points `@thega/design-engine/vite` at `src/vite-plugin.ts`, not the built `dist/`, so the app must run Vite with `--configLoader runner` (as `vite --configLoader runner`) for `vite.config.ts` to load the plugin's TypeScript source. The BackOps apps' scripts already pass it.
+The app now uses your clone: edits to the engine show up without publishing, and `pnpm exec dsngn` runs your clone's CLI. The clone's `package.json` points the package at its TypeScript source in `src/`, not the built `dist/`, and Node runs that source directly. So the app needs Node 22.18 or later, but no extra Vite flag.
 
 > **Never commit the link.** With pnpm 10, `pnpm link <dir>` changes three files at the workspace root:
 >

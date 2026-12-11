@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { createLogger, resolveConfig } from "vite";
 import type { Plugin, ResolvedConfig, UserConfig } from "vite";
-import { designEnginePlugin } from "./vite-plugin.js";
+import { designEnginePlugin } from "./vite-plugin.ts";
 
 // These tests build small apps in a temp folder with the real file system, so they check which files the plugin
 // reads and where it writes generated.css. vite-plugin.test.ts covers the build itself.

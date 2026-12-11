@@ -1,12 +1,12 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { createCSSFunction } from "./css.js";
-import { docsLinks } from "./docs-links.js";
-import { scanFile } from "./scanner.js";
-import type { ScanInput } from "./scanner.js";
-import { buildShorthandTable } from "./shorthands.js";
-import { theme } from "../templates/styles/theme.js";
+import { createCSSFunction } from "./css.ts";
+import { docsLinks } from "./docs-links.ts";
+import { scanFile } from "./scanner.ts";
+import type { ScanInput } from "./scanner.ts";
+import { buildShorthandTable } from "./shorthands.ts";
+import { theme } from "../templates/styles/theme.ts";
 
 // Each error links to the README section on the npm page that explains its fix, and names that section in plain
 // text, because the links are dead until the package is published (#18).

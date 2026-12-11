@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
-import { generatedCSSFile } from "./config.js";
-import { runCli } from "./dsngn.js";
+import { generatedCSSFile } from "./config.ts";
+import { runCli } from "./dsngn.ts";
 
 // These tests run the CLI against temp app folders with the real file system, the real templates, the real master
 // components and the real registry.json.
