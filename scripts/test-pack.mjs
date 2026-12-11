@@ -203,8 +203,8 @@ try {
   checkHas(["LICENSE", "CHANGELOG.md"], "the tarball has the LICENSE and the CHANGELOG");
   checkHasNo(isGeneratedCSS, "the tarball has no generated.css");
   checkHasNo(isTestFile, "the tarball has no test files");
-  // virtual-module.ts only declares types, so the virtual-module.js tsc writes for it is empty.
-  checkHasNo((path) => path === "dist/virtual-module.js", "the tarball has no empty dist/virtual-module.js");
+  // virtual-module.ts only declares types, so the virtual-module.js tsc writes for it holds no code.
+  checkHasNo((path) => path === "dist/virtual-module.js", "the tarball has no dist/virtual-module.js");
 
   // pnpm pack applies publishConfig, so the packed package.json points at the build output.
   const packedManifest = JSON.parse(run("tar", ["-xzOf", tarball, "package/package.json"], tempDir));

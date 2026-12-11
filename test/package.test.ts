@@ -82,7 +82,7 @@ describe("package.json", () => {
   it("publishes the engine, the templates, the master components without their tests, the registry and the changelog", () => {
     expect(manifest.files).toEqual([
       "dist",
-      // tsc writes an empty virtual-module.js beside virtual-module.d.ts; only the types are needed.
+      // tsc writes a virtual-module.js with no code beside virtual-module.d.ts; only the types are needed.
       "!dist/virtual-module.js",
       "templates",
       "!templates/css/generated.css",
