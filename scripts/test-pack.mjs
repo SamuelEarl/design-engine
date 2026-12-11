@@ -1,10 +1,10 @@
 // Checks the package the way an app installs it from npm. It packs the package, checks that the tarball holds the
 // build output, the templates, the master components and registry.json but no generated.css or test files, installs
-// the tarball into a temporary app outside the workspace, runs a client build and an SSR build there, and runs
-// `dsngn copy templates`, `copy buttons`, `diff templates`, `diff buttons` and `diff components` from the installed
-// bin. In the workspace the package is linked, so Vite treats it as source, and the unit tests can't catch a bug that
-// only shows when the package sits in node_modules, such as Node loading css.js and failing on its
-// virtual:design-engine import.
+// the tarball into a temporary app outside the workspace, runs the app's tsc, a client build and an SSR build there,
+// and runs `dsngn copy templates`, `copy buttons`, `diff templates`, `diff buttons` and `diff components` from the
+// installed bin. In the workspace the package is linked, so Vite treats it as source, and the unit tests can't catch a
+// bug that only shows when the package sits in node_modules, such as Node loading css.js and failing on its
+// virtual:design-engine import, or an app's tsc not finding the virtual:design-engine types.
 //
 // Run it with `pnpm test:pack`. It needs the pnpm store or registry access to install vite and typescript.
 // It keeps the temporary app when a check fails, so you can look at it.
@@ -73,6 +73,31 @@ const appFiles = {
     "  \"&:hover\": { \"&::after\": { content: \"''\" } },",
     "  \"@md\": { \"@reducedMotion\": { transition: \"none\" } },",
     "});",
+    "",
+  ],
+  // The app's tsc reads the package the way an app's typecheck does. An app's tests import virtual:design-engine, so
+  // its types must reach an app that only imports the package.
+  "tsconfig.json": [
+    "{",
+    "  \"compilerOptions\": {",
+    "    \"target\": \"ESNext\",",
+    "    \"module\": \"ESNext\",",
+    "    \"moduleResolution\": \"bundler\",",
+    "    \"isolatedModules\": true,",
+    "    \"noEmit\": true,",
+    "    \"strict\": true,",
+    "    \"skipLibCheck\": true,",
+    "    \"types\": [\"vite/client\"]",
+    "  },",
+    "  \"include\": [\"src\"]",
+    "}",
+    "",
+  ],
+  "src/virtual-module-types.ts": [
+    "import { classNames, shorthands } from \"virtual:design-engine\";",
+    "",
+    "export const classCount: number = classNames.length;",
+    "export const shorthandTable = shorthands;",
     "",
   ],
   "src/entry-server.ts": [
@@ -144,7 +169,7 @@ try {
     check(unwanted.length === 0, unwanted.length === 0 ? message : `${message} (found: ${unwanted.join(", ")})`);
   };
   checkHas(
-    // dist/css.d.ts references virtual-module.d.ts, so an app's tsc fails without it.
+    // dist/css.d.ts references virtual-module.d.ts, which holds the virtual:design-engine types.
     [
       "dist/index.js",
       "dist/index.d.ts",
@@ -165,7 +190,7 @@ try {
 
   // pnpm pack applies publishConfig, so the packed package.json points at the build output.
   const packedManifest = JSON.parse(run("tar", ["-xzOf", tarball, "package/package.json"], tempDir));
-  // The temporary app never runs tsc, so check the types conditions here: pointing at src/ would break an app's types.
+  // Types pointing at src/ would break an app's types. The app's tsc below would fail too; this check names the cause.
   check(
     JSON.stringify(packedManifest.exports) === JSON.stringify({
       ".": { types: "./dist/index.d.ts", import: "./dist/index.js" },
@@ -194,6 +219,21 @@ try {
 
   console.log("Installing the tarball into a temporary app...");
   run("pnpm", ["install", "--prefer-offline"], appDir);
+
+  console.log("Type check:");
+  const installedCSSTypes = readFileSync(join(appDir, "node_modules/@thega/design-engine/dist/css.d.ts"), "utf-8");
+  check(
+    installedCSSTypes.includes('/// <reference path="virtual-module.d.ts"'),
+    "dist/css.d.ts references virtual-module.d.ts",
+  );
+  try {
+    run("pnpm", ["exec", "tsc", "-p", "tsconfig.json"], appDir);
+  } catch (error) {
+    // tsc prints its errors to stdout, and the handler at the bottom prints only stderr when there is any, so this
+    // step adds both to the message.
+    throw new Error(`test:pack: the app's tsc fails against the packed types:\n${error.stdout}${error.stderr}`);
+  }
+  console.log("  ✓ the app's tsc passes, with the virtual:design-engine types");
 
   console.log("Client build:");
   run("pnpm", ["exec", "vite", "build"], appDir);

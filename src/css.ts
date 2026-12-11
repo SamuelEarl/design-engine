@@ -1,7 +1,9 @@
-// virtual-module.d.ts only declares an ambient module, so it can't be imported. The reference lets an app's tsc,
-// which type-checks this source through the workspace link, see the virtual:design-engine types.
+// virtual-module.ts only declares an ambient module, so it can't be imported. The reference lets an app's tsc see the
+// virtual:design-engine types, both through the workspace link and from the published dist/css.d.ts. tsc drops a
+// reference from the .d.ts it writes unless it has preserve="true", and it points it at dist/virtual-module.d.ts only
+// when the file is a .ts source that it compiles too: a .d.ts source would stay a reference into src/, which isn't published.
 // eslint-disable-next-line @typescript-eslint/triple-slash-reference
-/// <reference path="./virtual-module.d.ts" />
+/// <reference path="./virtual-module.ts" preserve="true" />
 import { classNames, shorthands } from "virtual:design-engine";
 import { missingClassEvent } from "./dev-events.js";
 import type { MissingClassData } from "./dev-events.js";
