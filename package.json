@@ -69,7 +69,7 @@
     "prepack": "pnpm build",
     "typecheck": "tsc --noEmit",
     "test:unit": "vitest run",
-    "__TEST_PACK_COMMENT__": "`pack` is `pnpm pack`, not short for `packages`. `test:pack` packs this package into the .tgz that npm would get, checks that the tarball holds the build output, templates, components, registry.json, LICENSE and CHANGELOG.md but no generated.css or test files, and that its package.json isn't private, installs it into a temporary app outside the workspace, runs a client and an SSR build there, and runs the five dsngn commands from the installed bin. That catches bugs the unit tests can't, because in the workspace the package is linked as source instead of installed.",
+    "__TEST_PACK_COMMENT__": "`pack` is `pnpm pack`, not short for `packages`. `test:pack` packs this package into the .tgz that npm would get, checks that the tarball holds the build output, templates, components, registry.json, LICENSE and CHANGELOG.md but no generated.css or test files, and that its package.json isn't private, installs it into a temporary app outside the workspace, runs a client and an SSR build there, runs the five dsngn commands from the installed bin, and then links an app to this repo and runs `vite build` and `vitest run` there with no `--configLoader` flag. That catches bugs the unit tests can't, because in the workspace the package is linked as source instead of installed.",
     "test:pack": "node scripts/test-pack.mjs",
     "changeset": "changeset"
   },
