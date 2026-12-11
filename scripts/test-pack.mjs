@@ -93,11 +93,27 @@ const appFiles = {
     "}",
     "",
   ],
+  // The same check with Node's own module resolution (nodenext), which needs file extensions in the package's type
+  // imports. It checks only the file below, since the rest of the app is written for bundler resolution.
+  "tsconfig.nodenext.json": [
+    "{",
+    "  \"extends\": \"./tsconfig.json\",",
+    "  \"compilerOptions\": { \"module\": \"NodeNext\", \"moduleResolution\": \"NodeNext\" },",
+    "  \"include\": [],",
+    "  \"files\": [\"src/virtual-module-types.ts\"]",
+    "}",
+    "",
+  ],
+  // Importing the package loads its types, and with them the virtual:design-engine module. The @ts-expect-error fails
+  // tsc if shorthands ever turns into any, which happens when a type import in the package doesn't resolve.
   "src/virtual-module-types.ts": [
+    "import type {} from \"@thega/design-engine\";",
     "import { classNames, shorthands } from \"virtual:design-engine\";",
     "",
     "export const classCount: number = classNames.length;",
     "export const shorthandTable = shorthands;",
+    "// @ts-expect-error shorthands is a ShorthandTable, so it isn't a number.",
+    "export const notANumber: number = shorthands;",
     "",
   ],
   "src/entry-server.ts": [
@@ -226,14 +242,16 @@ try {
     installedCSSTypes.includes('/// <reference path="virtual-module.d.ts"'),
     "dist/css.d.ts references virtual-module.d.ts",
   );
-  try {
-    run("pnpm", ["exec", "tsc", "-p", "tsconfig.json"], appDir);
-  } catch (error) {
-    // tsc prints its errors to stdout, and the handler at the bottom prints only stderr when there is any, so this
-    // step adds both to the message.
-    throw new Error(`test:pack: the app's tsc fails against the packed types:\n${error.stdout}${error.stderr}`);
+  for (const [config, resolution] of [["tsconfig.json", "bundler"], ["tsconfig.nodenext.json", "nodenext"]]) {
+    try {
+      run("pnpm", ["exec", "tsc", "-p", config], appDir);
+    } catch (error) {
+      // tsc prints its errors to stdout, and the handler at the bottom prints only stderr when there is any, so this
+      // step adds both to the message.
+      throw new Error(`test:pack: the app's tsc (${resolution} resolution) fails against the packed types:\n${error.stdout}${error.stderr}`);
+    }
+    console.log(`  ✓ the app's tsc passes with ${resolution} resolution, with the virtual:design-engine types`);
   }
-  console.log("  ✓ the app's tsc passes, with the virtual:design-engine types");
 
   console.log("Client build:");
   run("pnpm", ["exec", "vite", "build"], appDir);
