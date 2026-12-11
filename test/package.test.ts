@@ -160,6 +160,12 @@ describe("the release workflow", () => {
     expect(jobs.publish).toMatch(/NPM_CONFIG_PROVENANCE: true/);
   });
 
+  // In a shallow clone, `changeset version` fetches more history to date the changesets, and that fetch has no
+  // credentials (persist-credentials: false), so the version job fails before it opens the Version Packages PR.
+  it("checks out the full history in the version job", () => {
+    expect(jobs.version).toContain("fetch-depth: 0");
+  });
+
   // The publish job can request an OIDC token, so no dependency's install script may run in it.
   it("installs without install scripts in the publish job", () => {
     expect(jobs.publish).toContain("run: pnpm install --frozen-lockfile --ignore-scripts");

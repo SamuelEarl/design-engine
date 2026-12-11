@@ -60,9 +60,13 @@ jobs:
       contents: write # to commit the version changes
       pull-requests: write # to open the Version Packages PR
     steps:
+      # `changeset version` reads the history to find the commit that added each changeset. In a shallow clone it
+      # fetches more history, and that fetch fails without the credentials persist-credentials: false leaves out. The
+      # full history means it never has to fetch.
       - name: Check out repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Set up pnpm
