@@ -19,6 +19,7 @@ const require = createRequire(join(packageDir, "package.json"));
 
 // The app installs the same vite and typescript the package is tested with, and the workspace's pnpm.
 const viteVersion = require("vite/package.json").version;
+const vitestVersion = require("vitest/package.json").version;
 const typescriptVersion = require("typescript/package.json").version;
 const { packageManager } = JSON.parse(readFileSync(join(packageDir, "package.json"), "utf-8"));
 
@@ -260,13 +261,27 @@ try {
     type: "module",
     packageManager,
     dependencies: { "@thega/design-engine": `link:${packageDir}` },
-    devDependencies: { vite: viteVersion },
+    devDependencies: { vite: viteVersion, vitest: vitestVersion },
   }, null, 2));
+  // Vitest loads the same vite.config.ts, so this test fails if the linked package can't load without the flag.
+  writeFileSync(join(linkedAppDir, "src/linked.test.ts"), [
+    "import { expect, test } from \"vitest\";",
+    "import { classNames } from \"virtual:design-engine\";",
+    "",
+    "test(\"the plugin serves virtual:design-engine\", () => {",
+    "  expect(Array.isArray(classNames)).toBe(true);",
+    "});",
+    "",
+  ].join("\n"), "utf-8");
   run("pnpm", ["install", "--prefer-offline"], linkedAppDir);
   run("pnpm", ["exec", "vite", "build"], linkedAppDir);
   check(
     readFileSync(join(linkedAppDir, "src/design-engine/css/generated.css"), "utf-8").includes("--colors-ink:#123456"),
     "vite build works in an app linked to this repo, with no --configLoader flag",
+  );
+  check(
+    /Tests\s+1 passed/.test(run("pnpm", ["exec", "vitest", "run"], linkedAppDir)),
+    "vitest run works in an app linked to this repo, with no --configLoader flag",
   );
 
   passed = true;
