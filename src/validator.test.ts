@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validate } from "./validator.js";
+import { validate } from "./validator.ts";
 
 const importantReason = "`!important` is not supported: `css()` already makes the last argument win, so pass the override as a later argument";
 

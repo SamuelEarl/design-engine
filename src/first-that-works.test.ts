@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cssOrder, firstThatWorks, isFirstThatWorks, usesFallbacks } from "./first-that-works.js";
+import { cssOrder, firstThatWorks, isFirstThatWorks, usesFallbacks } from "./first-that-works.ts";
 
 describe("firstThatWorks()", () => {
   it("keeps the values in the order written, preferred first", () => {

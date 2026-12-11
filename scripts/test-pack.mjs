@@ -19,6 +19,7 @@ const require = createRequire(join(packageDir, "package.json"));
 
 // The app installs the same vite and typescript the package is tested with, and the workspace's pnpm.
 const viteVersion = require("vite/package.json").version;
+const vitestVersion = require("vitest/package.json").version;
 const typescriptVersion = require("typescript/package.json").version;
 const { packageManager } = JSON.parse(readFileSync(join(packageDir, "package.json"), "utf-8"));
 
@@ -299,6 +300,49 @@ try {
   // An edited copy shows up in the diff, so the diffs really read the master copy in the tarball.
   writeFileSync(join(templatesApp, "src/components/buttons/Button.tsx"), `${copiedButton}// Edited by test:pack.\n`, "utf-8");
   check(run(bin, ["diff", "buttons"], templatesApp).includes("// Edited by test:pack."), "diff buttons shows an edited copy");
+
+  // The README's "Trying an unreleased change in an app": an app linked to this repo loads the TypeScript source in
+  // src/, because the unpacked package.json points its exports there. Vite's default config loader leaves the linked
+  // package to Node, which runs .ts files itself (Node 22.18 or later) but doesn't turn a "./builder.js" import into
+  // builder.ts, so src/ imports its own files with .ts names. No --configLoader flag: Vite deprecated "runner".
+  console.log("Linked app:");
+  check(
+    process.features.typescript !== undefined && process.features.typescript !== false,
+    `Node ${process.version} runs TypeScript files, which a linked app needs (Node 22.18 or later)`,
+  );
+  const linkedAppDir = join(tempDir, "linked-app");
+  for (const [path, lines] of Object.entries(appFiles)) {
+    mkdirSync(dirname(join(linkedAppDir, path)), { recursive: true });
+    writeFileSync(join(linkedAppDir, path), lines.join("\n"), "utf-8");
+  }
+  writeFileSync(join(linkedAppDir, "package.json"), JSON.stringify({
+    name: "design-engine-linked-app",
+    private: true,
+    type: "module",
+    packageManager,
+    dependencies: { "@thega/design-engine": `link:${packageDir}` },
+    devDependencies: { vite: viteVersion, vitest: vitestVersion },
+  }, null, 2));
+  // Vitest loads the same vite.config.ts, so this test fails if the linked package can't load without the flag.
+  writeFileSync(join(linkedAppDir, "src/linked.test.ts"), [
+    "import { expect, test } from \"vitest\";",
+    "import { classNames } from \"virtual:design-engine\";",
+    "",
+    "test(\"the plugin serves virtual:design-engine\", () => {",
+    "  expect(Array.isArray(classNames)).toBe(true);",
+    "});",
+    "",
+  ].join("\n"), "utf-8");
+  run("pnpm", ["install", "--prefer-offline"], linkedAppDir);
+  run("pnpm", ["exec", "vite", "build"], linkedAppDir);
+  check(
+    readFileSync(join(linkedAppDir, "src/design-engine/css/generated.css"), "utf-8").includes("--colors-ink:#123456"),
+    "vite build works in an app linked to this repo, with no --configLoader flag",
+  );
+  check(
+    /Tests\s+1 passed/.test(run("pnpm", ["exec", "vitest", "run"], linkedAppDir)),
+    "vitest run works in an app linked to this repo, with no --configLoader flag",
+  );
 
   passed = true;
   console.log("test:pack passed.");

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { buildShorthandTable, pickShorthands } from "./shorthands.js";
+import { buildShorthandTable, pickShorthands } from "./shorthands.ts";
 
 const table = buildShorthandTable();
 

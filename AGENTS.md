@@ -38,7 +38,7 @@ pnpm install
 pnpm typecheck   # tsc --noEmit
 pnpm test:unit   # vitest: src/**/*.test.ts and test/*.test.ts
 pnpm build       # compiles src/ into dist/
-pnpm test:pack   # packs the .tgz, checks its contents, installs it into a temporary app outside the workspace, builds it and runs the dsngn commands
+pnpm test:pack   # packs the .tgz, checks its contents, installs it into a temporary app outside the workspace, builds it and runs the dsngn commands, then builds an app linked to this repo with no Vite flag
 ```
 
 The components and the playground:
@@ -71,7 +71,7 @@ Run single test files while working, and every suite above once at the end. When
 
 ## Trying a change in an app: never commit the `link:` override
 
-To try an unreleased change in an app that installs `@thega/design-engine` from npm, link the app to this clone from the app's folder (the BackOps apps still use `workspace:*`, so this applies to them once they move to the npm package), as the README's [Trying an unreleased change in an app](README.md#trying-an-unreleased-change-in-an-app) section shows:
+To try an unreleased change in an app that installs `@thega/design-engine` from npm, link the app to this clone from the app's folder, as the README's [Trying an unreleased change in an app](README.md#trying-an-unreleased-change-in-an-app) section shows:
 
 ```sh
 cd apps/backoffice-frontend

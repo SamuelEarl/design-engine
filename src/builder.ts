@@ -1,12 +1,12 @@
 import type { AtRule } from "csstype";
-import { createAtomicCSS } from "./atomic-css.js";
-import { collectFontFaces, collectBaseRules, collectKeyframes, createEngine, rulesOrThrow, serializeFontFaces, serializeBaseRules, serializeKeyframes } from "./engine.js";
-import type { BaseBlock, EngineTheme, KeyframesBlock, ShorthandTable, StyleWalk } from "./engine.js";
-import type { BaseStyles, Keyframes, StyleObject } from "./types.js";
-import { buildShorthandTable, pickShorthands } from "./shorthands.js";
-import { colorVariableName } from "./utils.js";
-import { validate } from "./validator.js";
-import type { AtRuleAliasInput, Declaration, FontFaceInput, SelectorInput, ValidationError } from "./validator.js";
+import { createAtomicCSS } from "./atomic-css.ts";
+import { collectFontFaces, collectBaseRules, collectKeyframes, createEngine, rulesOrThrow, serializeFontFaces, serializeBaseRules, serializeKeyframes } from "./engine.ts";
+import type { BaseBlock, EngineTheme, KeyframesBlock, ShorthandTable, StyleWalk } from "./engine.ts";
+import type { BaseStyles, Keyframes, StyleObject } from "./types.ts";
+import { buildShorthandTable, pickShorthands } from "./shorthands.ts";
+import { colorVariableName } from "./utils.ts";
+import { validate } from "./validator.ts";
+import type { AtRuleAliasInput, Declaration, FontFaceInput, SelectorInput, ValidationError } from "./validator.ts";
 
 export type BuildInput = {
   // fontFaces become @font-face rules. The first name in each fontFamilies stack must be one of their

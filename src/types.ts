@@ -1,5 +1,5 @@
 import type { AdvancedPseudos, AtRule, Properties, SimplePseudos } from "csstype";
-import type { FirstThatWorks } from "./first-that-works.js";
+import type { FirstThatWorks } from "./first-that-works.ts";
 
 // Standard CSS properties with camelCase keys. Values are strings, or a firstThatWorks() value for fallbacks, so
 // numbers such as `fontWeight: 600`, arrays and objects such as `theme.borders` fail the typecheck.

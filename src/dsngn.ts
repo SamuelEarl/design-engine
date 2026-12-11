@@ -6,9 +6,9 @@
 // writes.
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
-import { configFileName, defaultDesignEngineDirectory, generatedCSSFile } from "./config.js";
-import { diffCopies } from "./unified-diff.js";
-import { checkDesignEngineDirectory, loadDesignEngineDirectory, type RootPath } from "./vite-plugin.js";
+import { configFileName, defaultDesignEngineDirectory, generatedCSSFile } from "./config.ts";
+import { diffCopies } from "./unified-diff.ts";
+import { checkDesignEngineDirectory, loadDesignEngineDirectory, type RootPath } from "./vite-plugin.ts";
 
 // The templates, the master components and registry.json sit next to src/ in the workspace and next to dist/ in the
 // published package.

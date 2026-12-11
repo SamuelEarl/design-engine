@@ -2,17 +2,17 @@ import { dirname, isAbsolute, matchesGlob, relative, resolve, sep } from "node:p
 import { globSync, mkdirSync, readFileSync, statSync, writeFileSync, existsSync } from "node:fs";
 import { runnerImport } from "vite";
 import type { ErrorPayload, Plugin, ResolvedConfig, ViteDevServer } from "vite";
-import { buildCSS, buildRuntimeData } from "./builder.js";
-import type { BuildInput, RuntimeData } from "./builder.js";
-import { configFileName, defaultDesignEngineDirectory, generatedCSSFile } from "./config.js";
-import { docsLinks, seeDocs } from "./docs-links.js";
-import { usesFallbacks } from "./first-that-works.js";
-import type { DesignEngineConfig } from "./config.js";
-import { isConditionKey } from "./engine.js";
-import { scanFile } from "./scanner.js";
-import { missingClassEvent } from "./dev-events.js";
-import type { MissingClassData } from "./dev-events.js";
-import type { StyleObject } from "./types.js";
+import { buildCSS, buildRuntimeData } from "./builder.ts";
+import type { BuildInput, RuntimeData } from "./builder.ts";
+import { configFileName, defaultDesignEngineDirectory, generatedCSSFile } from "./config.ts";
+import { docsLinks, seeDocs } from "./docs-links.ts";
+import { usesFallbacks } from "./first-that-works.ts";
+import type { DesignEngineConfig } from "./config.ts";
+import { isConditionKey } from "./engine.ts";
+import { scanFile } from "./scanner.ts";
+import { missingClassEvent } from "./dev-events.ts";
+import type { MissingClassData } from "./dev-events.ts";
+import type { StyleObject } from "./types.ts";
 
 // An object is a style if it has a CSS property with a string value, or a ":" or "@" key.
 // Any other object is a group of styles, such as elementSizes.

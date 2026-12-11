@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { createCSS, createCSSFunction, refillRuntimeCopies } from "./css.js";
-import { firstThatWorks } from "./first-that-works.js";
-import { buildShorthandTable } from "./shorthands.js";
-import type { StyleObject } from "./types.js";
-import { theme } from "../templates/styles/theme.js";
+import { createCSS, createCSSFunction, refillRuntimeCopies } from "./css.ts";
+import { firstThatWorks } from "./first-that-works.ts";
+import { buildShorthandTable } from "./shorthands.ts";
+import type { StyleObject } from "./types.ts";
+import { theme } from "../templates/styles/theme.ts";
 
 // These tests use the full table, so they don't depend on which shorthands the app uses. They pass no class
 // list, so css() doesn't check classes.

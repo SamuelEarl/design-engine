@@ -3,7 +3,7 @@
 import { createRequire } from "node:module";
 import { generate, lexer, parse, walk } from "css-tree";
 import type { Atrule, CssNode } from "css-tree";
-import { forgivingPseudoClasses, pseudoSelectors, startingStylePattern } from "./mappings.js";
+import { forgivingPseudoClasses, pseudoSelectors, startingStylePattern } from "./mappings.ts";
 
 // mdn-data has no JSON module exports, so it is read with require, as css-tree reads it.
 const require = createRequire(import.meta.url);

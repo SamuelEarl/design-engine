@@ -20,7 +20,7 @@ This repo is `@thega/design-engine`. The repo root is the published package. [RE
 
 ## Setup
 
-pnpm is the package manager, at the version in `package.json`'s `packageManager` field (`corepack enable` installs it). Use Node 22.11 or later: `@changesets/cli` needs it, so `pnpm changeset` won't run on Node 20. Node 24 matches CI.
+pnpm is the package manager, at the version in `package.json`'s `packageManager` field (`corepack enable` installs it). Use Node 22.18 or later: `@changesets/cli` needs 22.11, so `pnpm changeset` won't run on Node 20, and `pnpm test:pack` needs 22.18 to build an app linked to the repo. Node 24 matches CI.
 
 ```sh
 pnpm install
