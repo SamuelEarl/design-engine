@@ -13,6 +13,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
+import { stripVTControlCharacters } from "node:util";
 
 const packageDir = resolve(import.meta.dirname, "..");
 const require = createRequire(join(packageDir, "package.json"));
@@ -339,9 +340,15 @@ try {
     readFileSync(join(linkedAppDir, "src/design-engine/css/generated.css"), "utf-8").includes("--colors-ink:#123456"),
     "vite build works in an app linked to this repo, with no --configLoader flag",
   );
+  // Vitest colors its summary in CI (but not when it detects an AI agent), and the color codes sit between "Tests" and
+  // "1 passed", so strip them before matching.
+  const vitestOutput = stripVTControlCharacters(run("pnpm", ["exec", "vitest", "run"], linkedAppDir));
+  const vitestPassed = /Tests\s+1 passed/.test(vitestOutput);
   check(
-    /Tests\s+1 passed/.test(run("pnpm", ["exec", "vitest", "run"], linkedAppDir)),
-    "vitest run works in an app linked to this repo, with no --configLoader flag",
+    vitestPassed,
+    vitestPassed
+      ? "vitest run works in an app linked to this repo, with no --configLoader flag"
+      : `vitest run works in an app linked to this repo, with no --configLoader flag (output:\n${vitestOutput})`,
   );
 
   passed = true;
