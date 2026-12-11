@@ -67,7 +67,11 @@ Run single test files while working, and every suite above once at the end. When
 - A changeset for a change to `templates/` or `components/` gives the snippet an app pastes into its copy, and the `pnpm exec dsngn diff ...` command that shows the difference. An app owns its copy, so the changelog is the only way it learns of the change.
 - The root package is published and must never be private; the playground must stay private. `test/package.test.ts` guards both, and the release workflow's shape.
 - Never add an npm token to the release workflow: it publishes through trusted publishing, and only its publish job has `id-token: write`.
-- The `pnpm-workspace.yaml` entry `minimumReleaseAgeExclude` for `solid-js` and `@solidjs/*` stays until Solid 2.0 is stable.
+- `pnpm-workspace.yaml` excludes `@solidjs/testing-library` from `minimumReleaseAge` because it is still a prerelease. Remove the entry when it ships a stable release. The other Solid packages are stable and get no exception.
+
+## Solid.js: ALWAYS read docs before answering questions or coding
+
+The components and the playground use Solid 2. Before any Solid.js questions or work, find and read the relevant docs on the [SolidJS Documentation](https://docs.solidjs.com/llms.txt) page. Your training data is outdated — the online docs are the source of truth.
 
 ## Trying a change in an app: never commit the `link:` override
 

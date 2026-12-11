@@ -20,11 +20,11 @@ catalog:
   mdn-data: 2.27.1
 
   # The playground and the master components' tests. Never dependencies of the published package.
-  solid-js: ^2.0.0-rc.11
-  "@solidjs/web": ^2.0.0-rc.11
-  "@solidjs/vite-plugin": ^3.0.0-next.46
-  "@solidjs/diagnostics": ^2.0.0-rc.11
-  "@solidjs/testing-library": ^1.0.0-beta.3
+  solid-js: ^2.0.5
+  "@solidjs/web": ^2.0.5
+  "@solidjs/vite-plugin": ^3.0.1
+  "@solidjs/diagnostics": ^2.0.5
+  "@solidjs/testing-library": ^1.0.0-rc.2
   "@testing-library/jest-dom": ^7.0.0
   "@fontsource-variable/inter": ^5.3.0
   solid-icons: ^1.2.0
@@ -42,16 +42,13 @@ publicHoistPattern:
   - '@fontsource-variable/inter'
   - '@testing-library/*'
 
-# The Solid packages release in lockstep and track the prerelease cycle
-# closely — exclude the whole family from any minimumReleaseAge policy so
-# fresh Solid releases install immediately. The same entry as BackOps.
-#
-# NOTE: remove this exclusion once Solid 2.0 is stable. At that point a
-# caret range nearly always contains an age-satisfying release and the
-# policy can protect these packages like any other.
+# Solid 2.0 is stable, so the other Solid packages fall under any
+# minimumReleaseAge policy like every other package. `@solidjs/testing-library`
+# is still a prerelease (1.0.0-rc.x): a prerelease caret range rarely holds an
+# age-satisfying release, so exclude it until it ships a stable 1.0, then
+# remove the entry. The same entry as BackOps.
 minimumReleaseAgeExclude:
-  - solid-js
-  - '@solidjs/*'
+  - '@solidjs/testing-library'
 
 onlyBuiltDependencies:
   - esbuild
