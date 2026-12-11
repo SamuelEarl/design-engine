@@ -203,6 +203,8 @@ try {
   checkHas(["LICENSE", "CHANGELOG.md"], "the tarball has the LICENSE and the CHANGELOG");
   checkHasNo(isGeneratedCSS, "the tarball has no generated.css");
   checkHasNo(isTestFile, "the tarball has no test files");
+  // virtual-module.ts only declares types, so the virtual-module.js tsc writes for it is empty.
+  checkHasNo((path) => path === "dist/virtual-module.js", "the tarball has no empty dist/virtual-module.js");
 
   // pnpm pack applies publishConfig, so the packed package.json points at the build output.
   const packedManifest = JSON.parse(run("tar", ["-xzOf", tarball, "package/package.json"], tempDir));
@@ -239,7 +241,7 @@ try {
   console.log("Type check:");
   const installedCSSTypes = readFileSync(join(appDir, "node_modules/@thega/design-engine/dist/css.d.ts"), "utf-8");
   check(
-    installedCSSTypes.includes('/// <reference path="virtual-module.d.ts"'),
+    /^\/\/\/ <reference path="(\.\/)?virtual-module\.d\.ts"/m.test(installedCSSTypes),
     "dist/css.d.ts references virtual-module.d.ts",
   );
   for (const [config, resolution] of [["tsconfig.json", "bundler"], ["tsconfig.nodenext.json", "nodenext"]]) {
