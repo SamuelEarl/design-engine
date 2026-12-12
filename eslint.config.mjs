@@ -1,5 +1,5 @@
 // Linting and formatting for the whole repo: the engine (src/, bin/, scripts/, test/), the master copies (components/,
-// templates/) and the playground. @stylistic does the formatting, so there's no Prettier. The same setup as BackOps.
+// templates/) and the playground. @stylistic does the formatting, so there's no Prettier.
 // Run it with `pnpm lint:check` and `pnpm lint:fix`.
 import stylistic from "@stylistic/eslint-plugin";
 import tseslint from "typescript-eslint";

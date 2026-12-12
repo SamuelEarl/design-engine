@@ -19,7 +19,7 @@ catalog:
   csstype: 3.2.3
   mdn-data: 2.27.1
 
-  # Linting and formatting (eslint.config.mjs). The same versions as BackOps.
+  # Linting and formatting (eslint.config.mjs).
   eslint: ^10.11.0
   typescript-eslint: ^8.70.1
   "@stylistic/eslint-plugin": ^5.10.0
@@ -53,7 +53,7 @@ publicHoistPattern:
 # minimumReleaseAge policy like every other package. `@solidjs/testing-library`
 # is still a prerelease (1.0.0-rc.x): a prerelease caret range rarely holds an
 # age-satisfying release, so exclude it until it ships a stable 1.0, then
-# remove the entry. The same entry as BackOps.
+# remove the entry.
 minimumReleaseAgeExclude:
   - '@solidjs/testing-library'
 
