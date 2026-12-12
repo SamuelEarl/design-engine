@@ -249,7 +249,8 @@ try {
   for (const [config, resolution] of [["tsconfig.json", "bundler"], ["tsconfig.nodenext.json", "nodenext"]]) {
     try {
       run("pnpm", ["exec", "tsc", "-p", config], appDir);
-    } catch (error) {
+    }
+    catch (error) {
       // tsc prints its errors to stdout, and the handler at the bottom prints only stderr when there is any, so this
       // step adds both to the message.
       throw new Error(`test:pack: the app's tsc (${resolution} resolution) fails against the packed types:\n${error.stdout}${error.stderr}`);

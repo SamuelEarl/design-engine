@@ -42,7 +42,7 @@ describe("the dsngn placeholder package", () => {
       encoding: "utf-8",
     });
 
-    expect(result.stderr).toContain(`pnpm exec dsngn diff 'my file' 'it'\\''s'`);
+    expect(result.stderr).toContain("pnpm exec dsngn diff 'my file' 'it'\\''s'");
   });
 
   it("repeats the arguments it was given in the commands it suggests, or suggests --help without any", () => {

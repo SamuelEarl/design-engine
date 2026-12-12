@@ -16,6 +16,7 @@ This repo is `@thega/design-engine`: an atomic CSS engine, its Vite plugin, the 
 - `test/`: package-level tests (`package.test.ts`, `registry.test.ts`, `dsngn-placeholder.test.ts`) and `test/app`, a fixture app for the Vite plugin tests.
 - `scripts/test-pack.mjs`: the `test:pack` script.
 - `.changeset/`: the Changesets config and the changesets waiting for the next release. `CHANGELOG.md` is what Changesets writes from them.
+- `eslint.config.mjs`: the ESLint rules for the whole repo, formatting included (`@stylistic`).
 - `.github/workflows/`: `ci.yml` runs every check on pull requests and on pushes to `main` and `dev`; `release.yml` opens the Version Packages PR and publishes to npm through trusted publishing.
 - `placeholder/dsngn/`: the `dsngn` placeholder package on npm. It is outside the workspace and published by hand, never by the release workflow.
 - `CONTRIBUTING.md`: changesets, the release checklist, the release flow and the one-time npm setup. `LICENSE`: MIT.
@@ -30,6 +31,13 @@ This repo is `@thega/design-engine`: an atomic CSS engine, its Vite plugin, the 
 ## Commands
 
 pnpm is the package manager (`packageManager` in `package.json`). In docs and CLI messages, give the pnpm command first and the npm one only as an alternative.
+
+Lint and format the whole repo (the engine, `components/`, `templates/` and the playground) from the root, with the rules in `eslint.config.mjs`:
+
+```sh
+pnpm lint:check  # eslint .
+pnpm lint:fix    # eslint . --fix
+```
 
 At the root (the engine, the CLI and the registry, not the components):
 

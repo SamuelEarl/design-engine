@@ -31,12 +31,15 @@ pnpm install
 CI (`.github/workflows/ci.yml`) runs these on every pull request and every push to `main` and `dev`. Run them before you open a pull request:
 
 ```sh
+pnpm lint:check
 pnpm typecheck
 pnpm test:unit
 pnpm --filter ./playground typecheck
 pnpm --filter ./playground test:unit
 pnpm test:pack
 ```
+
+`pnpm lint:check` runs ESLint on the whole repo: the engine, the master components and templates, and the playground. The rules are in `eslint.config.mjs`. The `@stylistic` plugin does the formatting too, so there's no Prettier. `pnpm lint:fix` fixes whatever ESLint can fix by itself. `make lint-check` and `make lint-fix` run the same two scripts.
 
 `pnpm test:unit` includes the release guards in `test/package.test.ts`: the root package must not be private, the playground must stay private, and the release workflow must test the package before it publishes and publish without an npm token.
 

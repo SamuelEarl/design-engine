@@ -2,7 +2,7 @@
 // The dsngn package on npm is a placeholder. The real dsngn CLI comes with @thega/design-engine. This package holds
 // the name, so `npx dsngn` in an app without @thega/design-engine runs this message instead of someone else's dsngn.
 // Quote an argument with whitespace or quotes in it, so the suggested command passes the same arguments.
-const quote = (arg) => (/[\s"'\\$`]/.test(arg) ? `'${arg.replaceAll("'", `'\\''`)}'` : arg);
+const quote = (arg) => (/[\s"'\\$`]/.test(arg) ? `'${arg.replaceAll("'", "'\\''")}'` : arg);
 const suggestedArgs = process.argv.slice(2).map(quote).join(" ") || "--help";
 
 console.error(

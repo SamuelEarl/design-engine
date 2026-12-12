@@ -93,36 +93,23 @@ preview-prod:
 
 # -------------------------
 # Linting and Formatting
-# ESLint along with the @stylistic plugin handles linting and formatting and they are configured to run on save.
-# These targets can be used outside of file saving, if necessary.
+# ESLint with the @stylistic plugin handles both linting and formatting (eslint.config.mjs), so there's no Prettier and
+# no separate format targets. If your editor runs ESLint on save, you need these only to check or fix the whole repo.
 # -------------------------
 
-# Lint and format code.
+# Check the whole repo for linting and formatting issues. CI runs this too.
 .PHONY: lint-check
 lint-check:
 	@clear
 	@echo "🔍  Checking for linting and formatting issues...\n"
 	@pnpm run lint:check
 
+# Fix every linting and formatting issue ESLint can fix by itself.
 .PHONY: lint-fix
 lint-fix:
 	@clear
 	@echo "✏️  Fixing linting and formatting issues...\n"
 	@pnpm run lint:fix
-
-# # Check code formatting.
-# .PHONY: format-check
-# format-check:
-# 	@clear
-# 	@echo "🔍  Checking code formats...\n"
-# 	@pnpm run format:check
-
-# # Fix code formatting.
-# .PHONY: format-fix
-# format-fix:
-# 	@clear
-# 	@echo "✏️  Fixing code formats...\n"
-# 	@pnpm run format:fix
 
 
 # -------------------------

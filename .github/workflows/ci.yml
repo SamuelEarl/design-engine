@@ -1,6 +1,6 @@
-# Checks every pull request and every push to main and dev: the root package (engine, Vite plugin, dsngn CLI and
-# the publish guards in test/package.test.ts), the playground and the components, and the package the way npm users
-# get it (test:pack).
+# Checks every pull request and every push to main and dev: ESLint over the whole repo, the root package (engine, Vite
+# plugin, dsngn CLI and the publish guards in test/package.test.ts), the playground and the components, and the package
+# the way npm users get it (test:pack).
 name: CI
 
 on:
@@ -38,6 +38,10 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      # ESLint over the whole repo (eslint.config.mjs): linting and, through @stylistic, formatting.
+      - name: Lint
+        run: pnpm lint:check
 
       - name: Typecheck the package
         run: pnpm typecheck

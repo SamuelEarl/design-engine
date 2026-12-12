@@ -13,7 +13,8 @@ const projectDir = process.env.CLAUDE_PROJECT_DIR ?? input.cwd ?? process.cwd();
 let pending = 0;
 try {
   pending = readdirSync(join(projectDir, ".changeset")).filter((name) => name.endsWith(".md") && name !== "README.md").length;
-} catch {
+}
+catch {
   // No .changeset folder on this checkout: report none.
 }
 

@@ -301,7 +301,8 @@ The repo's other files:
 - `LICENSE` is the MIT license
 - `CONTRIBUTING.md` explains how to work on the package, add a changeset and release
 - `.changeset/` holds the Changesets config and the changesets waiting for the next release
-- `.github/workflows/ci.yml` checks every pull request and every push to `main` and `dev`, and `.github/workflows/release.yml` opens the Version Packages PR and publishes to npm
+- `eslint.config.mjs` holds the ESLint rules for the whole repo. The `@stylistic` plugin does the formatting, so there's no Prettier. `pnpm lint:check` runs it, and `pnpm lint:fix` fixes what it can
+- `.github/workflows/ci.yml` lints and checks every pull request and every push to `main` and `dev`, and `.github/workflows/release.yml` opens the Version Packages PR and publishes to npm
 - `placeholder/dsngn/` is the `dsngn` package on npm, which only tells whoever runs it to install `@thega/design-engine`. It is published by hand, outside the workspace and the release workflow
 
 ## How css() works

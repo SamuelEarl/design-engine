@@ -193,10 +193,10 @@ type SectionGroup = (typeof sectionGroups)[number]["id"];
 // aren't registry components show the Design Engine at work and go in the "design-engine" group.
 function Section(props: { name: string; group?: SectionGroup; children: JSX.Element }) {
   // An id can't contain whitespace, so "at-rule aliases" becomes "playground-at-rule-aliases".
-  const headingId = `playground-${props.name.replaceAll(" ", "-")}`;
+  const headingId = () => `playground-${props.name.replaceAll(" ", "-")}`;
   return (
-    <section aria-labelledby={headingId} data-group={props.group ?? "components"} class={css(sectionStyles)}>
-      <h2 id={headingId} class={css(sectionHeadingStyles)}>
+    <section aria-labelledby={headingId()} data-group={props.group ?? "components"} class={css(sectionStyles)}>
+      <h2 id={headingId()} class={css(sectionHeadingStyles)}>
         {props.name}
       </h2>
       {props.children}

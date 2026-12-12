@@ -230,22 +230,22 @@ async function copyTemplates({ appRoot, force }: Run): Promise<CliResult> {
         : []),
       ...(overwritten.length > 0
         ? [
-            ...(copied.length > 0 ? [""] : []),
-            "Overwrote these files with the current templates:",
-            ...overwritten.map((file) => `  ${dir}/${file}`),
-          ]
+          ...(copied.length > 0 ? [""] : []),
+          "Overwrote these files with the current templates:",
+          ...overwritten.map((file) => `  ${dir}/${file}`),
+        ]
         : []),
       ...(copied.length === 0 && overwritten.length === 0
         ? [`No template files were copied: ${dir} already has all of them.`]
         : []),
       ...(kept.length > 0
         ? [
-            "",
-            "Kept these files, which already exist:",
-            ...kept.map((file) => `  ${dir}/${file}`),
-            "Run `pnpm exec dsngn diff templates` to see how they differ from the templates, or",
-            "`pnpm exec dsngn copy templates --force` to overwrite them.",
-          ]
+          "",
+          "Kept these files, which already exist:",
+          ...kept.map((file) => `  ${dir}/${file}`),
+          "Run `pnpm exec dsngn diff templates` to see how they differ from the templates, or",
+          "`pnpm exec dsngn copy templates --force` to overwrite them.",
+        ]
         : []),
       ...(writeConfig ? ["", `Wrote ${configFileName}.`] : []),
       "",
@@ -359,16 +359,16 @@ function copyComponents(
   const list = (paths: string[]) => paths.map((file) => `  ${appComponentsDir}/${file}`);
   const keptHints = everyComponent
     ? [
-        "Run `pnpm exec dsngn diff components` to see how they differ from the master copy, or",
-        "`pnpm exec dsngn copy components --force` to overwrite them.",
-      ]
+      "Run `pnpm exec dsngn diff components` to see how they differ from the master copy, or",
+      "`pnpm exec dsngn copy components --force` to overwrite them.",
+    ]
     : [
-        `Run \`pnpm exec dsngn diff ${keptComponents.join(" ")}\` to see how they differ from the master copy.`,
-        ...(keptOwners.length > 0
-          ? [`Run \`pnpm exec dsngn copy ${keptOwners.join(" ")} --force\` to overwrite the components' own files.`]
-          : []),
-        ...(keptShared ? ["Only `pnpm exec dsngn copy components --force` overwrites the shared files."] : []),
-      ];
+      `Run \`pnpm exec dsngn diff ${keptComponents.join(" ")}\` to see how they differ from the master copy.`,
+      ...(keptOwners.length > 0
+        ? [`Run \`pnpm exec dsngn copy ${keptOwners.join(" ")} --force\` to overwrite the components' own files.`]
+        : []),
+      ...(keptShared ? ["Only `pnpm exec dsngn copy components --force` overwrites the shared files."] : []),
+    ];
   return success(
     [
       ...(copied.length > 0 ? [`Copied into ${appComponentsDir}:`, ...list(copied), ""] : []),
@@ -378,12 +378,12 @@ function copyComponents(
         : []),
       ...(kept.length > 0
         ? [
-            "Kept these files, which the app already has:",
-            ...list(kept),
-            "",
-            ...keptHints,
-            "",
-          ]
+          "Kept these files, which the app already has:",
+          ...list(kept),
+          "",
+          ...keptHints,
+          "",
+        ]
         : []),
       ...(barrel.added.length > 0
         ? [`Re-exported from ${appComponentsDir}/${barrel.file}:`, ...barrel.added.map((line) => `  ${line}`), ""]

@@ -19,6 +19,13 @@ catalog:
   csstype: 3.2.3
   mdn-data: 2.27.1
 
+  # Linting and formatting (eslint.config.mjs). The same versions as BackOps.
+  eslint: ^10.11.0
+  typescript-eslint: ^8.70.1
+  "@stylistic/eslint-plugin": ^5.10.0
+  eslint-plugin-solid: ~0.18.0
+  globals: ^17.12.0
+
   # The playground and the master components' tests. Never dependencies of the published package.
   solid-js: ^2.0.5
   "@solidjs/web": ^2.0.5
