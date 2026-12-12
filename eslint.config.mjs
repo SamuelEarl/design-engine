@@ -33,14 +33,26 @@ export default [
       }],
     },
   },
-  // The Solid components and the pages that render them.
+  // The Solid components and the pages that render them. They are Solid 2, so they get the plugin's v2 preset: its
+  // settings switch the version-aware rules to Solid 2 semantics, and it adds the Solid 2 rules (removed APIs,
+  // single-argument createEffect, store mutation outside the setter and more). The block covers .ts files too: the
+  // import-gated rules fire only in files that import Solid, so the others are untouched. The last two rules are the
+  // plugin's typescript preset tweaks, because tsc already checks JSX names and namespaces.
   {
-    files: ["components/**/*.tsx", "templates/**/*.tsx", "playground/**/*.tsx", "test/app/**/*.tsx"],
+    files: [
+      "components/**/*.{ts,tsx}",
+      "templates/**/*.{ts,tsx}",
+      "playground/**/*.{ts,tsx}",
+      "test/app/**/*.{ts,tsx}",
+    ],
     plugins: {
       solid,
     },
+    settings: solid.configs.v2.settings,
     rules: {
-      ...solid.configs.recommended.rules,
+      ...solid.configs.v2.rules,
+      "solid/jsx-no-undef": ["error", { typescriptEnabled: true }],
+      "solid/no-unknown-namespaces": "off",
     },
     languageOptions: {
       globals: globals.browser,
