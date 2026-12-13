@@ -1,7 +1,7 @@
 // Checks the package the way an app installs it from npm. It packs the package, checks that the tarball holds the
 // build output, the templates, the master components and registry.json but no generated.css or test files, installs
 // the tarball into a temporary app outside the workspace, runs the app's tsc, a client build and an SSR build there,
-// and runs `dsngn copy templates`, `copy buttons`, `diff templates`, `diff buttons` and `diff components` from the
+// and runs `dsngn init`, `copy templates`, `copy buttons`, `diff templates`, `diff buttons` and `diff components` from the
 // installed bin. In the workspace the package is linked, so Vite treats it as source, and the unit tests can't catch a
 // bug that only shows when the package sits in node_modules, such as Node loading css.js and failing on its
 // virtual:design-engine import, or an app's tsc not finding the virtual:design-engine types.
@@ -26,6 +26,16 @@ const { packageManager } = JSON.parse(readFileSync(join(packageDir, "package.jso
 
 // A small app with its own theme, base, and css() calls, a client entry, and an SSR entry.
 const appFiles = {
+  "design-engine.config.ts": [
+    "import { defineConfig } from \"@thega/design-engine\";",
+    "",
+    "export default defineConfig({",
+    "  imports: \"relative\",",
+    "  designEngineDirectory: \"src/design-engine\",",
+    "  componentsDirectory: \"src/components\",",
+    "});",
+    "",
+  ],
   "vite.config.ts": [
     "import { defineConfig } from \"vite\";",
     "import { designEnginePlugin } from \"@thega/design-engine/vite\";",
@@ -278,24 +288,29 @@ try {
   check(html === "<div class=\"padding_size-3\"></div>", "the SSR bundle runs in Node and renders the class");
 
   // The installed dsngn bin runs dist/cli.js, which needs the templates in the tarball. The folder sits inside the
-  // app, so the config that `copy templates` writes resolves @thega/design-engine from the app's node_modules.
+  // app, so the config that `init` writes resolves @thega/design-engine from the app's node_modules.
   console.log("dsngn CLI:");
   const templatesApp = join(appDir, "templates-app");
   mkdirSync(templatesApp);
   const bin = join(appDir, "node_modules/.bin/dsngn");
+  run(bin, ["init", "--imports", "relative", "--design-engine-directory", "src/design-engine",
+    "--components-directory", "src/components"], templatesApp);
+  check(readFileSync(join(templatesApp, "design-engine.config.ts"), "utf-8").includes("imports: \"relative\""), "init writes the config");
   run(bin, ["copy", "templates"], templatesApp);
   const copiedTheme = readFileSync(join(templatesApp, "src/design-engine/styles/theme.ts"), "utf-8");
   check(copiedTheme === readFileSync(join(packageDir, "templates/styles/theme.ts"), "utf-8"), "copy templates copies the templates");
-  check(readFileSync(join(templatesApp, "design-engine.config.ts"), "utf-8").includes("defineConfig"), "copy templates writes the config");
   check(run(bin, ["diff", "templates"], templatesApp).includes("match the current templates"), "diff templates reads the config");
   check(!existsSync(join(appDir, "node_modules/.bin/design-engine")), "the package has no design-engine bin");
 
   // The component targets read registry.json and components/ from the tarball. templates-app has the Design Engine
-  // set up, so `copy buttons` works there.
+  // set up, so `copy buttons` works there. Its config sets imports to "relative", so the copy imports the folders by
+  // relative paths in place of the master copy's aliases.
   run(bin, ["copy", "buttons"], templatesApp);
   const copiedButton = readFileSync(join(templatesApp, "src/components/buttons/Button.tsx"), "utf-8");
-  const masterButton = readFileSync(join(packageDir, "components/buttons/Button.tsx"), "utf-8");
-  check(copiedButton === masterButton, "copy buttons copies a component");
+  const masterButton = readFileSync(join(packageDir, "components/buttons/Button.tsx"), "utf-8")
+    .replace("from \"@/design-engine\"", "from \"../../design-engine\"")
+    .replace("from \"@/components/types\"", "from \"../types\"");
+  check(copiedButton === masterButton, "copy buttons copies a component, with relative imports");
   check(run(bin, ["diff", "buttons"], templatesApp).includes("match the master copy"), "diff buttons compares the component");
   check(run(bin, ["diff", "components"], templatesApp).includes("match the master copy"), "diff components compares the copies");
 

@@ -6,28 +6,29 @@ The Design Engine Components are not a component library you install and import.
 
 ## The app owns the copy
 
-- Components live in your app's `src/components/`, one folder per component, such as `src/components/buttons/`.
+- Components live in your app's components folder, one folder per component, such as `src/components/buttons/`. The folder is `componentsDirectory` in `design-engine.config.ts` (see [Configuration](../README.md#configuration)).
 - Each folder comes with the component's docs (such as `BUTTONS.md`), so they travel with the code. The components' tests stay in the master copy and aren't copied.
 - Change your copies freely. `dsngn copy` never overwrites a file your app already has, unless you pass `--force`.
 - Never `import` the master copy from `@thega/design-engine`. The package has no exports for the components, on purpose: it holds a snapshot of them for its release only so `dsngn copy` can copy them.
-- Copied components keep their `@/design-engine` imports, so your app's own theme applies to them.
+- Copied components import your app's Design Engine folder, so your app's own theme applies to them. `dsngn copy` writes their `@/design-engine` and `@/components/...` imports as `imports` in `design-engine.config.ts` says: by relative paths for `"relative"`, such as `"../../design-engine"`, or through each folder's `@` alias for `"alias"`, such as `"@/design-engine"`. `dsngn diff` allows for this, so the import lines never show up as differences.
 
 ## Requirements
 
 - Node 20.12 or newer.
 - A Solid 2 app with the Design Engine set up. If it isn't set up yet, run this in the app root:
   ```sh
+  pnpm exec dsngn init
   pnpm exec dsngn copy templates
   ```
-  With npm: `npx dsngn copy templates`.
-- A `@` alias that points at the app's `src/` folder, in both `vite.config.ts` and `tsconfig.json`. Copied components import `@/design-engine` and `@/components/...`.
+  With npm: `npx dsngn init`, then `npx dsngn copy templates`.
+- With `imports: "alias"` only, a `@` alias that points at the app's `src/` folder, in both `vite.config.ts` and `tsconfig.json` (see [The `@` alias](../README.md#the--alias)). `imports: "relative"` needs no alias.
 - `solid-icons`, which some components use for their icons.
 
 ## Commands
 
 Run the commands in the app root, next to `vite.config.ts`.
 
-The commands are part of the `dsngn` CLI that comes with `@thega/design-engine`. The grammar is `dsngn <copy|diff> <target...> [--force]`, where a target is `templates`, `components` or a component name. You can mix targets, such as `dsngn copy templates buttons`, and they run in the order given. An unknown component name makes `dsngn` exit with code 1 before it copies or compares anything. The message lists the component names.
+The commands are part of the `dsngn` CLI that comes with `@thega/design-engine`. They read `design-engine.config.ts`, which `pnpm exec dsngn init` writes. The grammar is `dsngn <copy|diff> <target...> [--force]`, where a target is `templates`, `components` or a component name. You can mix targets, such as `dsngn copy templates buttons`, and they run in the order given. An unknown component name makes `dsngn` exit with code 1 before it copies or compares anything. The message lists the component names.
 
 With npm, use `npx dsngn` in place of `pnpm exec dsngn`.
 
@@ -37,16 +38,15 @@ With npm, use `npx dsngn` in place of `pnpm exec dsngn`.
 pnpm exec dsngn copy <component>...
 ```
 
-`copy` copies each named component into `src/components/`, with the components it depends on and the shared files it needs (such as `types.ts`). For example, `copy links` also copies `buttons/` and `types.ts`, because `ButtonLink` uses the button styles.
+`copy` copies each named component into the components folder (`componentsDirectory`), with the components it depends on and the shared files it needs (such as `types.ts`). For example, `copy links` also copies `buttons/` and `types.ts`, because `ButtonLink` uses the button styles.
 
-- It checks for the Design Engine first. If the app has neither `design-engine.config.ts` nor `src/design-engine/`, it writes nothing, exits with code 1 and prints:
+- It checks for the Design Engine first. If the app's `designEngineDirectory` doesn't exist, it writes nothing, exits with code 1 and prints:
   ```
-  dsngn: the Design Engine isn't set up in this app, so no components were copied. The components import their
-  styles from it, and the app has no design-engine.config.ts and no src/design-engine folder.
-  Run `pnpm exec dsngn copy templates` to set it up, then run this command again.
+  dsngn: the Design Engine folder "src/design-engine" doesn't exist, so no components were copied. The components import their styles from it.
+  Run `pnpm exec dsngn copy templates` to copy the templates into it, then run `pnpm exec dsngn copy buttons` again.
   ```
 - It keeps every file the app already has, even if the file differs from the master copy, and lists the kept files. So `copy links` after `copy buttons` copies only `links/`. To see how the kept files differ, run the `diff` command it prints.
-- It re-exports the components from your barrel, `src/components/index.tsx` (or `index.ts` if your app has that), so pages can import them from `@/components`. It adds an `export * from "./<folder>/<File>";` line for each component file (`.tsx`) of the named components and the components they depend on, and lists the lines it added. It creates the barrel if it's missing, skips a file the barrel already re-exports in any form, such as `export { Button } from "./buttons/Button";`, and never changes or removes your own lines.
+- It re-exports the components from your barrel, `index.tsx` in the components folder (or `index.ts` if your app has that), so pages can import them from the folder. It adds an `export * from "./<folder>/<File>";` line for each component file (`.tsx`) of the named components and the components they depend on, and lists the lines it added. It creates the barrel if it's missing, skips a file the barrel already re-exports in any form, such as `export { Button } from "./buttons/Button";`, and never changes or removes your own lines.
 - It checks the app's `package.json` for the npm packages the copied components import (their `packages` in `registry.json`), including the components copied as dependencies. A package counts as installed when the app's `package.json` lists it in `dependencies`, `devDependencies`, `peerDependencies` or `optionalDependencies`. In a pnpm workspace, a package the workspace root's `package.json` lists counts too, because the app can import it from there. dsngn finds the root by looking for `pnpm-workspace.yaml` in the folders above the app. Any other package gets a warning with the components that import it and the command that installs it in the app. The files are copied anyway, and the exit code stays 0. For example, `copy tables` in an app without `solid-icons` ends with:
   ```
   Warning: the copied components import npm packages that the app's package.json doesn't list:
@@ -118,7 +118,7 @@ The published package runs the compiled `dist/cli.js` instead. `pnpm build` comp
 }
 ```
 
-- `files`: every file in the component's folder except its tests, including its docs, relative to `components/` here and to `src/components` in an app.
+- `files`: every file in the component's folder except its tests, including its docs, relative to `components/` here and to the components folder in an app.
 - `components`: the other registry components it imports. `copy` copies them too, and the components they need in turn.
 - `packages`: the npm packages its files import, by package name (`solid-icons` for `solid-icons/ri`). App aliases (`@/…`) and relative imports aren't listed. The app must have these packages installed: `copy` warns about any that neither its `package.json` nor its pnpm workspace root's lists.
 - `sharedFiles`: loose files in `components/` that it imports, such as `types.ts` and `utils.ts`.
@@ -129,7 +129,7 @@ Test files (`*.test.ts`, `*.test.tsx`) are left out of the registry, so `copy` n
 
 ## The master copy and the playground
 
-The master copy is in `components/`. The playground in `playground/` shows every component without an app. It uses the master copies in place, with no copies of its own: its `@/components` alias points to `components/` and its `@/design-engine` alias to `templates/`. Its Vite plugin writes `generated.css` into `templates/css/`, where Git ignores it.
+The master copy is in `components/`. The playground in `playground/` shows every component without an app. It uses the master copies in place, with no copies of its own: its `design-engine.config.ts` sets `imports: "alias"`, its `@/components` alias points to `components/` and its `@/design-engine` alias to `templates/`. Its Vite plugin writes `generated.css` into `templates/css/`, where Git ignores it.
 
 ```bash
 pnpm --filter ./playground dev        # the page, on port 4200

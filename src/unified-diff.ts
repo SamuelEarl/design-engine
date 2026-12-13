@@ -6,21 +6,22 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 // One of the app's copies and the master file it was copied from. appFile is relative to the app root and is the
-// diff's "---" name; masterName is its "+++" name.
-export type Copy = { appFile: string; masterPath: string; masterName: string };
+// diff's "---" name; masterName is its "+++" name. masterText, when given, is what the copy started as, such as the
+// master file with its imports rewritten for the app, and is compared in place of the file at masterPath.
+export type Copy = { appFile: string; masterPath: string; masterName: string; masterText?: string };
 
 // Returns one section for each copy that differs from its master file: a unified diff, or a "Missing:" line when the
 // app doesn't have the file. Copies that match get no section. Compares with "\n" line endings, so a copy that Git
 // checked out with CRLF endings doesn't differ on every line.
 export function diffCopies(appRoot: string, copies: Copy[]): string[] {
   const sections: string[] = [];
-  for (const { appFile, masterPath, masterName } of copies) {
+  for (const { appFile, masterPath, masterName, masterText } of copies) {
     if (!existsSync(join(appRoot, appFile))) {
       sections.push(`Missing: ${appFile}\n`);
       continue;
     }
     const mine = readFileSync(join(appRoot, appFile), "utf-8").replaceAll("\r\n", "\n");
-    const master = readFileSync(masterPath, "utf-8").replaceAll("\r\n", "\n");
+    const master = (masterText ?? readFileSync(masterPath, "utf-8")).replaceAll("\r\n", "\n");
     if (mine !== master) sections.push(unifiedDiff(mine, master, appFile, masterName));
   }
   return sections;

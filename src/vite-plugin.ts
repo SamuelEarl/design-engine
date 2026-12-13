@@ -1,13 +1,14 @@
-import { dirname, isAbsolute, matchesGlob, relative, resolve, sep } from "node:path";
+import { dirname, matchesGlob, resolve } from "node:path";
 import { globSync, mkdirSync, readFileSync, statSync, writeFileSync, existsSync } from "node:fs";
 import { runnerImport } from "vite";
 import type { ErrorPayload, Plugin, ResolvedConfig, ViteDevServer } from "vite";
 import { buildCSS, buildRuntimeData } from "./builder.ts";
 import type { BuildInput, RuntimeData } from "./builder.ts";
-import { configFileName, defaultDesignEngineDirectory, generatedCSSFile } from "./config.ts";
+import { checkConfig, toPosixPath, toRootPath } from "./app-folders.ts";
+import type { RootPath } from "./app-folders.ts";
+import { configFileName, generatedCSSFile } from "./config.ts";
 import { docsLinks, seeDocs } from "./docs-links.ts";
 import { usesFallbacks } from "./first-that-works.ts";
-import type { DesignEngineConfig } from "./config.ts";
 import { isConditionKey } from "./engine.ts";
 import { scanFile } from "./scanner.ts";
 import { missingClassEvent } from "./dev-events.ts";
@@ -44,21 +45,6 @@ export function collectStyles(exports: Record<string, unknown>, file: string): R
     if (isPlainObject(value)) walk(value, name);
   }
   return styles;
-}
-
-// A path relative to the app root with "/" separators on every platform, such as "src/App.tsx". The scanner's keys
-// and errors use these paths, so they match on Windows too. Vite and node:fs use absolute paths, which stay plain
-// strings, so the type catches an absolute path passed where a root path belongs.
-export type RootPath = string & { readonly __brand: "RootPath" };
-
-// Takes a path that is already relative to the root, such as a globSync result.
-function toPosixPath(path: string): RootPath {
-  return path.split(sep).join("/") as RootPath;
-}
-
-// Takes an absolute path.
-function toRootPath(root: string, path: string): RootPath {
-  return toPosixPath(relative(root, path));
 }
 
 // The files in the app's Design Engine folder. The plugin reads the theme and base from them and writes
@@ -140,42 +126,20 @@ function isDirectory(path: string): boolean {
 // The parts of Vite's resolved config that importAppModule reads. The dsngn CLI passes its own, with no aliases.
 type AppContext = Pick<ResolvedConfig, "root"> & { resolve: Pick<ResolvedConfig["resolve"], "alias"> };
 
-// Reads designEngineDirectory from the app's design-engine.config.ts, or the default when there is no config.
-// The dsngn CLI uses it too, so both read the config the same way.
-export async function loadDesignEngineDirectory(config: AppContext): Promise<string> {
-  if (!isFile(resolve(config.root, configFilePath))) return defaultDesignEngineDirectory;
+// Reads the app's design-engine.config.ts, or returns undefined when the app has none. exported is the file's default
+// export, unchecked: the dsngn CLI reads the config here too, and both check it with checkConfig.
+export async function loadDesignEngineConfig(config: AppContext): Promise<{ exported: unknown } | undefined> {
+  if (!isFile(resolve(config.root, configFilePath))) return undefined;
   const { module } = await importAppModule(config, configFilePath);
-  const settings = (module.default ?? {}) as DesignEngineConfig;
-  return settings.designEngineDirectory ?? defaultDesignEngineDirectory;
-}
-
-// Checks that designEngineDirectory is relative and isn't the app root, and returns it relative to the root, such as
-// "src/design-engine" or, for a shared folder, "../shared". The dsngn CLI uses it too, and `copy` refuses a "../" folder.
-export function checkDesignEngineDirectory(root: string, directory: string): RootPath {
-  if (directory.startsWith("/") || isAbsolute(directory)) {
-    throw new Error(
-      `design-engine: designEngineDirectory "${directory}" must be relative to the app root, with no leading `
-      + `slash, such as "${defaultDesignEngineDirectory}".`,
-    );
-  }
-  const dir = toPosixPath(relative(root, resolve(root, directory)));
-  // The app root itself, such as "." or "". Its style module glob would scan node_modules.
-  if (dir === "") {
-    throw new Error(
-      `design-engine: designEngineDirectory "${directory}" is the app root. Set it to a folder inside the app, `
-      + `such as "${defaultDesignEngineDirectory}".`,
-    );
-  }
-  return dir;
+  return { exported: module.default };
 }
 
 // Checks the folder and the files the plugin needs, and returns their paths. Throws a clear error for a missing
 // folder or file, because a wrong designEngineDirectory would otherwise fail later with an unrelated import error.
-function resolveEngineFolder(root: string, directory: string): EngineFolder {
-  const dir = checkDesignEngineDirectory(root, directory);
+function resolveEngineFolder(root: string, dir: RootPath): EngineFolder {
   if (!isDirectory(resolve(root, dir))) {
     throw new Error(
-      `design-engine: the Design Engine folder "${directory}" doesn't exist. Set designEngineDirectory in `
+      `design-engine: the Design Engine folder "${dir}" doesn't exist. Set designEngineDirectory in `
       + `${configFileName} to the folder that holds index.ts, css/, and styles/, relative to the app root.`,
     );
   }
@@ -452,7 +416,13 @@ export function designEnginePlugin({
     // Saving design-engine.config.ts takes a server restart, because the folder is read here.
     async configResolved(resolvedConfig: ResolvedConfig) {
       config = resolvedConfig;
-      folder = resolveEngineFolder(config.root, await loadDesignEngineDirectory(config));
+      const loaded = await loadDesignEngineConfig(config);
+      if (loaded === undefined) {
+        throw new Error(
+          `design-engine: the app has no ${configFileName}. Run \`pnpm exec dsngn init\` in the app root to create it.`,
+        );
+      }
+      folder = resolveEngineFolder(config.root, checkConfig(config.root, loaded.exported, "design-engine").designEngineDirectory);
       const dir = dirname(folder.index);
       styleModulesGlobs = styleModulesGlob === undefined
         ? ["src/**/*.styles.ts", `${dir}/**/*.styles.ts`]

@@ -26,9 +26,29 @@ The package needs `vite` and `typescript` in the app.
 
 **Install first, then run `dsngn`.** Once the package is installed, `pnpm exec dsngn` (or `npx dsngn` with npm) runs the `dsngn` that comes with it. In an app without the package, `npx dsngn` downloads the npm package named `dsngn`, a placeholder that only prints how to install `@thega/design-engine`.
 
-### Copy the templates with `dsngn copy templates`
+### Create the config with `dsngn init`
 
 Run this in the app root, next to `vite.config.ts`:
+
+```sh
+pnpm exec dsngn init
+```
+
+With npm: `npx dsngn init`.
+
+`init` asks three questions and writes `design-engine.config.ts` with the answers. Press Enter to take the default answer, shown in parentheses after each question:
+
+1. How the copied components import the app's folders: `relative` or `alias` (`relative`).
+2. `designEngineDirectory`, the Design Engine folder (`src/design-engine`).
+3. `componentsDirectory`, the folder for the Design Engine Components (`src/components`).
+
+The two folders are paths relative to the app root, with no leading slash and no alias, such as `src/design-engine` or `src/ui`. `init` rejects `/src/ui` and `@/ui`, and asks again.
+
+See [Configuration](#configuration) for the three fields, and [`dsngn init`](#init) for its flags. The Vite plugin and every other `dsngn` command need the config.
+
+### Copy the templates with `dsngn copy templates`
+
+Run this in the app root:
 
 ```sh
 pnpm exec dsngn copy templates
@@ -36,15 +56,15 @@ pnpm exec dsngn copy templates
 
 With npm: `npx dsngn copy templates`.
 
-`copy templates` copies the templates into the app's Design Engine folder (`src/design-engine` unless `design-engine.config.ts` names another one):
+`copy templates` copies the templates into the app's Design Engine folder, `designEngineDirectory` in `design-engine.config.ts`:
 
 - `index.ts`: the local barrel (see [The local barrel](#the-local-barrel))
 - `css/main.css` and `css/preflight.css`
 - `styles/theme.ts`, `styles/base.ts` and `styles/elements.styles.ts`
 
-It writes `design-engine.config.ts` only when the app doesn't have one, and then prints the next steps.
+Then it prints the next steps. It never writes `design-engine.config.ts`, so it can be run again at any time.
 
-The copies belong to the app, the same way shadcn components do: edit them freely. The package never rewrites them. `copy templates` keeps every template file the app already has, copies the missing ones and lists the files it kept. To replace them all with the current templates, run `pnpm exec dsngn copy templates --force`. `--force` never overwrites `design-engine.config.ts`.
+The copies belong to the app, the same way shadcn components do: edit them freely. The package never rewrites them. `copy templates` keeps every template file the app already has, copies the missing ones and lists the files it kept. To replace them all with the current templates, run `pnpm exec dsngn copy templates --force`.
 
 [The `dsngn` CLI](#the-dsngn-cli) covers every command.
 
@@ -62,10 +82,11 @@ Then import `css/main.css` once in the app's entry file, such as `import "./desi
 
 ### The local barrel
 
-Components import from the app's own `src/design-engine/index.ts`, not from the package, usually through a `@/design-engine` alias:
+Components import from the app's own `src/design-engine/index.ts`, not from the package, by a relative path or through the `@/design-engine` alias, as `imports` in `design-engine.config.ts` says (see [Configuration](#configuration)):
 
 ```ts
-import { css, theme } from "@/design-engine";
+import { css, theme } from "../../design-engine"; // imports: "relative"
+import { css, theme } from "@/design-engine";     // imports: "alias"
 ```
 
 The barrel builds the app's `css()` from the app's theme with `createCSS(theme)`, and re-exports the package's types with the app's `theme`, `base` and `elementStyles`. Because it's a copy, an app can add its own exports to it.
@@ -84,14 +105,26 @@ It prints a unified diff for each template file that differs from the app's copy
 
 ## The `dsngn` CLI
 
-`dsngn` copies the master copy of the templates and the Design Engine Components into the app, and shows how the app's copies differ from the master copy. Run it in the app root, next to `vite.config.ts`, after [installing the package](#install). With npm, use `npx dsngn` in place of `pnpm exec dsngn`.
+`dsngn` writes the app's `design-engine.config.ts`, copies the master copy of the templates and the Design Engine Components into the app, and shows how the app's copies differ from the master copy. Run it in the app root, next to `vite.config.ts`, after [installing the package](#install). With npm, use `npx dsngn` in place of `pnpm exec dsngn`.
 
 The grammar is:
 
 ```sh
+pnpm exec dsngn init [--imports <alias|relative>] [--design-engine-directory <path>] [--components-directory <path>]
 pnpm exec dsngn <copy | diff> <target...> [--force]
 ```
 
+| Command | Description |
+| --- | --- |
+| `pnpm exec dsngn init` | Creates `design-engine.config.ts` in the app root. In a terminal it asks for the three fields; elsewhere, give them as flags (see [Init](#init)). It never changes a config the app already has. Every other command below needs the config: run one before it exists and it fails with an error that says to run `pnpm exec dsngn init` first. |
+| `pnpm exec dsngn copy templates` | Copies the templates (`index.ts`, `css/` and `styles/`) into `designEngineDirectory`. It keeps the files the app already has; `--force` overwrites them. |
+| `pnpm exec dsngn diff templates` | Shows how the app's copies of the templates differ from the current templates. Writes nothing. |
+| `pnpm exec dsngn copy buttons` | Copies the named components (here `buttons`) into `componentsDirectory`, with the components they depend on and their shared files, and re-exports them from the folder's `index.tsx`. Name several at once, such as `copy buttons links`. |
+| `pnpm exec dsngn diff buttons` | Shows how the app's copies of the named components differ from the master copy. Writes nothing. |
+| `pnpm exec dsngn copy components` | Copies every Design Engine Component and the shared files into `componentsDirectory`. |
+| `pnpm exec dsngn diff components` | Shows how every component the app has differs from the master copy. Writes nothing. |
+
+- `init` writes `design-engine.config.ts` (see [Init](#init)).
 - `copy` copies each target's master copy into the app. It keeps every file the app already has, and lists the files it kept.
 - `diff` prints how the app's copies differ from the master copy, as a unified diff per file. Lines starting with `-` are in the app's copy, and lines starting with `+` are in the master copy. It never writes anything.
 
@@ -103,18 +136,47 @@ A target is one of:
 
 `pnpm exec dsngn --help` prints the usage. With no arguments, an unknown verb, an unknown option or no target, `dsngn` prints the usage and exits with code 1.
 
+`copy` and `diff` read `design-engine.config.ts`, every target included. In an app without one, they copy and compare nothing, exit with code 1 and say to run `pnpm exec dsngn init` first. A config with a missing or invalid field fails the same way, with a message that names the field.
+
+### Init
+
+```sh
+pnpm exec dsngn init
+```
+
+In a terminal, `init` asks for the three fields of `design-engine.config.ts`, one question each (see [Create the config with `dsngn init`](#create-the-config-with-dsngn-init)). It checks each answer with the config's rules and asks again after an invalid one. Then it writes the config and prints the next step, `pnpm exec dsngn copy templates`. It copies nothing.
+
+Each flag answers one question, so `init` skips it:
+
+```sh
+pnpm exec dsngn init --imports relative --design-engine-directory src/design-engine --components-directory src/components
+```
+
+- `--imports <alias|relative>` sets `imports`.
+- `--design-engine-directory <path>` sets `designEngineDirectory`.
+- `--components-directory <path>` sets `componentsDirectory`.
+
+Each flag also takes its value after `=`, such as `--imports=alias`.
+
+With `imports: "alias"`, `init` doesn't read `tsconfig.json`: it only reminds you that the copied components need the `@` alias (see [The `@` alias](#the--alias)). `copy templates` works without it, and `copy <component>` stops with the steps to add it when it's missing.
+
+Without a terminal, such as in CI, a script or an agent, give all three flags: `init` never guesses an answer. A missing flag makes it exit with code 1, write nothing and print the full command above. An invalid flag value fails the same way.
+
+When the app already has `design-engine.config.ts`, `init` changes nothing and exits with code 1. Edit the file by hand, or delete it and run `pnpm exec dsngn init` again.
+
 ### Copy
 
 ```sh
-pnpm exec dsngn copy templates             # the templates, and design-engine.config.ts if it's missing
+pnpm exec dsngn copy templates             # the templates
 pnpm exec dsngn copy buttons               # one component
 pnpm exec dsngn copy buttons links tables  # several components
 pnpm exec dsngn copy components            # every component and every shared file
 ```
 
 - `copy <component...>` also copies the components it depends on and the shared files it needs. `copy links` copies `links/`, `buttons/` (`ButtonLink` uses the button styles) and `types.ts`.
-- It re-exports each copied component from the app's `src/components/index.tsx`, so pages can import it from `@/components`.
-- The components import their styles from the app's Design Engine folder, so copying a component in an app that has neither `design-engine.config.ts` nor `src/design-engine/` copies nothing and exits with code 1. Run `pnpm exec dsngn copy templates` first.
+- It copies the components into the app's components folder, `componentsDirectory` in `design-engine.config.ts`, and prints their paths there. It rewrites their `@/design-engine` and `@/components/...` imports to match `imports` in the config (see [Configuration](#configuration)).
+- It re-exports each copied component from the components folder's `index.tsx`, so pages can import it from the folder.
+- The components import their styles from the app's Design Engine folder, so copying a component when `designEngineDirectory` doesn't exist copies nothing and exits with code 1. Run `pnpm exec dsngn copy templates` first.
 
 ### `--force`: what it overwrites
 
@@ -122,7 +184,7 @@ pnpm exec dsngn copy components            # every component and every shared fi
 
 | Command | Overwrites | Keeps |
 | --- | --- | --- |
-| `copy templates --force` | every template file | `design-engine.config.ts` |
+| `copy templates --force` | every template file | nothing |
 | `copy links --force` | the named components' own files (`links/`) | the components they depend on (`buttons/`) and the shared files (`types.ts`) |
 | `copy components --force` | every component and every shared file | nothing |
 
@@ -259,16 +321,81 @@ The type (font) sizes are rounded to the nearest whole number that is a multiple
 
 ## Configuration
 
-The plugin (see [Register the Vite plugin](#register-the-vite-plugin)) and `dsngn` read the Design Engine folder from `design-engine.config.ts` in the app root. Without that file, it uses `src/design-engine`.
+The plugin (see [Register the Vite plugin](#register-the-vite-plugin)) and `dsngn` read `design-engine.config.ts` in the app root. `pnpm exec dsngn init` writes it (see [Init](#init)):
 
 ```ts
 // design-engine.config.ts
 import { defineConfig } from "@thega/design-engine";
 
-export default defineConfig({ designEngineDirectory: "src/design-engine" });
+export default defineConfig({
+  // How the copied components import the two folders: "relative" or "alias".
+  imports: "relative",
+  // The folders are always paths relative to the app root, with no leading slash and no alias, such as
+  // "src/design-engine" and "src/components".
+  designEngineDirectory: "src/design-engine",
+  componentsDirectory: "src/components",
+});
 ```
 
-`designEngineDirectory` is relative to the app root and has no leading slash. It must be a folder inside the app, not the app root itself (`"."`, `"./"`, or `""`), because the default style module glob would then scan `node_modules`. The folder must hold `index.ts`, `styles/theme.ts`, and `styles/base.ts`. The build fails with a clear error when any of these rules is broken. The plugin writes `css/generated.css` inside the folder. Saving `design-engine.config.ts` takes a dev server restart.
+Every field is required, and none has a default. `defineConfig`'s type makes TypeScript flag a missing field, and the build and `dsngn` fail with an error that names it. Without the config, the build fails and says to run `pnpm exec dsngn init`.
+
+- `imports` is how the components that `dsngn copy` copies import the two folders: `"relative"` or `"alias"` (see the table below).
+- `designEngineDirectory` is the Design Engine folder: the templates, the local barrel and `css/generated.css`.
+- `componentsDirectory` is the folder `dsngn copy` copies the Design Engine Components into, with their `index.tsx` barrel. `dsngn copy` and `dsngn diff` read it. The plugin only checks it.
+
+The master copy imports `@/design-engine` and `@/components/...`. As `dsngn copy` copies a component's `.ts` and `.tsx` files, it rewrites those imports to match `imports`. With `componentsDirectory: "src/ui"`, a file in `src/ui/buttons/` imports:
+
+| `imports` | The Design Engine folder | A shared file in the components folder |
+| --- | --- | --- |
+| `"relative"` | `"../../design-engine"` | `"../types"` |
+| `"alias"`, with `"@/*": ["./src/*"]` in `tsconfig.json` | `"@/design-engine"` | `"@/ui/types"` |
+
+With `"alias"`, each folder needs an alias in `compilerOptions.paths` in the app's `tsconfig.json` that resolves to it (see [The `@` alias](#the--alias)). Without one, `dsngn copy` and `dsngn diff` stop with an error that shows how to add it. `dsngn` reads `tsconfig.json` with TypeScript, so `extends` and comments work, and it follows the project `references` when `tsconfig.json` has no `paths` of its own. The docs (`.md`) are copied unchanged. `dsngn diff` compares the app's copy with the master copy as `dsngn copy` would write it, so these import lines never show up as differences.
+
+The rules for both folders:
+
+- The folders are always paths, never aliases. Write each one relative to the app root, with no leading slash. `imports` alone decides whether the copied components import the folders through aliases:
+
+  | Write | Not |
+  | --- | --- |
+  | `"src/design-engine"` | `"/src/design-engine"` (leading slash) |
+  | `"src/components"` | `"@/components"` (alias) |
+  | `"src/ui"` | `"@ui"` (alias) |
+  | `"app/design-engine"` | `"."` or `"./"` (the app root) |
+
+  A value that starts with `@` is an alias, so the build and `dsngn` reject it. The folder may not be the app root itself (`"."`, `"./"`, or `""`), because the default style module glob would then scan `node_modules`.
+- `designEngineDirectory` may be outside the app, such as `"../shared/design-engine"`. `componentsDirectory` may not, because `dsngn` won't copy or compare components outside the app.
+- The two folders must differ. The components' `index.tsx` barrel would otherwise sit next to the Design Engine's `index.ts`, and `dsngn copy` would add the components to the file they import their styles from.
+- The Design Engine folder must hold `index.ts`, `styles/theme.ts`, and `styles/base.ts`.
+
+The build and `dsngn` fail with a clear error when any of these rules is broken, and so does `init` for its answers and flags. The plugin writes `css/generated.css` inside the Design Engine folder. Saving `design-engine.config.ts` takes a dev server restart.
+
+### The `@` alias
+
+`imports: "alias"` needs an `@` alias for `src/`, so the copied components can import `@/design-engine` and `@/components`. Add it to both `tsconfig.json`, for the type checker, and `vite.config.ts`, for the build:
+
+```jsonc
+// tsconfig.json
+{
+  "compilerOptions": {
+    "paths": { "@/*": ["./src/*"] }
+  }
+}
+```
+
+```ts
+// vite.config.ts
+import { fileURLToPath } from "node:url";
+import { defineConfig } from "vite";
+import { designEnginePlugin } from "@thega/design-engine/vite";
+
+export default defineConfig({
+  plugins: [designEnginePlugin()],
+  resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
+});
+```
+
+`imports: "relative"` needs no alias.
 
 ## Files
 
@@ -287,11 +414,12 @@ export default defineConfig({ designEngineDirectory: "src/design-engine" });
 - `mappings.ts` holds the pseudo-selector list
 - `types.ts` holds the style types and the `ClassNames` type
 - `utils.ts` — utility functions (e.g. `serializeBoxShadow`)
-- `vite-plugin.ts` is the Vite plugin. It loads the theme and its color modes, base styles, and every style module, scans the source files, calls `buildCSS`, and writes `css/generated.css`. It also serves the `virtual:design-engine` module, which exports `classNames` (every class in `generated.css`) and `shorthands` (the shorthand table entries for the shorthands in the generated rules). It reads the Design Engine folder from `designEngineDirectory` in the app's `design-engine.config.ts`, or `src/design-engine` when there is no config, and loads `styles/theme.ts` and `styles/base.ts` from it on every build. Saving `theme.ts`, `base.ts`, a style module or a scanned source file rebuilds `generated.css` in Vite's `hotUpdate` hook, without a restart. Vite sends a CSS-only update for the new stylesheet. When the class list changed, the new virtual module goes in the same update as the saved file. If the build fails in dev, the server stays up, keeps the last good `generated.css`, and sends the error to every browser that connects. While the last build failed, it answers a missing-class report from `css()` with the build error, because the class list may be empty. In `pnpm build` and `pnpm test` the error stops the run instead
+- `vite-plugin.ts` is the Vite plugin. It loads the theme and its color modes, base styles, and every style module, scans the source files, calls `buildCSS`, and writes `css/generated.css`. It also serves the `virtual:design-engine` module, which exports `classNames` (every class in `generated.css`) and `shorthands` (the shorthand table entries for the shorthands in the generated rules). It reads the Design Engine folder from `designEngineDirectory` in the app's `design-engine.config.ts`, and fails the build when the app has no config, and loads `styles/theme.ts` and `styles/base.ts` from it on every build. Saving `theme.ts`, `base.ts`, a style module or a scanned source file rebuilds `generated.css` in Vite's `hotUpdate` hook, without a restart. Vite sends a CSS-only update for the new stylesheet. When the class list changed, the new virtual module goes in the same update as the saved file. If the build fails in dev, the server stays up, keeps the last good `generated.css`, and sends the error to every browser that connects. While the last build failed, it answers a missing-class report from `css()` with the build error, because the class list may be empty. In `pnpm build` and `pnpm test` the error stops the run instead
 - `dev-events.ts` holds the name and data type of the event `css()` sends to the dev server on a missing class. `css.ts` and `vite-plugin.ts` both import it
 - `virtual-module.ts` holds the types for `virtual:design-engine`. It only declares an ambient module; `css.ts` references it, so the build writes `dist/virtual-module.d.ts` and `dist/css.d.ts` references it. The `dist/virtual-module.js` the build also writes holds no code, so it is left out of the package (`files`)
 - `config.ts` holds `defineConfig()` and the `DesignEngineConfig` type for an app's `design-engine.config.ts`
-- `dsngn.ts` is the `dsngn` CLI. `copy templates` copies `templates/` into the app's Design Engine folder, and `diff templates` prints how the app's copies differ from it. `copy`/`diff` with `components` or a component name do the same for the components in `components/`, as `registry.json` lists them. It reads the config with the plugin's own loader. `cli.ts` runs it with the process's arguments. The published `bin` is `dist/cli.js`, and in the workspace `bin/dsngn.js` runs `cli.ts` through `tsx`
+- `app-folders.ts` checks the fields of the app's `design-engine.config.ts` (`imports`, `designEngineDirectory` and `componentsDirectory`) for the plugin and `dsngn`. With `imports: "alias"`, it finds the alias for each folder in `compilerOptions.paths` in the app's `tsconfig.json` with the TypeScript API. It rewrites the master copy's `@/design-engine` and `@/components/...` imports to match the config
+- `dsngn.ts` is the `dsngn` CLI. `init` writes `design-engine.config.ts`, asking for each field it isn't given as a flag. `copy templates` copies `templates/` into the app's Design Engine folder, and `diff templates` prints how the app's copies differ from it. `copy`/`diff` with `components` or a component name do the same for the components in `components/`, as `registry.json` lists them. It reads the config with the plugin's own loader. `cli.ts` runs it with the process's arguments, and asks `init`'s questions with Node's `readline` when stdin is a terminal. The published `bin` is `dist/cli.js`, and in the workspace `bin/dsngn.js` runs `cli.ts` through `tsx`
 - `templates/` holds the files `dsngn copy templates` copies into an app: `index.ts`, `css/` and `styles/`
 - `index.ts` is the browser entry point (`@thega/design-engine`). It exports what an app's barrel and theme files import. The Vite plugin is exported from `@thega/design-engine/vite`
 

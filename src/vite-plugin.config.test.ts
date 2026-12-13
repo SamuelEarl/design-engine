@@ -50,6 +50,12 @@ function engineFiles(dir: string, { ink = "#123456", bodyMargin = "7px" } = {}):
   };
 }
 
+// A design-engine.config.ts with every field, which the plugin requires.
+function configFile(fields: Record<string, unknown> = {}): Record<string, string> {
+  const config = { imports: "relative", designEngineDirectory: "src/design-engine", componentsDirectory: "src/components", ...fields };
+  return { "design-engine.config.ts": `export default ${JSON.stringify(config)};\n` };
+}
+
 function fakeConfig(root: string) {
   const alias = [
     { find: "@thega/design-engine", replacement: packageIndex },
@@ -111,6 +117,7 @@ describe("designEnginePlugin's Vite config", () => {
 
     function fallbackApp(): string {
       return createApp({
+        ...configFile(),
         ...engineFiles("src/design-engine"),
         "src/App.tsx": [
           "import { firstThatWorks } from \"@thega/design-engine\";",
@@ -141,21 +148,9 @@ function configHook(plugin: Plugin): (config: UserConfig) => UserConfig {
 }
 
 describe("designEnginePlugin's engine folder", () => {
-  it("uses src/design-engine when the app has no design-engine.config.ts", async () => {
-    const root = createApp({
-      ...engineFiles("src/design-engine"),
-      "src/App.tsx": "import { css, theme } from \"@/design-engine\";\nexport const a = css({ padding: theme.sizes[3] });\n",
-    });
-
-    await build(root);
-
-    const generated = readFileSync(join(root, "src/design-engine/css/generated.css"), "utf-8");
-    expect(generated).toContain("{padding:13px}");
-  });
-
   it("loads the app's own theme and base from the folder in design-engine.config.ts", async () => {
     const root = createApp({
-      "design-engine.config.ts": "export default { designEngineDirectory: \"app/look\" };\n",
+      ...configFile({ designEngineDirectory: "app/look" }),
       ...engineFiles("app/look", { ink: "#abcdef", bodyMargin: "9px" }),
       "src/App.tsx": "import { css, theme } from \"../app/look\";\nexport const a = css({ color: theme.colors.ink });\n",
     });
@@ -172,6 +167,7 @@ describe("designEnginePlugin's engine folder", () => {
   // Each app in the monorepo has its own theme and generated.css, so restyling one app can't restyle another.
   it("writes only the app's own generated.css, leaving another app's unchanged", async () => {
     const app = (ink: string) => ({
+      ...configFile(),
       ...engineFiles("src/design-engine", { ink }),
       "src/App.tsx": "import { css, theme } from \"./design-engine\";\nexport const a = css({ color: theme.colors.ink });\n",
     });
@@ -194,7 +190,11 @@ describe("designEnginePlugin's engine folder", () => {
     const root = createApp({
       "design-engine.config.ts": [
         "import { defineConfig } from \"@thega/design-engine\";",
-        "export default defineConfig({ designEngineDirectory: \"look\" });",
+        "export default defineConfig({",
+        "  imports: \"alias\",",
+        "  designEngineDirectory: \"look\",",
+        "  componentsDirectory: \"src/components\",",
+        "});",
         "",
       ].join("\n"),
       ...engineFiles("look"),
@@ -205,9 +205,50 @@ describe("designEnginePlugin's engine folder", () => {
     expect(readFileSync(join(root, "look/css/generated.css"), "utf-8")).toContain("--colors-ink:#123456");
   });
 
+  // Only dsngn copies components, so only dsngn checks that componentsDirectory is inside the app.
+  it("doesn't check where componentsDirectory is", async () => {
+    const root = createApp({ ...configFile({ componentsDirectory: "../shared/ui" }), ...engineFiles("src/design-engine") });
+
+    await build(root);
+
+    expect(existsSync(join(root, "src/design-engine/css/generated.css"))).toBe(true);
+  });
+
   describe("fails with a clear error", () => {
+    it("when the app has no design-engine.config.ts", async () => {
+      const root = createApp(engineFiles("src/design-engine"));
+
+      await expect(build(root)).rejects.toThrow(
+        "design-engine: the app has no design-engine.config.ts. Run `pnpm exec dsngn init` in the app root to create it.",
+      );
+    });
+
+    it("when design-engine.config.ts has no default export", async () => {
+      const root = createApp({ "design-engine.config.ts": "export const config = {};\n", ...engineFiles("src/design-engine") });
+
+      await expect(build(root)).rejects.toThrow("design-engine: design-engine.config.ts has no config. Export it as the default:");
+    });
+
+    it("when the config leaves out a field or sets an unknown import style", async () => {
+      const app = (fields: Record<string, unknown>) => createApp({ ...configFile(fields), ...engineFiles("src/design-engine") });
+
+      await expect(build(app({ imports: undefined }))).rejects.toThrow(
+        "design-engine: design-engine.config.ts has no imports. Set it to \"relative\" or \"alias\".",
+      );
+      await expect(build(app({ imports: "absolute" }))).rejects.toThrow(
+        "design-engine: imports \"absolute\" in design-engine.config.ts must be \"relative\" or \"alias\".",
+      );
+      await expect(build(app({ componentsDirectory: undefined }))).rejects.toThrow(
+        "design-engine: design-engine.config.ts has no componentsDirectory. Set it to the folder relative to the app "
+        + "root, such as \"src/components\".",
+      );
+      await expect(build(app({ designEngineDirectory: "" }))).rejects.toThrow(
+        "design-engine: designEngineDirectory in design-engine.config.ts must be a folder relative to the app root",
+      );
+    });
+
     it("when the folder doesn't exist", async () => {
-      const root = createApp({ "design-engine.config.ts": "export default { designEngineDirectory: \"src/styles\" };\n" });
+      const root = createApp(configFile({ designEngineDirectory: "src/styles" }));
 
       await expect(build(root)).rejects.toThrow(
         "design-engine: the Design Engine folder \"src/styles\" doesn't exist. Set designEngineDirectory in "
@@ -217,7 +258,7 @@ describe("designEnginePlugin's engine folder", () => {
 
     it("when the folder has no styles/theme.ts", async () => {
       const { "src/design-engine/styles/theme.ts": _theme, ...files } = engineFiles("src/design-engine");
-      const root = createApp(files);
+      const root = createApp({ ...configFile(), ...files });
 
       await expect(build(root)).rejects.toThrow(
         "design-engine: \"src/design-engine/styles/theme.ts\" doesn't exist. The Design Engine folder needs "
@@ -227,23 +268,20 @@ describe("designEnginePlugin's engine folder", () => {
 
     it("when the folder has no styles/base.ts", async () => {
       const { "src/design-engine/styles/base.ts": _base, ...files } = engineFiles("src/design-engine");
-      const root = createApp(files);
+      const root = createApp({ ...configFile(), ...files });
 
       await expect(build(root)).rejects.toThrow("design-engine: \"src/design-engine/styles/base.ts\" doesn't exist.");
     });
 
     it("when the folder has no index.ts", async () => {
       const { "src/design-engine/index.ts": _index, ...files } = engineFiles("src/design-engine");
-      const root = createApp(files);
+      const root = createApp({ ...configFile(), ...files });
 
       await expect(build(root)).rejects.toThrow("design-engine: \"src/design-engine/index.ts\" doesn't exist.");
     });
 
-    it.each([".", "./", ""])("when the folder is the app root (%j)", async (directory) => {
-      const root = createApp({
-        "design-engine.config.ts": `export default { designEngineDirectory: ${JSON.stringify(directory)} };\n`,
-        ...engineFiles("."),
-      });
+    it.each([".", "./"])("when the folder is the app root (%j)", async (directory) => {
+      const root = createApp({ ...configFile({ designEngineDirectory: directory }), ...engineFiles(".") });
 
       await expect(build(root)).rejects.toThrow(
         `design-engine: designEngineDirectory ${JSON.stringify(directory)} is the app root. Set it to a folder `
@@ -252,10 +290,7 @@ describe("designEnginePlugin's engine folder", () => {
     });
 
     it("when the folder starts with a slash", async () => {
-      const root = createApp({
-        "design-engine.config.ts": "export default { designEngineDirectory: \"/src/design-engine\" };\n",
-        ...engineFiles("src/design-engine"),
-      });
+      const root = createApp({ ...configFile({ designEngineDirectory: "/src/design-engine" }), ...engineFiles("src/design-engine") });
 
       await expect(build(root)).rejects.toThrow(
         "design-engine: designEngineDirectory \"/src/design-engine\" must be relative to the app root, with no "

@@ -2,4 +2,8 @@
 // the same theme, base, and element styles that a new app starts with.
 import { defineConfig } from "@thega/design-engine";
 
-export default defineConfig({ designEngineDirectory: "../../templates" });
+export default defineConfig({
+  imports: "relative",
+  designEngineDirectory: "../../templates",
+  componentsDirectory: "src/components",
+});
