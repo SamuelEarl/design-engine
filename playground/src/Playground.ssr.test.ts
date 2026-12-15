@@ -61,4 +61,15 @@ describe("the playground's server render", () => {
   it.each(["at-rule-aliases", "nesting"])("renders the design engine's %s section", (name) => {
     expect(headingIds()).toContain(`playground-${name}`);
   });
+
+  // The server and the browser sort the sections from the same list, so the sidebar the server renders links to
+  // every section, in the order the sections are on the page. Different markup would fail hydration.
+  it("renders a sidebar link to every section, in page order", () => {
+    const nav = /<nav[^>]*\bid="playground-nav"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? "";
+    const linkIds = [...nav.matchAll(/<a[^>]*\bhref="#([^"]+)"/g)].map(([, id]) => id);
+    const sectionIds = [...html.matchAll(/<section[^>]*\baria-labelledby="([^"]+)"/g)].map(([, id]) => id);
+
+    expect(sectionIds).toHaveLength(Object.keys(registry.components).length + 2);
+    expect(linkIds).toEqual(sectionIds);
+  });
 });

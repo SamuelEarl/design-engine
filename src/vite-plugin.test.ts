@@ -431,6 +431,35 @@ describe("designEnginePlugin", () => {
       });
     });
 
+    // The server loaded the virtual module with the build error. The save that fixes the build reloads the browser,
+    // and the server's update brings the new class list without the error.
+    it("puts the virtual module in the server's update when a save fixes a failed build", async () => {
+      const fixture = "theme-import.fixture.tsx";
+      const server = fakeServer();
+      const plugin = await startPlugin(fakeConfig("serve", "development"), server, scanFixture(fixture));
+      const file = `${root}/src/fixtures/${fixture}`;
+      const appModule = { id: "theme-import.fixture.tsx" };
+
+      await withFixtureSource(fixture, "export const Box = () => <div class={css({ height: \"5emm\" })} />;", async () => {
+        await hotUpdate(plugin, file, { modules: [appModule] });
+        await hotUpdate(plugin, file, { modules: [appModule], environment: "ssr" });
+        expect((await loadRuntimeModule(plugin, "ssr")).buildError).toContain("height: 5emm");
+      });
+
+      await withFixtureSource(fixture, "export const Box = () => <div class={css({ height: \"5em\" })} />;", async () => {
+        vi.clearAllMocks();
+        expect(await hotUpdate(plugin, file, { modules: [appModule] })).toEqual([]);
+        expect(server.ws.send).toHaveBeenCalledWith({ type: "full-reload" });
+
+        const result = await hotUpdate(plugin, file, { modules: [appModule], environment: "ssr" });
+
+        expect(result).toEqual([runtimeModuleNode, appModule]);
+        const fixed = await loadRuntimeModule(plugin, "ssr");
+        expect(fixed.buildError).toBeNull();
+        expect(fixed.classNames).toContain("height_[5em]");
+      });
+    });
+
     it("leaves the server's update alone when the server has the newest class list", async () => {
       const plugin = await startPlugin(fakeConfig("serve", "development"), fakeServer(), defaultGlob);
       await loadRuntimeModule(plugin, "ssr");

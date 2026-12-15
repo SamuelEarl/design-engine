@@ -721,7 +721,22 @@ function PlaygroundLayout(props: { sections: PlaygroundSection[] }) {
 
       <main inert={isMobileMenuOpen()} class={css(mainStyles)}>
         <div class={css(sectionListStyles)}>
-          <For each={grouped()}>{(group) => <For each={group.sections}>{(section) => <Section name={section.name}>{section.content()}</Section>}</For>}</For>
+          <For each={grouped()}>
+            {(group) => (
+              <For each={group.sections}>
+                {(section) => {
+                  // Rendered as a component, not called, so its body runs untracked and a signal it reads there
+                  // doesn't re-create the section.
+                  const Content = section.content;
+                  return (
+                    <Section name={section.name}>
+                      <Content />
+                    </Section>
+                  );
+                }}
+              </For>
+            )}
+          </For>
         </div>
       </main>
     </div>
