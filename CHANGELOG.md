@@ -1,5 +1,110 @@
 # @thega/design-engine
 
+## 0.2.0
+
+### Minor Changes
+
+- 8e0978d: **Breaking:** `design-engine.config.ts` is now required, and its three fields have no defaults. The new `dsngn init` command writes it.
+  
+  ```ts
+  // design-engine.config.ts
+  import { defineConfig } from "@thega/design-engine";
+  
+  export default defineConfig({
+    imports: "relative",                       // or "alias"
+    designEngineDirectory: "src/design-engine",
+    componentsDirectory: "src/components",
+  });
+  ```
+  
+  - `imports` is how the components that `dsngn copy` copies import the app's folders. `"relative"` gives relative paths, such as `"../../design-engine"` and `"../types"`. `"alias"` gives the `@` alias in `compilerOptions.paths` in the app's `tsconfig.json` that resolves to each folder, such as `"@/design-engine"` and `"@/components/types"`. So an app no longer needs the `@` alias to use the Design Engine Components.
+  - `designEngineDirectory` is the Design Engine folder, as before.
+  - `componentsDirectory` is the folder `dsngn copy` copies the components into, with their `index.tsx` barrel, in place of the fixed `src/components`. It must be inside the app, and not the same folder as `designEngineDirectory`.
+  - Both folders are always paths relative to the app root, with no leading slash and no alias, such as `"src/design-engine"` and `"src/components"`. A value that starts with `@`, such as `"@/components"`, fails in the build and in `dsngn`: only `imports` decides whether the copies import the folders through aliases.
+  - `pnpm exec dsngn init` asks for the three fields in a terminal, with the defaults `relative`, `src/design-engine` and `src/components`. Without a terminal, give them as flags: `pnpm exec dsngn init --imports relative --design-engine-directory src/design-engine --components-directory src/components`. It never overwrites an existing config.
+  - `dsngn diff` compares the app's copy with the master copy as `dsngn copy` would write it, so the rewritten import lines never show up as differences.
+  
+  What breaks:
+  
+  - The Vite plugin fails the build when the app has no `design-engine.config.ts`. It no longer falls back to `src/design-engine`.
+  - `dsngn copy` and `dsngn diff` fail with every target when the app has no config.
+  - A config without `imports` or `componentsDirectory`, such as the one earlier versions of `dsngn copy templates` wrote, fails in the build and in `dsngn`.
+  - `dsngn copy templates` no longer writes the config. Run `pnpm exec dsngn init` first.
+  
+  To keep an app's existing copies as they are, add both fields to its config. The master copy imports `@/design-engine` and `@/components/...`, so an app with the `@` alias for `src/` keeps those imports with `"alias"`:
+  
+  ```ts
+  // design-engine.config.ts
+  import { defineConfig } from "@thega/design-engine";
+  
+  export default defineConfig({
+    imports: "alias",
+    designEngineDirectory: "src/design-engine",
+    componentsDirectory: "src/components",
+  });
+  ```
+  
+  Then check that the app's copies match the master copy:
+  
+  ```sh
+  pnpm exec dsngn diff components
+  ```
+
+### Patch Changes
+
+- 0fd8d05: In a server-rendered app, the server now gets the new class list when a save adds a class. Before, the dev server kept the server's old copy of the virtual module, so the server's `css()` threw "has no rule in the generated stylesheet" for the new class and the page failed to render until the dev server restarted.
+  
+  While the last dev build of `generated.css` failed, the server still takes the update, with the last good class list, so a page reload gets the same code from the server and the browser. The `virtual:design-engine` module now also exports `buildError`, the last dev build's error message or `null`, and when a class has no rule because that build failed, `css()`'s error says so and shows the build error, in place of "has no rule in the generated stylesheet".
+- 67a619b: The theme template has a `breakpoints` token, which holds the breakpoint widths, and its breakpoint aliases are built from it. A style can use a width that matches a breakpoint, such as `"@lg": { maxWidth: theme.breakpoints.lg }`, and a breakpoint's width changes in one place. The Modal uses it: from `@lg` up, its maximum width is `theme.breakpoints.lg` (1024px) instead of `"1023px"`.
+  
+  To get the token, add `breakpoints` to your app's `styles/theme.ts`, above `atRuleAliases`, build the breakpoint aliases from it, and add it to `theme`:
+  
+  ```ts
+  // The breakpoint widths. The breakpoint aliases in atRuleAliases are built from them, and a style can use one as a
+  // width, such as `maxWidth: breakpoints.lg`.
+  const breakpoints = {
+    sm: "640px",
+    md: "768px",
+    lg: "1024px",
+    xl: "1280px",
+    xxl: "1536px",
+  };
+  
+  export const atRuleAliases = {
+    // Breakpoints
+    "@sm": `@media (width >= ${breakpoints.sm})`,
+    "@md": `@media (width >= ${breakpoints.md})`,
+    "@lg": `@media (width >= ${breakpoints.lg})`,
+    "@xl": `@media (width >= ${breakpoints.xl})`,
+    "@xxl": `@media (width >= ${breakpoints.xxl})`,
+    // ...the rest of your aliases
+  };
+  
+  export const theme = {
+    colors,
+    sizes,
+    breakpoints,
+    // ...the rest of your theme
+  };
+  ```
+  
+  Then, in your copy of `modals/Modal.tsx`, after the theme change:
+  
+  ```ts
+    "@lg": {
+      maxWidth: theme.breakpoints.lg,
+    },
+  ```
+  
+  Once your theme has `breakpoints`, a style that writes one of its widths by hand, such as `maxWidth: "1024px"`, gets the token's class name, `maxWidth_breakpoints-lg`, instead of `maxWidth_[1024px]`. The CSS is the same. Only a test or snapshot that matches the old class name needs updating.
+  
+  To see the differences between your copies and the master copies:
+  
+  ```sh
+  pnpm exec dsngn diff templates
+  pnpm exec dsngn diff modals
+  ```
+
 ## 0.1.1
 
 ### Patch Changes
