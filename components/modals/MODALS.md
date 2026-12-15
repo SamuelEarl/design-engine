@@ -153,7 +153,7 @@ The animations are `modal-in`, `modal-out`, `backdrop-in` and `backdrop-out` in 
 
 The component doesn't accept `class`. Pass a style object to `cssOverrides` instead. It applies to the `<dialog>` element, and `css()` adds it last, so its values win over the built-in styles.
 
-The modal is as wide as the screen, minus a gap, up to `1023px` from the `@lg` breakpoint up. Breakpoint rules beat plain rules, so to change the width on large screens, set it under `@lg` too.
+The modal is as wide as the screen, minus a gap, up to `theme.breakpoints.lg` from the `@lg` breakpoint up. Breakpoint rules beat plain rules, so to change the width on large screens, set it under `@lg` too.
 
 ```tsx
 <Modal

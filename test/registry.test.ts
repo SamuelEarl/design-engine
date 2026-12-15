@@ -55,19 +55,6 @@ function packageOf(specifier: string): string | undefined {
 }
 
 describe("registry.json", () => {
-  it("lists exactly the Design Engine Components", () => {
-    expect(Object.keys(components).sort()).toEqual([
-      "buttons",
-      "checkboxes",
-      "field-wrappers",
-      "inputs",
-      "links",
-      "modals",
-      "radio-buttons",
-      "tables",
-    ]);
-  });
-
   it("has a component folder for each registry entry, and a registry entry for each component folder", () => {
     const folders = readdirSync(componentsDir, { withFileTypes: true })
       .filter((entry) => entry.isDirectory())

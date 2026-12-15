@@ -1395,16 +1395,24 @@ build: {
 
 ## Editing `atRuleAliases`
 
-`theme.atRuleAliases` in your app's `styles/theme.ts` maps each `@` key a style can use to a full at-rule:
+`theme.atRuleAliases` in your app's `styles/theme.ts` maps each `@` key a style can use to a full at-rule. The breakpoint aliases are built from `theme.breakpoints`, which holds the widths:
 
 ```ts
+const breakpoints = {
+  sm: "640px",
+  md: "768px",
+  lg: "1024px",
+  xl: "1280px",
+  xxl: "1536px",
+};
+
 export const atRuleAliases = {
   // Breakpoints
-  "@sm": "@media (width >= 640px)",
-  "@md": "@media (width >= 768px)",
-  "@lg": "@media (width >= 1024px)",
-  "@xl": "@media (width >= 1280px)",
-  "@xxl": "@media (width >= 1536px)",
+  "@sm": `@media (width >= ${breakpoints.sm})`,
+  "@md": `@media (width >= ${breakpoints.md})`,
+  "@lg": `@media (width >= ${breakpoints.lg})`,
+  "@xl": `@media (width >= ${breakpoints.xl})`,
+  "@xxl": `@media (width >= ${breakpoints.xxl})`,
   // Reduced Motion
   "@reducedMotion": "@media (prefers-reduced-motion: reduce)",
   // Containers
@@ -1427,6 +1435,7 @@ css({
 ```
 
 - **You can change the aliases any time.** Add, rename, reorder or remove one, and `css()` and `cssOverrides` follow without engine changes. The allowed `@` keys come from `typeof theme`, and saving `theme.ts` rebuilds the generated CSS in dev.
+- **Use `theme.breakpoints` for a width that matches a breakpoint**, such as `"@lg": { maxWidth: theme.breakpoints.lg }`. Change a breakpoint's width in `breakpoints`, and its alias and every style that uses the width follow.
 - **Aliases are fixed at build time.** All CSS is generated at build time, so aliases can't be added or computed while the app runs.
 - **Edit your app's own copy** of `theme.ts`, not the template in the package. The template is only what `dsngn copy templates` copies into a new app.
 - **Don't annotate the object** as `Record<string, string>`. The types read alias names from the object's literal keys. With that annotation, every `@` key passes the type check, and only the build catches an unknown one.

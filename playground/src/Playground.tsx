@@ -31,7 +31,7 @@ import { formatIntegerToCurrency } from "@/components/utils";
 // page sorts the sections by name and builds the sidebar links from the same list. The page is server-rendered, as
 // apps are, so Playground.ssr.test.ts checks that every section renders on the server too.
 
-const { colors, sizes } = theme;
+const { borders, boxShadows, breakpoints, colors, sizes, transitions } = theme;
 
 // Below @xl, the page scrolls as a whole under a sticky header. From @xl up, the page is the height of the screen:
 // the header spans the top, and the sidebar and the content each scroll on their own below it.
@@ -56,7 +56,7 @@ const headerStyles = {
   paddingBlock: sizes[2],
   paddingInline: sizes[4],
   backgroundColor: colors.surfaceBackgroundColor,
-  boxShadow: theme.boxShadows.surface,
+  boxShadow: boxShadows.surface,
   "@xl": { gridColumn: "1 / -1", position: "static" },
 } satisfies StyleObject;
 
@@ -94,7 +94,7 @@ const drawerStyles = {
     position: "static",
     height: "auto",
     minHeight: "0",
-    borderRight: theme.borders.surfaceInternalBorder,
+    borderRight: borders.surfaceInternalBorder,
   },
 } satisfies StyleObject;
 
@@ -133,13 +133,13 @@ const mainStyles = {
   "@xl": { minHeight: "0", overflowY: "auto" },
 } satisfies StyleObject;
 
-// Keeps the sections from getting too wide on large screens.
+// Keeps the sections from getting wider than the @lg breakpoint on large screens.
 const sectionListStyles = {
   display: "flex",
   flexDirection: "column",
   gap: sizes[8],
   width: "100%",
-  maxWidth: "1023px",
+  maxWidth: breakpoints.lg,
   marginInline: "auto",
 } satisfies StyleObject;
 
@@ -149,8 +149,8 @@ const sectionStyles = {
   gap: sizes[4],
   padding: sizes[4],
   backgroundColor: colors.surfaceBackgroundColor,
-  border: theme.borders.surfaceWrapperBorder,
-  borderRadius: theme.borders.borderRadius,
+  border: borders.surfaceWrapperBorder,
+  borderRadius: borders.borderRadius,
 } satisfies StyleObject;
 
 const sectionHeadingStyles = {
@@ -179,8 +179,8 @@ const themeLabelStyles = {
 
 const nativeInputStyles = {
   padding: sizes[2],
-  border: theme.borders.secondaryBorder,
-  borderRadius: theme.borders.borderRadius,
+  border: borders.secondaryBorder,
+  borderRadius: borders.borderRadius,
 } satisfies StyleObject;
 
 // The sidebar's groups, in the order they appear. A section's group decides which list its link goes in.
@@ -439,8 +439,8 @@ function TablesContent() {
 const motionBadgeStyles = {
   alignSelf: "flex-start",
   padding: `${sizes[1]} ${sizes[3]}`,
-  border: theme.borders.secondaryBorder,
-  borderRadius: theme.borders.borderRadius,
+  border: borders.secondaryBorder,
+  borderRadius: borders.borderRadius,
   backgroundColor: colors.tertiaryFillColor,
   color: colors.tertiaryTextColor,
   "@md": { backgroundColor: colors.secondaryFillColor, color: colors.secondaryTextColor },
@@ -468,19 +468,19 @@ const nestedCheckboxStyles = {
   width: sizes[5],
   height: sizes[5],
   margin: "0",
-  border: theme.borders.secondaryBorder,
-  borderRadius: theme.borders.borderRadius,
+  border: borders.secondaryBorder,
+  borderRadius: borders.borderRadius,
   "&::before": {
     content: '""',
     width: sizes[3],
     height: sizes[3],
     backgroundColor: colors.primaryFillColor,
     transform: "scale(0)",
-    transition: theme.transitions.transform,
+    transition: transitions.transform,
     "@reducedMotion": { transition: "none" },
   },
   "&:checked": { "&::before": { transform: "scale(1)" } },
-  "&:hover:not(:disabled)": { boxShadow: theme.boxShadows.surface },
+  "&:hover:not(:disabled)": { boxShadow: boxShadows.surface },
   "&:disabled": { opacity: "0.5", cursor: "not-allowed" },
 } satisfies StyleObject;
 
@@ -489,10 +489,10 @@ const nestedCheckboxStyles = {
 // screens, without the transition. See "How nested aliases sort" in the design-engine README.
 const liftCardStyles = {
   padding: sizes[4],
-  border: theme.borders.secondaryBorder,
-  borderRadius: theme.borders.borderRadius,
+  border: borders.secondaryBorder,
+  borderRadius: borders.borderRadius,
   "@md": {
-    transition: theme.transitions.transform,
+    transition: transitions.transform,
     "&:hover": { transform: `translateY(-${sizes[1]})` },
   },
   "@reducedMotion": { "@md": { transition: "none" } },
@@ -505,7 +505,7 @@ const enterPanelStyles = {
   padding: sizes[4],
   backgroundColor: colors.tertiaryFillColor,
   color: colors.tertiaryTextColor,
-  borderRadius: theme.borders.borderRadius,
+  borderRadius: borders.borderRadius,
   opacity: "1",
   transform: "translateY(0)",
   transition: "opacity 300ms ease-out, transform 300ms ease-out",

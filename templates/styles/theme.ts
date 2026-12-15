@@ -277,16 +277,26 @@ const boxShadows = {
   ]),
 };
 
+// The breakpoint widths. The breakpoint aliases in atRuleAliases are built from them, and a style can use one as a
+// width, such as `maxWidth: breakpoints.lg`.
+const breakpoints = {
+  sm: "640px",
+  md: "768px",
+  lg: "1024px",
+  xl: "1280px",
+  xxl: "1536px",
+};
+
 // The "@" keys a style can use, each mapped to a full @media, @container, @supports, or @starting-style rule. Rules
 // come out in this order, so a later alias wins over an earlier one for the same property. Width aliases go from
 // narrowest to widest in one unit. See "Editing `atRuleAliases`" in the Design Engine README.
 export const atRuleAliases = {
   // Breakpoints
-  "@sm": "@media (width >= 640px)",
-  "@md": "@media (width >= 768px)",
-  "@lg": "@media (width >= 1024px)",
-  "@xl": "@media (width >= 1280px)",
-  "@xxl": "@media (width >= 1536px)",
+  "@sm": `@media (width >= ${breakpoints.sm})`,
+  "@md": `@media (width >= ${breakpoints.md})`,
+  "@lg": `@media (width >= ${breakpoints.lg})`,
+  "@xl": `@media (width >= ${breakpoints.xl})`,
+  "@xxl": `@media (width >= ${breakpoints.xxl})`,
   // Reduced Motion
   "@reducedMotion": "@media (prefers-reduced-motion: reduce)",
   // Containers
@@ -360,6 +370,7 @@ const images = {
 export const theme = {
   colors,
   sizes,
+  breakpoints,
   borders,
   outlines,
   fontFaces,

@@ -29,3 +29,17 @@ if (typeof window !== "undefined") window.ResizeObserver ??= class {
   unobserve() {}
   disconnect() {}
 };
+
+// jsdom has no showModal() or close() on <dialog>, and no getAnimations(). The Modal calls all three. These set the
+// `open` attribute, which is what the role queries read, and report no running animations. They replace all three
+// even if a later jsdom adds one, so a native close() never runs against the stubbed showModal().
+if (typeof HTMLDialogElement !== "undefined") {
+  const dialogPrototype = HTMLDialogElement.prototype;
+  dialogPrototype.getAnimations = () => [];
+  dialogPrototype.showModal = function (this: HTMLDialogElement) {
+    this.setAttribute("open", "");
+  };
+  dialogPrototype.close = function (this: HTMLDialogElement) {
+    this.removeAttribute("open");
+  };
+}

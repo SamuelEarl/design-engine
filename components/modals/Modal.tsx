@@ -35,7 +35,7 @@ const dialogStyles = {
     animation: theme.animations["backdrop-out"],
   },
   "@lg": {
-    maxWidth: "1023px",
+    maxWidth: theme.breakpoints.lg,
   },
 } satisfies StyleObject;
 

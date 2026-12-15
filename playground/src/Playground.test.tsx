@@ -1,28 +1,9 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@solidjs/testing-library";
 import { flush } from "solid-js";
 import { css } from "@/design-engine";
 import registry from "../../registry.json";
 import Playground from "./Playground";
-
-// jsdom 25 has no showModal() or close() on <dialog>, and no getAnimations(). The Modal calls all three.
-// These set the `open` attribute, which is what the role queries read, and report no running animations.
-const dialogPrototype = HTMLDialogElement.prototype;
-const { showModal, close, getAnimations } = dialogPrototype;
-beforeAll(() => {
-  dialogPrototype.getAnimations = () => [];
-  dialogPrototype.showModal = function (this: HTMLDialogElement) {
-    this.setAttribute("open", "");
-  };
-  dialogPrototype.close = function (this: HTMLDialogElement) {
-    this.removeAttribute("open");
-  };
-});
-afterAll(() => {
-  dialogPrototype.getAnimations = getAnimations;
-  dialogPrototype.showModal = showModal;
-  dialogPrototype.close = close;
-});
 
 afterEach(() => {
   cleanup();
