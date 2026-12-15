@@ -41,7 +41,19 @@ pnpm test:pack
 
 `pnpm lint:check` runs ESLint on the whole repo: the engine, the master components and templates, and the playground. The rules are in `eslint.config.mjs`. The `@stylistic` plugin does the formatting too, so there's no Prettier. `pnpm lint:fix` fixes whatever ESLint can fix by itself. `make lint-check` and `make lint-fix` run the same two scripts.
 
+`make typecheck` and `make test-unit` run the root's script and then the playground's, `make test-pack` runs `pnpm test:pack`, and `make build` runs `pnpm build`.
+
 `pnpm test:unit` includes the release guards in `test/package.test.ts`: the root package must not be private, the playground must stay private, and the release workflow must test the package before it publishes and publish without an npm token.
+
+## Playground
+
+The playground shows every Design Engine Component on one page, at http://localhost:4200:
+
+```sh
+pnpm --filter ./playground dev
+```
+
+Or `make dev`. `make kill` stops whatever is listening on port 4200, and `make kill 5200` stops whatever is listening on port 5200. To see the built, server-rendered page at http://localhost:5200, run `pnpm --filter ./playground build && pnpm --filter ./playground preview`, or `make preview`.
 
 ## Branches
 

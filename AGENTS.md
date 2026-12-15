@@ -52,7 +52,7 @@ pnpm test:pack   # packs the .tgz, checks its contents, installs it into a tempo
 The components and the playground:
 
 ```sh
-pnpm --filter ./playground dev        # the playground page, on port 4200
+pnpm --filter ./playground dev        # the playground page, on port 4200 (or: make dev)
 pnpm --filter ./playground test:unit  # the playground's and the components' tests
 pnpm --filter ./playground typecheck  # the playground, the components and the templates
 pnpm --filter ./playground build && pnpm --filter ./playground preview  # the built, server-rendered page, on port 5200
