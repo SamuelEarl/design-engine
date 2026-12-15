@@ -6,7 +6,7 @@ const emptyVirtualModule = {
   name: "empty-virtual-design-engine",
   resolveId: (id: string) => (id === "virtual:design-engine" ? "\0virtual:design-engine" : undefined),
   load: (id: string) =>
-    id === "\0virtual:design-engine" ? "export const classNames = [];\nexport const shorthands = {};\n" : undefined,
+    id === "\0virtual:design-engine" ? "export const classNames = [];\nexport const shorthands = {};\nexport const buildError = null;\n" : undefined,
 };
 
 export default defineConfig({

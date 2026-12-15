@@ -24,7 +24,10 @@ export default defineConfig({
       styleModulesGlob: ["src/**/*.styles.ts", "../templates/**/*.styles.ts", "../components/**/*.styles.ts"],
       sourceGlob: "{src,../components}/**/*.{ts,tsx}",
     }),
-    solid({ start: { app: "src/Playground.tsx" }, extensions: [".jsx", ".tsx"], diagnostics: true }),
+    // Server-rendered, like the apps the components ship into: the server renders the page and the browser hydrates
+    // it, so a component that touches the DOM during render or renders different markup on each side shows up here.
+    // Playground.ssr.test.ts checks the server render.
+    solid({ start: { app: "src/Playground.tsx" }, ssr: true, extensions: [".jsx", ".tsx"], diagnostics: true }),
   ],
   server: {
     // Set HOST=0.0.0.0 to reach the playground from outside a container or sandbox.

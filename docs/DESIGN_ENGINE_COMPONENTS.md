@@ -135,7 +135,10 @@ The master copy is in `components/`. The playground in `playground/` shows every
 pnpm --filter ./playground dev        # the page, on port 4200
 pnpm --filter ./playground test:unit  # the playground's and the components' tests
 pnpm --filter ./playground typecheck  # the playground, the components and the templates
+pnpm --filter ./playground build && pnpm --filter ./playground preview  # the built page, on port 5200
 ```
+
+The playground is server-rendered, like the apps the components ship into: the server renders the page, and the browser hydrates it. So a component must not touch `document`, `window` or another browser API while it renders, only in an effect or an event handler, and it must render the same markup on the server and in the browser. `playground/src/Playground.ssr.test.ts` renders the page on the server and checks that every component's section is there. Hydration is checked in a browser: open the page from `dev` and from `preview`, use the components, and check that the console shows no hydration warnings or errors.
 
 The components need Solid, so they're tested and typechecked in the playground, a private workspace package that brings Solid as its own dev dependency. At the root, `pnpm test:unit` and `pnpm typecheck` cover the engine, the CLI and the registry, but not the components. `pnpm-workspace.yaml` links the playground's Solid packages into the root `node_modules` (`publicHoistPattern`), so the components outside the playground can find them; the root `package.json` still doesn't list Solid.
 

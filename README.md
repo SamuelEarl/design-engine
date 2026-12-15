@@ -414,7 +414,7 @@ export default defineConfig({
 - `mappings.ts` holds the pseudo-selector list
 - `types.ts` holds the style types and the `ClassNames` type
 - `utils.ts` — utility functions (e.g. `serializeBoxShadow`)
-- `vite-plugin.ts` is the Vite plugin. It loads the theme and its color modes, base styles, and every style module, scans the source files, calls `buildCSS`, and writes `css/generated.css`. It also serves the `virtual:design-engine` module, which exports `classNames` (every class in `generated.css`) and `shorthands` (the shorthand table entries for the shorthands in the generated rules). It reads the Design Engine folder from `designEngineDirectory` in the app's `design-engine.config.ts`, and fails the build when the app has no config, and loads `styles/theme.ts` and `styles/base.ts` from it on every build. Saving `theme.ts`, `base.ts`, a style module or a scanned source file rebuilds `generated.css` in Vite's `hotUpdate` hook, without a restart. Vite sends a CSS-only update for the new stylesheet. When the class list changed, the new virtual module goes in the same update as the saved file. If the build fails in dev, the server stays up, keeps the last good `generated.css`, and sends the error to every browser that connects. While the last build failed, it answers a missing-class report from `css()` with the build error, because the class list may be empty. In `pnpm build` and `pnpm test` the error stops the run instead
+- `vite-plugin.ts` is the Vite plugin. It loads the theme and its color modes, base styles, and every style module, scans the source files, calls `buildCSS`, and writes `css/generated.css`. It also serves the `virtual:design-engine` module, which exports `classNames` (every class in `generated.css`), `shorthands` (the shorthand table entries for the shorthands in the generated rules) and `buildError` (the last dev build's error message, or `null`). It reads the Design Engine folder from `designEngineDirectory` in the app's `design-engine.config.ts`, and fails the build when the app has no config, and loads `styles/theme.ts` and `styles/base.ts` from it on every build. Saving `theme.ts`, `base.ts`, a style module or a scanned source file rebuilds `generated.css` in Vite's `hotUpdate` hook, without a restart. Vite sends a CSS-only update for the new stylesheet. When the class list changed, the new virtual module goes in the same update as the saved file, and in a server-rendered app in the server's update too, because the server has its own copy. If the build fails in dev, the server stays up, keeps the last good `generated.css` and class list, and sends the error to every browser that connects. The browser keeps its code until the save that fixes the build reloads the page. A server-rendered app's server still takes the update, with the last good class list and the build error, so a reload gets the same code from the server and the browser. While the last build failed, it answers a missing-class report from `css()` with the build error, because the class list may be empty. In `pnpm build` and `pnpm test` the error stops the run instead
 - `dev-events.ts` holds the name and data type of the event `css()` sends to the dev server on a missing class. `css.ts` and `vite-plugin.ts` both import it
 - `virtual-module.ts` holds the types for `virtual:design-engine`. It only declares an ambient module; `css.ts` references it, so the build writes `dist/virtual-module.d.ts` and `dist/css.d.ts` references it. The `dist/virtual-module.js` the build also writes holds no code, so it is left out of the package (`files`)
 - `config.ts` holds `defineConfig()` and the `DesignEngineConfig` type for an app's `design-engine.config.ts`
@@ -867,7 +867,22 @@ design-engine: class "width_[37%]" has no rule in the generated stylesheet.
   See "The dev check" in the @thega/design-engine README: https://www.npmjs.com/package/@thega/design-engine#the-dev-check
 ```
 
-The error shows in the browser console, in the terminal, and in Vite's error overlay. The scanner fails the build on every runtime value it reads, so this error means a style reached `css()` from somewhere the scanner doesn't read, such as a file that matches a `sourceExclude` glob.
+The error shows in the browser console, in the terminal, and in Vite's error overlay.
+
+While the last build of `generated.css` failed, the class list is the one from the last good build, so a class added since then has no rule. Then the error names the build error as the cause:
+
+```
+design-engine: class "height_[5emm]" has no rule, because the last build of the generated stylesheet failed:
+    design-engine: 1 CSS validation error
+      style "src/Card.tsx:5:42": height: 5emm
+        Mismatch
+        ...
+  Fix that error and save. Once a build succeeds, css() checks the class against the new stylesheet.
+  css({"height":"5emm"})
+  See "The dev check" in the @thega/design-engine README: https://www.npmjs.com/package/@thega/design-engine#the-dev-check
+```
+
+In a server-rendered app, `css()` runs the check on the server too, and there the error fails the server render, so Vite's dev server answers with a 500 error page that shows the error in the overlay, in place of the page. The scanner fails the build on every runtime value it reads, so this error means a style reached `css()` from somewhere the scanner doesn't read, such as a file that matches a `sourceExclude` glob.
 
 `pnpm build` drops the check and the class list from the bundle. Unit tests skip the check, because component tests pass styles from test files, which the scanner skips. `css.test.ts` tests the check through `createCSS`.
 

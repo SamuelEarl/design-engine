@@ -4,4 +4,6 @@ declare module "virtual:design-engine" {
   export const classNames: string[];
   // The shorthand table entries for the shorthands that appear in a rule in generated.css.
   export const shorthands: import("./engine.js").ShorthandTable;
+  // The last dev build's error message, or null after a good build. A failed build keeps the last good class list.
+  export const buildError: string | null;
 }

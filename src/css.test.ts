@@ -306,6 +306,23 @@ describe("css() dev check", () => {
   it("checks only the classes left after the merge", () => {
     expect(checked({ width: "37%" }, { width: "10px" })).toBe("width_[10px]");
   });
+
+  it("names the build error when the last build of the stylesheet failed", () => {
+    const afterFailedBuild = createCSSFunction({
+      theme,
+      shorthands: buildShorthandTable(),
+      classNames: new Set(["color_[red]"]),
+      buildStatus: { error: "design-engine: src/Card.tsx\n  height: \"5emm\" is not a valid value" },
+    });
+    expect(() => afterFailedBuild({ width: "37%" })).toThrow([
+      "design-engine: class \"width_[37%]\" has no rule, because the last build of the generated stylesheet failed:",
+      "    design-engine: src/Card.tsx",
+      "      height: \"5emm\" is not a valid value",
+      "  Fix that error and save. Once a build succeeds, css() checks the class against the new stylesheet.",
+      "  css({\"width\":\"37%\"})",
+      "  See \"The dev check\" in the @thega/design-engine README: https://www.npmjs.com/package/@thega/design-engine#the-dev-check",
+    ].join("\n"));
+  });
 });
 
 // In dev, css.ts calls refillRuntimeCopies when the plugin sends a new version of the virtual module.
@@ -317,10 +334,21 @@ describe("refillRuntimeCopies", () => {
     const marginClass = css({ margin: "13px" });
     expect(() => live({ marginTop: "11px" }, { margin: "13px" })).toThrow("has no rule");
 
-    refillRuntimeCopies(copies, { classNames: [marginClass], shorthands: { margin: buildShorthandTable().margin } });
+    refillRuntimeCopies(copies, { classNames: [marginClass], shorthands: { margin: buildShorthandTable().margin }, buildError: null });
 
     // The new margin entry drops marginTop, and the new list has the margin class.
     expect(live({ marginTop: "11px" }, { margin: "13px" })).toBe(marginClass);
     expect(() => live({ color: "red" })).toThrow("color_[red]");
+  });
+
+  it("gives an existing css() the new build error, and clears it after a good build", () => {
+    const copies = { shorthands: {}, classNames: new Set<string>(), buildStatus: { error: null as string | null } };
+    const live = createCSSFunction({ theme, ...copies });
+
+    refillRuntimeCopies(copies, { classNames: [], shorthands: {}, buildError: "the build error" });
+    expect(() => live({ color: "red" })).toThrow("the last build of the generated stylesheet failed:\n    the build error");
+
+    refillRuntimeCopies(copies, { classNames: [], shorthands: {}, buildError: null });
+    expect(() => live({ color: "red" })).toThrow("has no rule in the generated stylesheet.");
   });
 });

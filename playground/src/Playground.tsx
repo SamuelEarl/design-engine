@@ -1,5 +1,5 @@
 import "@/design-engine/css/main.css";
-import { children, createEffect, createMemo, createSignal, flush, For, onSettled, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, flush, For, onSettled, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { RiSystemCloseLine, RiSystemMenuLine } from "solid-icons/ri";
 import { css, elementStyles, theme, type StyleObject } from "@/design-engine";
@@ -27,8 +27,9 @@ import { formatIntegerToCurrency } from "@/components/utils";
 
 // The playground shows every Design Engine Component in one page, so you can check a change without an app.
 // It isn't in registry.json, so `dsngn copy` never copies it. Each registry component needs a section here:
-// Playground.test.tsx fails when one is missing. The page sorts the sections by name, so write a new one anywhere
-// in Playground(), and builds the sidebar links from their headings.
+// Playground.test.tsx fails when one is missing. Add it to the `sections` list above Playground(), in any order: the
+// page sorts the sections by name and builds the sidebar links from the same list. The page is server-rendered, as
+// apps are, so Playground.ssr.test.ts checks that every section renders on the server too.
 
 const { colors, sizes } = theme;
 
@@ -191,11 +192,15 @@ type SectionGroup = (typeof sectionGroups)[number]["id"];
 
 // One section per component folder. The heading is the folder name, the same as the registry key. Sections that
 // aren't registry components show the Design Engine at work and go in the "design-engine" group.
-function Section(props: { name: string; group?: SectionGroup; children: JSX.Element }) {
-  // An id can't contain whitespace, so "at-rule aliases" becomes "playground-at-rule-aliases".
-  const headingId = () => `playground-${props.name.replaceAll(" ", "-")}`;
+type PlaygroundSection = { name: string; group?: SectionGroup; content: () => JSX.Element };
+
+// An id can't contain whitespace, so "at-rule aliases" becomes "playground-at-rule-aliases".
+const headingIdFor = (name: string) => `playground-${name.replaceAll(" ", "-")}`;
+
+function Section(props: { name: string; children: JSX.Element }) {
+  const headingId = () => headingIdFor(props.name);
   return (
-    <section aria-labelledby={headingId()} data-group={props.group ?? "components"} class={css(sectionStyles)}>
+    <section aria-labelledby={headingId()} class={css(sectionStyles)}>
       <h2 id={headingId()} class={css(sectionHeadingStyles)}>
         {props.name}
       </h2>
@@ -228,9 +233,9 @@ const variants = ["primary", "secondary", "tertiary"] as const;
 const buttonSizes = Object.keys(elementStyles.buttonSizes) as (keyof typeof elementStyles.buttonSizes)[];
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-function ButtonsSection() {
+function ButtonsContent() {
   return (
-    <Section name="buttons">
+    <>
       <div class={css(rowStyles)}>
         <For each={variants}>{(variant) => <Button variant={variant}>{capitalize(variant)}</Button>}</For>
       </div>
@@ -251,49 +256,49 @@ function ButtonsSection() {
         <Button disabled>Disabled</Button>
       </div>
       <Button width="100%">Full width</Button>
-    </Section>
+    </>
   );
 }
 
-function CheckboxesSection() {
+function CheckboxesContent() {
   return (
-    <Section name="checkboxes">
+    <>
       <div class={css(rowStyles)}>
         <Checkbox label="Free shipping" />
         <Checkbox label="Gift wrap" checked />
         <Checkbox label="Some sizes in stock" indeterminate />
         <Checkbox label="Discontinued" disabled />
       </div>
-    </Section>
+    </>
   );
 }
 
-function FieldWrappersSection() {
+function FieldWrappersContent() {
   return (
-    <Section name="field-wrappers">
+    <>
       <FieldWrapper label="Sku" description="FieldWrapper around a native input" error="Sku is required">
         {(control) => <input {...control} class={css(nativeInputStyles)} />}
       </FieldWrapper>
-    </Section>
+    </>
   );
 }
 
-function InputsSection() {
+function InputsContent() {
   const [price, setPrice] = createSignal(8999, { name: "Playground.price" });
 
   return (
-    <Section name="inputs">
+    <>
       <TextInput label="Product name" description="As shown in the storefront" value="Trail Running Shoes" />
       <TextInput label="Brand" error="Brand is required" />
       <CurrencyInput label="Price" value={price()} onValueChange={setPrice} />
       <p>Saved price: {formatIntegerToCurrency(price())}</p>
-    </Section>
+    </>
   );
 }
 
-function LinksSection() {
+function LinksContent() {
   return (
-    <Section name="links">
+    <>
       <div class={css(rowStyles)}>
         <For each={variants}>{(variant) => <Link variant={variant} href="#links">{capitalize(variant)} link</Link>}</For>
       </div>
@@ -306,15 +311,15 @@ function LinksSection() {
           )}
         </For>
       </div>
-    </Section>
+    </>
   );
 }
 
-function ModalsSection() {
+function ModalsContent() {
   const [open, setOpen] = createSignal(false, { name: "Playground.modalOpen" });
 
   return (
-    <Section name="modals">
+    <>
       <div>
         <Button onClick={() => setOpen(true)}>Open modal</Button>
       </div>
@@ -334,20 +339,20 @@ function ModalsSection() {
           <Button onClick={() => setOpen(false)}>Place order</Button>
         </ModalFooter>
       </Modal>
-    </Section>
+    </>
   );
 }
 
-function RadioButtonsSection() {
+function RadioButtonsContent() {
   return (
-    <Section name="radio-buttons">
+    <>
       <fieldset class={css(rowStyles)}>
         <legend>Size</legend>
         <For each={["Small", "Medium", "Large"]}>
           {(size) => <RadioButton name="size" value={size} checked={size === "Medium"} />}
         </For>
       </fieldset>
-    </Section>
+    </>
   );
 }
 
@@ -378,13 +383,13 @@ const columns: Column<Product>[] = [
   },
 ];
 
-function TablesSection() {
+function TablesContent() {
   const selection = createRowSelection();
   const pagination = createPagination({ rowsPerPage: 5, rowsPerPageOptions: [5, 10] });
   const footwear = products.filter((p) => p.category === "Footwear");
 
   return (
-    <Section name="tables">
+    <>
       <DataTable
         aria-label="Products"
         columns={columns}
@@ -423,7 +428,7 @@ function TablesSection() {
           </TableFooter>
         </Table>
       </TableContainer>
-    </Section>
+    </>
   );
 }
 
@@ -443,11 +448,11 @@ const motionBadgeStyles = {
 } satisfies StyleObject;
 
 // Not a registry component. It shows the theme's atRuleAliases at work.
-function AtRuleAliasesSection() {
+function AtRuleAliasesContent() {
   return (
-    <Section name="at-rule aliases" group="design-engine">
+    <>
       <p class={css(motionBadgeStyles)}>Trail Running Shoes: this badge has the primary button colors when reduced motion is on</p>
-    </Section>
+    </>
   );
 }
 
@@ -509,11 +514,11 @@ const enterPanelStyles = {
 } satisfies StyleObject;
 
 // Not a registry component. It shows "&" nesting, nested aliases, and "@starting" at work.
-function NestingSection() {
+function NestingContent() {
   const [showPanel, setShowPanel] = createSignal(false, { name: "Playground.showPanel" });
 
   return (
-    <Section name="nesting" group="design-engine">
+    <>
       <label class={css(themeLabelStyles)}>
         <input type="checkbox" class={css(nestedCheckboxStyles)} />
         Notify me when the Track Jacket is back in stock
@@ -531,26 +536,18 @@ function NestingSection() {
       <Show when={showPanel()}>
         <p class={css(enterPanelStyles)}>Size guide: the Running Shorts run small, so pick one size up.</p>
       </Show>
-    </Section>
+    </>
   );
 }
 
-// What the sidebar needs from a rendered section: its element, its heading's text and id, and its group.
-type RenderedSection = { element: HTMLElement; name: string; headingId: string; group: SectionGroup };
+// What the sidebar needs from a section: its heading's text and id, and its group.
+type ResolvedSection = PlaygroundSection & { headingId: string; group: SectionGroup };
 
-function readSections(nodes: unknown[]): RenderedSection[] {
-  return nodes
-    .filter((node): node is HTMLElement => node instanceof HTMLElement && node.localName === "section")
-    .map((element) => {
-      // Only the section's own heading, not an h2 that a component inside the section renders.
-      const heading = element.querySelector(":scope > h2")!;
-      return {
-        element,
-        name: heading.textContent ?? "",
-        headingId: heading.id,
-        group: element.dataset.group as SectionGroup,
-      };
-    })
+// Fills in each section's heading id and group, and sorts the sections by name. It reads the list, not the rendered
+// page, so the server and the browser sort the same way and render the same markup.
+function resolveSections(sections: PlaygroundSection[]): ResolvedSection[] {
+  return sections
+    .map((section) => ({ ...section, headingId: headingIdFor(section.name), group: section.group ?? "components" }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
@@ -565,12 +562,10 @@ function decodeHash(hash: string) {
   }
 }
 
-// Lays out the page: a header, a sidebar of links to the sections, and the sections. The sections come in as
-// children, which are sorted by name within their group. The sidebar links come from the same sorted sections, so
-// a new <Section> gets a link with no other change.
-function PlaygroundLayout(props: { children: JSX.Element }) {
-  const resolved = children(() => props.children);
-  const sections = createMemo(() => readSections(resolved.toArray()), { name: "Playground.sections" });
+// Lays out the page: a header, a sidebar of links to the sections, and the sections, sorted by name within their
+// group. The sidebar links come from the same sorted sections, so a new section gets a link with no other change.
+function PlaygroundLayout(props: { sections: PlaygroundSection[] }) {
+  const sections = createMemo(() => resolveSections(props.sections), { name: "Playground.sections" });
   const grouped = createMemo(
     () => sectionGroups.map((group) => ({ ...group, sections: sections().filter((s) => s.group === group.id) })),
     { name: "Playground.groupedSections" },
@@ -655,7 +650,7 @@ function PlaygroundLayout(props: { children: JSX.Element }) {
 
   // From @xl up, the browser follows the bookmark link. In the drawer, the page behind it is inert and can't
   // scroll, so the drawer closes first, then the section scrolls into view and its hash goes in the URL.
-  function handleLinkClick(event: MouseEvent & { currentTarget: HTMLAnchorElement }, section: RenderedSection) {
+  function handleLinkClick(event: MouseEvent & { currentTarget: HTMLAnchorElement }, section: ResolvedSection) {
     if (!isMobileMenuOpen()) return;
     event.preventDefault();
     flush(() => setIsMenuOpen(false));
@@ -726,26 +721,27 @@ function PlaygroundLayout(props: { children: JSX.Element }) {
 
       <main inert={isMobileMenuOpen()} class={css(mainStyles)}>
         <div class={css(sectionListStyles)}>
-          <For each={grouped()}>{(group) => <For each={group.sections}>{(section) => section.element}</For>}</For>
+          <For each={grouped()}>{(group) => <For each={group.sections}>{(section) => <Section name={section.name}>{section.content()}</Section>}</For>}</For>
         </div>
       </main>
     </div>
   );
 }
 
+// Every section, with the content its function renders. The page sorts them, so a new one can go anywhere here.
+const sections: PlaygroundSection[] = [
+  { name: "buttons", content: ButtonsContent },
+  { name: "checkboxes", content: CheckboxesContent },
+  { name: "field-wrappers", content: FieldWrappersContent },
+  { name: "inputs", content: InputsContent },
+  { name: "links", content: LinksContent },
+  { name: "modals", content: ModalsContent },
+  { name: "radio-buttons", content: RadioButtonsContent },
+  { name: "tables", content: TablesContent },
+  { name: "at-rule aliases", group: "design-engine", content: AtRuleAliasesContent },
+  { name: "nesting", group: "design-engine", content: NestingContent },
+];
+
 export default function Playground() {
-  return (
-    <PlaygroundLayout>
-      <ButtonsSection />
-      <CheckboxesSection />
-      <FieldWrappersSection />
-      <InputsSection />
-      <LinksSection />
-      <ModalsSection />
-      <RadioButtonsSection />
-      <TablesSection />
-      <AtRuleAliasesSection />
-      <NestingSection />
-    </PlaygroundLayout>
-  );
+  return <PlaygroundLayout sections={sections} />;
 }

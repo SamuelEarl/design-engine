@@ -4,7 +4,7 @@
 // when the file is a .ts source that it compiles too: a .d.ts source would stay a reference into src/, which isn't published.
 // eslint-disable-next-line @typescript-eslint/triple-slash-reference
 /// <reference path="./virtual-module.ts" preserve="true" />
-import { classNames, shorthands } from "virtual:design-engine";
+import { buildError, classNames, shorthands } from "virtual:design-engine";
 import { missingClassEvent } from "./dev-events.ts";
 import type { MissingClassData } from "./dev-events.ts";
 import { docsLinks, seeDocs } from "./docs-links.ts";
@@ -26,12 +26,17 @@ export type CSSFunctionOptions = {
   shorthands: ShorthandTable;
   // Every class with a rule in generated.css. When given, css() throws in dev on a class that isn't in it.
   classNames?: ReadonlySet<string>;
+  // The last dev build's error, or null after a good build. A failed build leaves the class list from the last good
+  // build, so a class the app added since then has no rule, and css()'s error names the build error as the cause.
+  buildStatus?: BuildStatus;
 };
+
+export type BuildStatus = { error: string | null };
 
 // Returns a css() that merges its arguments and returns one class per condition and property. It writes no
 // CSS, because generated.css already has a rule for every class the build found. createCSS passes it the copies
 // of the virtual module, and tests pass their own.
-export function createCSSFunction({ theme, shorthands, classNames }: CSSFunctionOptions): (...args: CSSArgument[]) => ClassNames {
+export function createCSSFunction({ theme, shorthands, classNames, buildStatus }: CSSFunctionOptions): (...args: CSSArgument[]) => ClassNames {
   const { generateAtomicRules } = createEngine(theme);
 
   // The merge key of a rule with no condition.
@@ -74,8 +79,15 @@ export function createCSSFunction({ theme, shorthands, classNames }: CSSFunction
       // {"values":[...]}.
       const readable = (_key: string, value: unknown) => (isFirstThatWorks(value) ? describeValue(value) : value);
       const call = args.map(arg => (arg ? JSON.stringify(arg, readable) : String(arg))).join(", ");
+      const buildFailure = buildStatus?.error
+        ? [
+          `design-engine: class "${missing}" has no rule, because the last build of the generated stylesheet failed:`,
+          ...buildStatus.error.split("\n").map(line => `    ${line}`),
+          "  Fix that error and save. Once a build succeeds, css() checks the class against the new stylesheet.",
+        ]
+        : [`design-engine: class "${missing}" has no rule in the generated stylesheet.`];
       const message = [
-        `design-engine: class "${missing}" has no rule in the generated stylesheet.`,
+        ...buildFailure,
         `  css(${call})`,
         `  ${seeDocs(docsLinks.devCheck)}`,
       ].join("\n");
@@ -93,11 +105,16 @@ export function createCSSFunction({ theme, shorthands, classNames }: CSSFunction
 export type RuntimeCopies = {
   shorthands: ShorthandTable;
   classNames?: Set<string>;
+  buildStatus?: BuildStatus;
 };
 
 // Refills the copies a css() from createCSS reads, in place, from a new version of the virtual module. The
-// css() keeps the same objects, so it sees the new class list and shorthand entries on its next call.
-export function refillRuntimeCopies(copies: RuntimeCopies, mod: { classNames: string[]; shorthands: ShorthandTable }): void {
+// css() keeps the same objects, so it sees the new class list, shorthand entries and build error on its next call.
+export function refillRuntimeCopies(
+  copies: RuntimeCopies,
+  mod: { classNames: string[]; shorthands: ShorthandTable; buildError: string | null },
+): void {
+  if (copies.buildStatus) copies.buildStatus.error = mod.buildError;
   if (copies.classNames) {
     copies.classNames.clear();
     for (const cls of mod.classNames) copies.classNames.add(cls);
@@ -115,18 +132,19 @@ const runtimeShorthands: ShorthandTable = { ...shorthands };
 // component test passes have no rule, and the check would throw. css.test.ts tests the check through
 // createCSSFunction.
 const devClassNames = import.meta.env.DEV && import.meta.env.MODE !== "test" ? new Set(classNames) : undefined;
+const devBuildStatus: BuildStatus | undefined = devClassNames && { error: buildError };
 
 if (import.meta.hot) {
   import.meta.hot.accept("virtual:design-engine", (mod) => {
     if (!mod) return;
     refillRuntimeCopies(
-      { shorthands: runtimeShorthands, classNames: devClassNames },
-      { classNames: mod.classNames, shorthands: mod.shorthands },
+      { shorthands: runtimeShorthands, classNames: devClassNames, buildStatus: devBuildStatus },
+      { classNames: mod.classNames, shorthands: mod.shorthands, buildError: mod.buildError },
     );
   });
 }
 
 // Returns the app's css() for its theme. The app's barrel calls it once: `export const css = createCSS(theme)`.
 export function createCSS<Theme extends EngineTheme>(theme: Theme): CSSFunction<Theme> {
-  return createCSSFunction({ theme, shorthands: runtimeShorthands, classNames: devClassNames });
+  return createCSSFunction({ theme, shorthands: runtimeShorthands, classNames: devClassNames, buildStatus: devBuildStatus });
 }

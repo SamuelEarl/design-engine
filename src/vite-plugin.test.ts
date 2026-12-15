@@ -42,6 +42,22 @@ function scanFixture(name: string): Parameters<typeof designEnginePlugin>[0] {
   return { sourceGlob: `src/fixtures/${name}`, sourceExclude: [] };
 }
 
+// Runs the test with a fixture file that reads as if it held this component, which imports css(), and puts the real
+// file back after.
+async function withFixtureSource(name: string, component: string, test: () => Promise<void>): Promise<void> {
+  const realReadFileSync = vi.mocked(readFileSync).getMockImplementation()!;
+  vi.mocked(readFileSync).mockImplementation(((path: string, ...rest: [BufferEncoding]) =>
+    String(path).endsWith(name)
+      ? `import { css } from "@/design-engine";\n${component}\n`
+      : realReadFileSync(path, ...rest)) as typeof readFileSync);
+  try {
+    await test();
+  }
+  finally {
+    vi.mocked(readFileSync).mockImplementation(realReadFileSync);
+  }
+}
+
 type WsHandler = (data: unknown, client: { send: (payload: unknown) => void }) => void;
 
 type FakeBuild = { cssMinify: boolean | "lightningcss" | "esbuild"; cssTarget: string | string[] | false };
@@ -129,13 +145,15 @@ function hotUpdate(
   return (plugin.hotUpdate as HotUpdate).call(context, { file, modules, type });
 }
 
-// Loads the virtual module and reads its two exports.
+// Loads the virtual module and reads its exports.
 async function loadRuntimeModule(
   plugin: ReturnType<typeof designEnginePlugin>,
-): Promise<{ classNames: string[]; shorthands: Record<string, string[]> }> {
-  const text = String(await (plugin.load as (id: string) => Promise<string>)(resolvedRuntimeModuleId));
+  environment = "client",
+): Promise<{ classNames: string[]; shorthands: Record<string, string[]>; buildError: string | null }> {
+  const load = plugin.load as (this: unknown, id: string) => Promise<string>;
+  const text = String(await load.call({ environment: { name: environment } }, resolvedRuntimeModuleId));
   const read = (name: string) => JSON.parse(new RegExp(`^export const ${name} = (.*);$`, "m").exec(text)![1]);
-  return { classNames: read("classNames"), shorthands: read("shorthands") };
+  return { classNames: read("classNames"), shorthands: read("shorthands"), buildError: read("buildError") };
 }
 
 // The text the plugin last wrote to generated.css.
@@ -268,23 +286,15 @@ describe("designEnginePlugin", () => {
       const file = `${root}/src/fixtures/${fixture}`;
       await hotUpdate(plugin, file);
       vi.clearAllMocks();
-      const realReadFileSync = vi.mocked(readFileSync).getMockImplementation()!;
-      vi.mocked(readFileSync).mockImplementation(((path: string, ...rest: [BufferEncoding]) =>
-        String(path).endsWith(fixture)
-          ? "import { css } from \"@/design-engine\";\nexport const Box = () => <div class={css({ height: \"5em\" })} />;\n"
-          : realReadFileSync(path, ...rest)) as typeof readFileSync);
 
-      try {
+      await withFixtureSource(fixture, "export const Box = () => <div class={css({ height: \"5em\" })} />;", async () => {
         const result = await hotUpdate(plugin, file, { modules: [{ id: fixture }] });
 
         expect(result).toEqual([]);
         expect(server.ws.send).toHaveBeenCalledWith({ type: "full-reload" });
         // Later saves go back to normal updates.
         expect(await hotUpdate(plugin, file, { modules: [{ id: fixture }] })).toBeUndefined();
-      }
-      finally {
-        vi.mocked(readFileSync).mockImplementation(realReadFileSync);
-      }
+      });
     });
 
     it("doesn't rebuild when a file that is neither scanned nor imported by a style module is saved", async () => {
@@ -348,13 +358,8 @@ describe("designEnginePlugin", () => {
       const fixture = "theme-import.fixture.tsx";
       const plugin = await startPlugin(fakeConfig("serve", "development"), fakeServer(), scanFixture(fixture));
       expect((await loadRuntimeModule(plugin)).classNames.some(cls => cls.startsWith("columnRuleColor_"))).toBe(true);
-      const realReadFileSync = vi.mocked(readFileSync).getMockImplementation()!;
-      vi.mocked(readFileSync).mockImplementation(((path: string, ...rest: [BufferEncoding]) =>
-        String(path).endsWith(fixture)
-          ? "import { css } from \"@/design-engine\";\nexport const Box = () => <div class={css({ width: \"12px\" })} />;\n"
-          : realReadFileSync(path, ...rest)) as typeof readFileSync);
 
-      try {
+      await withFixtureSource(fixture, "export const Box = () => <div class={css({ width: \"12px\" })} />;", async () => {
         const appModule = { id: "theme-import.fixture.tsx" };
         const result = await hotUpdate(plugin, `${root}/src/fixtures/${fixture}`, { modules: [appModule] });
 
@@ -363,14 +368,103 @@ describe("designEnginePlugin", () => {
         expect(classNames).toContain("width_[12px]");
         // The class from the fixture's old css() call is gone.
         expect(classNames.filter(cls => cls.startsWith("columnRuleColor_"))).toEqual([]);
-      }
-      finally {
-        vi.mocked(readFileSync).mockImplementation(realReadFileSync);
-      }
+      });
+    });
+
+    // A server-rendered app runs css() on the server too, with its own copy of the class list. Vite calls the client
+    // hook first, so the server's update gets the list the client's rebuild made. Without it, the server's css()
+    // would throw for the new class and fail the page.
+    it("puts the virtual module first in the server's update when the client's rebuild changed the class list", async () => {
+      const fixture = "theme-import.fixture.tsx";
+      const plugin = await startPlugin(fakeConfig("serve", "development"), fakeServer(), scanFixture(fixture));
+      await loadRuntimeModule(plugin, "ssr");
+      const file = `${root}/src/fixtures/${fixture}`;
+      const appModule = { id: "theme-import.fixture.tsx" };
+
+      await withFixtureSource(fixture, "export const Box = () => <div class={css({ width: \"12px\" })} />;", async () => {
+        await hotUpdate(plugin, file, { modules: [appModule] });
+        vi.clearAllMocks();
+
+        const result = await hotUpdate(plugin, file, { modules: [appModule], environment: "ssr" });
+
+        expect(result).toEqual([runtimeModuleNode, appModule]);
+        // The client's rebuild is enough: the server's update doesn't build again.
+        expect(runnerImport).not.toHaveBeenCalled();
+      });
+    });
+
+    // Vite drops the server's update for a save that a newer save overtook. The newer save's server update must
+    // still bring the class list the older save changed.
+    it("puts the virtual module in the server's update when an overtaken save changed the class list", async () => {
+      const fixture = "theme-import.fixture.tsx";
+      const plugin = await startPlugin(fakeConfig("serve", "development"), fakeServer(), scanFixture(fixture));
+      await loadRuntimeModule(plugin, "ssr");
+      const file = `${root}/src/fixtures/${fixture}`;
+      const appModule = { id: "theme-import.fixture.tsx" };
+
+      await withFixtureSource(fixture, "export const Box = () => <div class={css({ width: \"12px\" })} />;", async () => {
+        await hotUpdate(plugin, file, { modules: [appModule] });
+        await hotUpdate(plugin, file, { modules: [appModule] });
+
+        const result = await hotUpdate(plugin, file, { modules: [appModule], environment: "ssr" });
+
+        expect(result).toEqual([runtimeModuleNode, appModule]);
+      });
+    });
+
+    // While the build is broken, the server takes Vite's update like a page without SSR would, so a page reload gets
+    // the same code from the server and the browser. A class the save added has no rule in the last good list, so the
+    // virtual module brings the build error, and the server's css() names it as the cause.
+    it("puts the virtual module in the server's update while the last rebuild failed", async () => {
+      const fixture = "theme-import.fixture.tsx";
+      const plugin = await startPlugin(fakeConfig("serve", "development"), fakeServer(), scanFixture(fixture));
+      await loadRuntimeModule(plugin, "ssr");
+      const file = `${root}/src/fixtures/${fixture}`;
+      const appModule = { id: "theme-import.fixture.tsx" };
+
+      await withFixtureSource(fixture, "export const Box = () => <div class={css({ height: \"5emm\" })} />;", async () => {
+        expect(await hotUpdate(plugin, file, { modules: [appModule] })).toEqual([]);
+
+        const result = await hotUpdate(plugin, file, { modules: [appModule], environment: "ssr" });
+
+        expect(result).toEqual([runtimeModuleNode, appModule]);
+      });
+    });
+
+    it("leaves the server's update alone when the server has the newest class list", async () => {
+      const plugin = await startPlugin(fakeConfig("serve", "development"), fakeServer(), defaultGlob);
+      await loadRuntimeModule(plugin, "ssr");
+      const appModule = { id: "App.tsx" };
+      await hotUpdate(plugin, `${root}/src/App.tsx`, { modules: [appModule] });
+
+      const result = await hotUpdate(plugin, `${root}/src/App.tsx`, { modules: [appModule], environment: "ssr" });
+
+      expect(result).toBeUndefined();
     });
   });
 
   describe("the virtual module", () => {
+    // A failed build keeps the last good class list, so css() still finds the classes that have rules. The build
+    // error lets css() explain why a class the app added since then has none.
+    it("keeps the last good class list and adds the build error when a dev rebuild fails", async () => {
+      const fixture = "theme-import.fixture.tsx";
+      const plugin = await startPlugin(fakeConfig("serve", "development"), fakeServer(), scanFixture(fixture));
+      const file = `${root}/src/fixtures/${fixture}`;
+      const good = await loadRuntimeModule(plugin);
+      expect(good.buildError).toBeNull();
+
+      await withFixtureSource(fixture, "export const Box = () => <div class={css({ height: \"5emm\" })} />;", async () => {
+        await hotUpdate(plugin, file);
+
+        const failed = await loadRuntimeModule(plugin);
+        expect(failed.classNames).toEqual(good.classNames);
+        expect(failed.buildError).toContain("height: 5emm");
+      });
+
+      await hotUpdate(plugin, file);
+      expect((await loadRuntimeModule(plugin)).buildError).toBeNull();
+    });
+
     it("lists every class in generated.css", async () => {
       const plugin = await startPlugin(fakeConfig("serve", "test"), undefined, defaultGlob);
 

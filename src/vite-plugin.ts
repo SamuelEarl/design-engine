@@ -211,20 +211,24 @@ function scanSources(
 
 // The module css() imports in the browser. It holds the class list for the dev check and the shorthand table
 // entries for the shorthands in use. The module exports plain literals, so a production build can drop the class
-// list, because only a dev-only branch reads it.
+// list, because only a dev-only branch reads it. In dev, buildError is the last build's error message, or null after
+// a good build: a failed build keeps the last good class list, and css()'s error names the build error as the reason
+// a class has no rule.
 const runtimeModuleId = "virtual:design-engine";
 const resolvedRuntimeModuleId = `\0${runtimeModuleId}`;
 
-function serializeRuntimeModule({ classNames, shorthands }: RuntimeData): string {
+function serializeRuntimeModule({ classNames, shorthands }: RuntimeData, buildError: string | null = null): string {
   return [
     `export const classNames = ${JSON.stringify(classNames)};`,
     `export const shorthands = ${JSON.stringify(shorthands)};`,
+    `export const buildError = ${JSON.stringify(buildError)};`,
     "",
   ].join("\n");
 }
 
+const emptyRuntimeData: RuntimeData = { classNames: [], shorthands: {} };
 // The virtual module text with no classes and no shorthands.
-const emptyRuntimeModule = serializeRuntimeModule({ classNames: [], shorthands: {} });
+const emptyRuntimeModule = serializeRuntimeModule(emptyRuntimeData);
 
 // The resolveId hook for the virtual module. The \0 prefix tells other plugins not to process it.
 function resolveRuntimeModuleId(id: string): string | undefined {
@@ -320,13 +324,18 @@ export function designEnginePlugin({
   let buildCount = 0;
   // The files the style modules imported in the last build, such as theme.ts. Saving one changes the CSS.
   let styleDependencies = new Set<string>();
-  // The virtual module text from the last good build. Until a build succeeds, the class list is empty.
+  // The class list and shorthand entries from the last good build. Until a build succeeds, they are empty.
+  let runtimeData = emptyRuntimeData;
+  // The virtual module text: the last good build's data, with the last build's error.
   let runtimeModule = emptyRuntimeModule;
   // The newest build, so the virtual module's load waits for it.
   let latestBuild: Promise<void> = Promise.resolve();
   // True after hotUpdate held back Vite's update because a rebuild failed. The browser then has older code than
   // the files on disk, so the save that fixes the build reloads the page.
   let heldBackUpdate = false;
+  // The virtual module text each environment loaded last, by environment name. A server-rendered app's server has
+  // its own copy, so hotUpdate compares the newest text with the server's copy to tell whether the server needs it.
+  const loadedRuntimeModules = new Map<string, string>();
   // Whether the app's vite.config.ts, or another plugin, sets css.lightningcss.targets. Vite fills in its own default
   // once the config is resolved, so the config hook reads it before that.
   let setsTransformTargets = false;
@@ -375,7 +384,8 @@ export function designEnginePlugin({
       // The theme's tokens only name classes, so only what the stylesheet writes counts: the styles, base.ts and the
       // keyframes. A style that reads a fallback token holds the fallback itself.
       buildUsesFallbacks = config.command === "build" && usesFallbacks([allStyles, base, theme.keyframes]);
-      runtimeModule = serializeRuntimeModule(buildRuntimeData({ theme, styles: allStyles }));
+      runtimeData = buildRuntimeData({ theme, styles: allStyles });
+      runtimeModule = serializeRuntimeModule(runtimeData);
       lastError = undefined;
     }
     catch (thrown) {
@@ -383,6 +393,7 @@ export function designEnginePlugin({
       if (build !== buildCount) return;
       const message = thrown instanceof Error ? thrown.message : String(thrown);
       lastError = overlayError(message);
+      runtimeModule = serializeRuntimeModule(runtimeData, message);
       config.logger.error(message);
       devServer?.ws.send({ type: "error", err: lastError });
     }
@@ -453,6 +464,7 @@ export function designEnginePlugin({
     async load(id: string) {
       if (id !== resolvedRuntimeModuleId) return;
       await latestBuild;
+      loadedRuntimeModules.set(this.environment.name, runtimeModule);
       return runtimeModule;
     },
 
@@ -479,10 +491,29 @@ export function designEnginePlugin({
     // sends the update. When the class list changed, the virtual module goes first in the update, so the browser
     // has the new list before the saved component runs again and css() checks its classes. The generated.css
     // write sends its own CSS-only update.
+    //
+    // In a server-rendered app the server has its own copy of the virtual module, and its css() checks classes too.
+    // Vite runs every client hook before the other environments' hooks, so the server's hook doesn't rebuild: it
+    // puts the server's virtual module first in the server's update when the server's copy is older than the
+    // newest class list. Otherwise the server's css() would throw for a class the save added. It compares with the
+    // server's copy, not with the list before this save, because Vite drops the server's update for a save that a
+    // newer save overtook.
+    //
+    // While the last build failed, the browser keeps its old code, but the server still takes Vite's update, with the
+    // last good class list and the build error. The overlay asks for a fix, not a reload, but a reload then gets the
+    // same new code from the server and the browser, so it hydrates. Holding the server back would make it render
+    // old code for a browser that loads the new code. A class the save added has no rule in the last good list, so
+    // the server's css() throws, and its error names the build error as the cause.
     async hotUpdate({ file, modules }) {
-      if (this.environment.name !== "client") return;
       const path = toRootPath(config.root, file);
       if (!isStyleModule(path) && !styleDependencies.has(file) && !isScanned(path)) return;
+      if (this.environment.name !== "client") {
+        if (loadedRuntimeModules.get(this.environment.name) === runtimeModule) return;
+        const runtime = this.environment.moduleGraph.getModuleById(resolvedRuntimeModuleId);
+        // The server hasn't loaded the virtual module yet, so it will load the newest list.
+        if (!runtime) return;
+        return [runtime, ...modules];
+      }
       const before = runtimeModule;
       await rebuild();
       // writeCSS sent the build error to the overlay, and Vite's client clears the overlay on every update. So the
