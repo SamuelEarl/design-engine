@@ -1,19 +1,24 @@
 import "@/design-engine/css/main.css";
 import { createEffect, createMemo, createSignal, flush, For, onSettled, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import { RiSystemCloseLine, RiSystemMenuLine } from "solid-icons/ri";
+import { RiSystemCloseLine, RiSystemMenuLine, RiBuildingsHome4Line } from "solid-icons/ri";
 import { css, elementStyles, theme, type StyleObject } from "@/design-engine";
-import { Button } from "@/components/buttons/Button";
-import { Checkbox } from "@/components/checkboxes/Checkbox";
-import { FieldWrapper } from "@/components/field-wrappers/FieldWrapper";
-import { CurrencyInput } from "@/components/inputs/CurrencyInput";
-import { TextInput } from "@/components/inputs/TextInput";
-import { ButtonLink } from "@/components/links/ButtonLink";
-import { Link } from "@/components/links/Link";
-import { Modal, ModalBody, ModalFooter } from "@/components/modals/Modal";
-import { RadioButton } from "@/components/radio-buttons/RadioButton";
-import { createPagination, createRowSelection, DataTable, type Column } from "@/components/tables/DataTable";
-import {
+import { 
+  Button,
+  ButtonLink,
+  Checkbox,
+  CurrencyInput,
+  FieldWrapper,
+  Link,
+  Modal,
+  ModalBody,
+  ModalFooter,
+  RadioButton,
+  // Begin Table Components
+  createPagination,
+  createRowSelection,
+  DataTable,
+  type Column,
   Table,
   TableBody,
   TableCell,
@@ -22,8 +27,15 @@ import {
   TableHead,
   TableHeaderCell,
   TableRow,
-} from "@/components/tables/Table";
-import { formatIntegerToCurrency } from "@/components/utils";
+  // End Table Components
+  TextInput,
+  ThemePicker,
+  applyThemeChoice,
+  readThemeChoice,
+  THEME_STORAGE_KEY,
+  // Component Utility Functions
+  formatIntegerToCurrency,
+} from "@/components";
 
 // The playground shows every Design Engine Component in one page, so you can check a change without an app.
 // It isn't in registry.json, so `dsngn copy` never copies it. Each registry component needs a section here:
@@ -32,41 +44,6 @@ import { formatIntegerToCurrency } from "@/components/utils";
 // apps are, so Playground.ssr.test.ts checks that every section renders on the server too.
 
 const { borders, boxShadows, breakpoints, colors, sizes, transitions } = theme;
-
-// Below @xl, the page scrolls as a whole under a sticky header. From @xl up, the page is the height of the screen:
-// the header spans the top, and the sidebar and the content each scroll on their own below it.
-const pageStyles = {
-  "@xl": {
-    display: "grid",
-    gridTemplateColumns: "16rem 1fr",
-    gridTemplateRows: "auto 1fr",
-    height: "100vh",
-  },
-} satisfies StyleObject;
-
-const headerStyles = {
-  position: "sticky",
-  top: "0",
-  zIndex: "100",
-  display: "flex",
-  flexWrap: "wrap",
-  alignItems: "center",
-  justifyContent: "space-between",
-  gap: sizes[4],
-  paddingBlock: sizes[2],
-  paddingInline: sizes[4],
-  backgroundColor: colors.surfaceBackgroundColor,
-  boxShadow: boxShadows.surface,
-  "@xl": { gridColumn: "1 / -1", position: "static" },
-} satisfies StyleObject;
-
-const headerTitleStyles = {
-  display: "flex",
-  alignItems: "center",
-  gap: sizes[2],
-  // The sticky header covers the top of the page below @xl, so it drops the h1's margin to stay short.
-  "& h1": { margin: "0" },
-} satisfies StyleObject;
 
 const iconButtonStyles = {
   display: "flex",
@@ -92,8 +69,8 @@ const drawerStyles = {
   "@reducedMotion": { transition: "none" },
   "@xl": {
     position: "static",
-    height: "auto",
-    minHeight: "0",
+    // height: "auto",
+    // minHeight: "0",
     borderRight: borders.surfaceInternalBorder,
   },
 } satisfies StyleObject;
@@ -209,26 +186,6 @@ function Section(props: { name: string; children: JSX.Element }) {
   );
 }
 
-// Sets `data-theme` on <html>, the same attribute the apps set. "system" removes it, so the OS setting applies.
-function ThemeSelect() {
-  function handleChange(event: Event & { currentTarget: HTMLSelectElement }) {
-    const value = event.currentTarget.value;
-    if (value === "system") document.documentElement.removeAttribute("data-theme");
-    else document.documentElement.setAttribute("data-theme", value);
-  }
-
-  return (
-    <label class={css(themeLabelStyles)}>
-      Theme
-      <select onChange={handleChange} class={css(nativeInputStyles)}>
-        <option value="system">System</option>
-        <option value="light">Light</option>
-        <option value="dark">Dark</option>
-      </select>
-    </label>
-  );
-}
-
 const variants = ["primary", "secondary", "tertiary"] as const;
 const buttonSizes = Object.keys(elementStyles.buttonSizes) as (keyof typeof elementStyles.buttonSizes)[];
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -237,6 +194,18 @@ function ButtonsContent() {
   return (
     <>
       <div class={css(rowStyles)}>
+        <For each={variants}>{(variant) => <Button variant={variant}>{capitalize(variant)}</Button>}</For>
+      </div>
+      <div
+        class={css(
+          rowStyles,
+          {
+            padding: sizes[4],
+            backgroundColor: colors.primaryFillColor,
+            borderRadius: borders.borderRadius,
+          },
+        )}
+      >
         <For each={variants}>{(variant) => <Button variant={variant}>{capitalize(variant)}</Button>}</For>
       </div>
       <div class={css(rowStyles)}>
@@ -248,11 +217,36 @@ function ButtonsContent() {
           )}
         </For>
       </div>
-      <div class={css(rowStyles)}>
-        <For each={buttonSizes}>{(size) => <Button size={size}>Size {size}</Button>}</For>
+      <div
+        class={css(
+          rowStyles,
+          {
+            padding: sizes[4],
+            backgroundColor: colors.primaryFillColor,
+            borderRadius: borders.borderRadius,
+          },
+        )}
+      >
+        <For each={variants}>
+          {(variant) => (
+            <Button variant={variant} hollow>
+              {capitalize(variant)} hollow
+            </Button>
+          )}
+        </For>
       </div>
       <div class={css(rowStyles)}>
-        <Button isLoading>Saving</Button>
+        <For each={buttonSizes}>
+          {(size) => {
+            if (size.endsWith("Icon")) {
+              return <Button size={size}><RiBuildingsHome4Line /></Button>;
+            }
+            return <Button size={size}>Size {size}</Button>;
+          }}
+        </For>
+      </div>
+      <div class={css(rowStyles)}>
+        <Button isLoading>Save</Button>
         <Button disabled>Disabled</Button>
       </div>
       <Button width="100%">Full width</Button>
@@ -432,6 +426,23 @@ function TablesContent() {
   );
 }
 
+// The menu lines up with the picker's right edge and opens to the left, so the picker goes on the right.
+const themeRowStyles = { display: "flex", justifyContent: "flex-end" } satisfies StyleObject;
+
+function ThemePickerContent() {
+  // An app applies the saved choice before first paint, with prePaintScript in its <head>. The playground has no
+  // document of its own to put the script in, so it applies the choice here, once the page settles.
+  onSettled(() => {
+    applyThemeChoice(document.documentElement, readThemeChoice(() => window.localStorage, THEME_STORAGE_KEY));
+  });
+
+  return (
+    <div class={css(themeRowStyles)}>
+      <ThemePicker />
+    </div>
+  );
+}
+
 // The badge switches to the primary colors when the OS asks for reduced motion, so you can check that an
 // "@reducedMotion" style reaches the page. Turn it on in the OS settings, or in Chrome DevTools under Rendering >
 // "Emulate CSS media feature prefers-reduced-motion". Its rule comes after the breakpoint rules, so it wins at every
@@ -562,7 +573,7 @@ function decodeHash(hash: string) {
   }
 }
 
-// Lays out the page: a header, a sidebar of links to the sections, and the sections, sorted by name within their
+// Lays out the page: a mobile header, a sidebar of links to the sections, and the sections, sorted by name within their
 // group. The sidebar links come from the same sorted sections, so a new section gets a link with no other change.
 function PlaygroundLayout(props: { sections: PlaygroundSection[] }) {
   const sections = createMemo(() => resolveSections(props.sections), { name: "Playground.sections" });
@@ -576,8 +587,8 @@ function PlaygroundLayout(props: { sections: PlaygroundSection[] }) {
   const [isDesktop, setIsDesktop] = createSignal(false, { name: "Playground.isDesktop" });
   const isMobileMenuOpen = () => isMenuOpen() && !isDesktop();
 
-  let pageEl!: HTMLDivElement;
-  let headerEl!: HTMLElement;
+  let layoutWrapper!: HTMLDivElement;
+  let headerOuterEl!: HTMLElement;
   let drawerEl!: HTMLElement;
   let navEl!: HTMLElement;
   let menuButtonEl!: HTMLButtonElement;
@@ -601,13 +612,13 @@ function PlaygroundLayout(props: { sections: PlaygroundSection[] }) {
     // report: by then the headings' margin clears the header.
     let isFirstReport = true;
     const headerObserver = new ResizeObserver(([entry]) => {
-      pageEl.style.setProperty("--playground-header-height", `${entry.borderBoxSize[0].blockSize}px`);
+      layoutWrapper.style.setProperty("--playground-header-height", `${entry.borderBoxSize[0].blockSize}px`);
       if (!isFirstReport) return;
       isFirstReport = false;
       const target = document.getElementById(decodeHash(window.location.hash));
       if (target) target.scrollIntoView();
     });
-    headerObserver.observe(headerEl);
+    headerObserver.observe(headerOuterEl);
 
     return () => {
       mediaQuery.removeEventListener("change", handleChange);
@@ -660,10 +671,50 @@ function PlaygroundLayout(props: { sections: PlaygroundSection[] }) {
   }
 
   return (
-    <div ref={pageEl} class={css(pageStyles)}>
+    <div
+      ref={layoutWrapper}
+      // Below @xl, the page scrolls as a whole under a sticky header. From @xl up, the page is the height of the screen:
+      // the header spans the top, and the sidebar and the content each scroll on their own below it.
+      class={css({
+        "@xl": {
+          display: "grid",
+          gridTemplateColumns: "20% 1fr",
+          // gridTemplateRows: "auto 1fr",
+          height: "100vh",
+        },
+      })}
+    >
       {/* `inert` keeps keyboard and screen reader users out of the page behind the open drawer. */}
-      <header ref={headerEl} inert={isMobileMenuOpen()} class={css(headerStyles)}>
-        <div class={css(headerTitleStyles)}>
+      <header
+        ref={headerOuterEl}
+        inert={isMobileMenuOpen()}
+        class={css({
+          position: "sticky",
+          top: "0",
+          zIndex: "100",
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: sizes[4],
+          paddingBlock: sizes[2],
+          paddingInline: sizes[4],
+          backgroundColor: colors.surfaceBackgroundColor,
+          boxShadow: boxShadows.surface,
+          "@xl": {
+            display: "none",
+          },
+        })}
+      >
+        <div
+          id="header-inner-el"
+          class={css({
+            width: "100%",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+          })}
+        >
           <button
             ref={menuButtonEl}
             type="button"
@@ -675,23 +726,83 @@ function PlaygroundLayout(props: { sections: PlaygroundSection[] }) {
           >
             <RiSystemMenuLine size={30} aria-hidden="true" />
           </button>
-          <h1>Design Engine Components</h1>
+          {/* The sticky header covers the top of the page below @xl, so it drops the h1's margin to stay short. */}
+          <h1
+            class={css({ 
+              margin: "0",
+              fontSize: theme.sizes[8],
+            })}
+          >
+            Design Engine
+          </h1>
+          <button
+            class={css({
+              pointerEvents: "none",
+              color: "transparent",
+              "@xl": { display: "none" },
+            })}
+            disabled
+          >
+            <RiSystemMenuLine size={30} aria-hidden="true" />
+          </button>
         </div>
-        <ThemeSelect />
       </header>
 
       {/* When the drawer is closed, its links sit off screen, so `inert` takes them out of the tab order. */}
-      <aside ref={drawerEl} inert={!isMenuOpen()} class={css(drawerStyles, isMenuOpen() ? drawerOpenStyles : drawerClosedStyles)}>
-        <nav ref={navEl} id="playground-nav" aria-label="Sections">
-          <button
-            ref={closeButtonEl}
-            type="button"
-            aria-label="Close menu"
-            class={css(iconButtonStyles, { margin: sizes[4] })}
-            onClick={() => setIsMenuOpen(false)}
+      <aside
+        ref={drawerEl}
+        inert={!isMenuOpen()}
+        class={css(drawerStyles, isMenuOpen() ? drawerOpenStyles : drawerClosedStyles)}
+      >
+        <nav
+          ref={navEl}
+          id="playground-nav"
+          class={css({
+            display: "flex",
+            flexDirection: "column",
+            minHeight: "100%",
+          })}
+          aria-label="Sections"
+        >
+          
+          <div
+            id="nav-header-el"
+            class={css({
+              width: "100%",
+              display: "flex",
+              justifyContent: "space-around",
+              alignItems: "center",
+            })}
           >
-            <RiSystemCloseLine size={30} aria-hidden="true" />
-          </button>
+            <button
+              ref={closeButtonEl}
+              type="button"
+              aria-label="Close menu"
+              class={css(iconButtonStyles, { margin: sizes[4] })}
+              onClick={() => setIsMenuOpen(false)}
+            >
+              <RiSystemCloseLine size={30} aria-hidden="true" />
+            </button>
+            <h1
+              class={css({ 
+                margin: "0",
+                fontSize: theme.sizes[8],
+              })}
+            >
+              Design Engine
+            </h1>
+            <button
+              class={css({
+                pointerEvents: "none",
+                color: "transparent",
+                "@xl": { display: "none" },
+              })}
+              disabled
+            >
+              <RiSystemCloseLine size={30} aria-hidden="true" />
+            </button>
+          </div>
+          
           <For each={grouped()}>
             {(group) => (
               <>
@@ -716,6 +827,26 @@ function PlaygroundLayout(props: { sections: PlaygroundSection[] }) {
               </>
             )}
           </For>
+          <div
+            id="theme-picker-wrapper"
+            class={css({
+              marginTop: "auto",
+              position: "sticky",
+              bottom: "0",
+              zIndex: "100",
+              display: "flex",
+              justifyContent: "center",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: sizes[4],
+              paddingBlock: sizes[2],
+              paddingInline: sizes[4],
+              backgroundColor: colors.surfaceBackgroundColor,
+              boxShadow: boxShadows.surface,
+            })}
+          >
+            Theme <ThemePicker />
+          </div>
         </nav>
       </aside>
 
@@ -753,6 +884,7 @@ const sections: PlaygroundSection[] = [
   { name: "modals", content: ModalsContent },
   { name: "radio-buttons", content: RadioButtonsContent },
   { name: "tables", content: TablesContent },
+  { name: "theme-picker", content: ThemePickerContent },
   { name: "at-rule aliases", group: "design-engine", content: AtRuleAliasesContent },
   { name: "nesting", group: "design-engine", content: NestingContent },
 ];

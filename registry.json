@@ -57,6 +57,17 @@
       "components": ["buttons", "checkboxes"],
       "packages": ["@solidjs/web", "solid-icons", "solid-js"],
       "sharedFiles": []
+    },
+    "theme-picker": {
+      "files": [
+        "theme-picker/THEME_PICKER.md",
+        "theme-picker/ThemePicker.tsx",
+        "theme-picker/theme-pre-paint.ts",
+        "theme-picker/theme-preference.ts"
+      ],
+      "components": [],
+      "packages": ["@solidjs/web", "solid-icons", "solid-js"],
+      "sharedFiles": []
     }
   }
 }

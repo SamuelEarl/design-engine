@@ -166,6 +166,9 @@ const isGeneratedCSS = (path) => path.endsWith("/generated.css");
 // `*.test.*` and `*.test-d.*` leave out, such as a snapshot (Button.test.tsx.snap).
 const isTestFile = (path) => /\.test(-d)?\./.test(path.slice(path.lastIndexOf("/") + 1));
 
+// The barrel the playground imports the components from. `dsngn copy` writes each app its own.
+const componentsBarrel = "components/index.tsx";
+
 const tempDir = mkdtempSync(join(tmpdir(), "design-engine-pack-"));
 const appDir = join(tempDir, "app");
 // A playground run leaves a generated.css in the templates. When there is none, test:pack writes one before packing,
@@ -209,7 +212,10 @@ try {
     "the tarball has the build output",
   );
   checkHas(filesUnder("templates").filter((path) => !isGeneratedCSS(path)), "the tarball has every template");
-  checkHas(filesUnder("components").filter((path) => !isTestFile(path)), "the tarball has every master component file");
+  checkHas(
+    filesUnder("components").filter((path) => !isTestFile(path) && path !== componentsBarrel),
+    "the tarball has every master component file",
+  );
   checkHas(["registry.json"], "the tarball has registry.json");
   // CHANGELOG.md holds the snippets an app pastes into its copy of the templates when they change.
   checkHas(["LICENSE", "CHANGELOG.md"], "the tarball has the LICENSE and the CHANGELOG");

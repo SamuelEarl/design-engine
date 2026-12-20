@@ -158,7 +158,7 @@ function colorModeDeclarations(tokens: Record<string, string>, mode: ColorMode):
 }
 
 // Light mode is on :root. Dark mode applies under data-theme="dark", and under the OS dark setting unless
-// data-theme="light" is set. The theme toggle sets data-theme on <html>, and leaves it unset for the System choice.
+// data-theme="light" is set. The theme picker sets data-theme on <html>, and leaves it unset for the System choice.
 // No color modes give no rules.
 function serializeColorModes(colorModes: ColorModes | undefined): string {
   if (!colorModes) return "";

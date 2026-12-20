@@ -11,7 +11,8 @@ These labels do not typically change after they have been assigned and are not t
 
 | Label                | Color     | Description  |
 | -------------------- | --------- | ------------ |
-| category:prd         | #ff5e00 | This is a product requirements document (PRD) and does not contain workable issues  |
+| category:prd         | #ff5e00 | This is a product requirements document (PRD) and does not contain workable issues |
+| category:audit       | #ff5e00 | Audit tracking issue: links the audit's findings and the issues made from them |
 | category:feature     | #053b78 | Feature or request from current PRD |
 | category:enhancement | #a082ea | Future feature enhancement that is out of scope for current PRD |
 | category:bug         | #bd1e2e | Something isn't working |

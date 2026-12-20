@@ -87,6 +87,8 @@ describe("package.json", () => {
       "templates",
       "!templates/css/generated.css",
       "components",
+      // The playground's barrel. `dsngn copy` writes each app its own.
+      "!components/index.tsx",
       "!components/**/*.test.*",
       "!components/**/*.test-d.*",
       "registry.json",

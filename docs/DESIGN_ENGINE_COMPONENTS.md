@@ -123,7 +123,9 @@ The published package runs the compiled `dist/cli.js` instead. `pnpm build` comp
 - `packages`: the npm packages its files import, by package name (`solid-icons` for `solid-icons/ri`). App aliases (`@/…`) and relative imports aren't listed. The app must have these packages installed: `copy` warns about any that neither its `package.json` nor its pnpm workspace root's lists.
 - `sharedFiles`: loose files in `components/` that it imports, such as `types.ts` and `utils.ts`.
 
-Test files (`*.test.ts`, `*.test.tsx`) are left out of the registry, so `copy` never copies them and `diff` never compares them. They aren't published in the npm package either.
+Test files (`*.test.ts`, `*.test.tsx`) are left out of the registry, so `copy` never copies them and `diff` never compares them. They aren't published in the npm package either. Fixtures that a component's tests share get a test file's name too, ending in `-test-helpers.test.ts`, so the same rules leave them out, and `playground/vite.config.ts` keeps Vitest from running them as tests.
+
+`components/index.tsx`, the barrel the playground imports the components from, is also left out of the registry and the npm package: `dsngn copy` writes each app its own. Add a new component's exports to it.
 
 `test/registry.test.ts` checks the registry against the master copy on disk. When you add a file to a component, or a component imports another component, a shared file or an npm package, update `registry.json` too, or that test fails.
 
@@ -156,6 +158,7 @@ Each component's folder has a Markdown file with usage examples and its props:
 | `Modal` | `modals/` | [`MODALS.md`](../components/modals/MODALS.md) |
 | `RadioButton` | `radio-buttons/` | [`RADIO_BUTTONS.md`](../components/radio-buttons/RADIO_BUTTONS.md) |
 | `Table`, `DataTable` | `tables/` | [`TABLES.md`](../components/tables/TABLES.md) |
+| `ThemePicker` | `theme-picker/` | [`THEME_PICKER.md`](../components/theme-picker/THEME_PICKER.md) |
 
 ## Styling with the Design Engine
 

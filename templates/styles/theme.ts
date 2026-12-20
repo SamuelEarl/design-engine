@@ -53,7 +53,7 @@ export const light = {
   secondaryFillColorHovered: palette.zinc[200],
   tertiaryFillColor: palette.zinc[300],
   tertiaryTextColor: palette.zinc[700],
-  tertiaryFillColorHovered: palette.zinc[400],
+  tertiaryFillColorHovered: palette.zinc[200],
   // successFillColor: palette.green[700],
   canvasBackgroundColor: palette.zinc[200],
   surfaceBackgroundColor: palette.white,

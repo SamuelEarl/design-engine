@@ -1,4 +1,4 @@
-import { theme, elementStyles, type CSSProperties, type StyleObject } from "@/design-engine";
+import { theme, elementStyles, type StyleObject } from "@/design-engine";
 
 const { colors } = theme;
 
@@ -80,7 +80,52 @@ export const btnVariantStyles = {
 } satisfies Record<string, StyleObject>;
 
 export const hollowBtnStyles = {
-  primary: { backgroundColor: "transparent", color: colors.primaryFillColor },
-  secondary: { backgroundColor: "transparent", color: colors.secondaryFillColor },
-  tertiary: { backgroundColor: "transparent", color: colors.tertiaryFillColor },
-} satisfies Record<string, CSSProperties>;
+  primary: { 
+    backgroundColor: "transparent",
+    color: colors.primaryFillColor,
+    "&:hover": {
+      backgroundColor: colors.primaryFillColorHovered,
+      color: colors.primaryTextColor,
+    },
+    "&:active": {
+      backgroundColor: colors.primaryFillColorHovered,
+      color: colors.primaryTextColor,
+    },
+    "&:focus-visible": {
+      backgroundColor: colors.primaryFillColorHovered,
+      color: colors.primaryTextColor,
+    },
+  },
+  secondary: { 
+    backgroundColor: "transparent",
+    color: colors.secondaryFillColor,
+    "&:hover": {
+      backgroundColor: colors.secondaryFillColorHovered,
+      color: colors.secondaryTextColor,
+    },
+    "&:active": {
+      backgroundColor: colors.secondaryFillColorHovered,
+      color: colors.secondaryTextColor,
+    },
+    "&:focus-visible": {
+      backgroundColor: colors.secondaryFillColorHovered,
+      color: colors.secondaryTextColor,
+    },
+  },
+  tertiary: {
+    backgroundColor: "transparent",
+    color: colors.tertiaryFillColor,
+    "&:hover": {
+      backgroundColor: colors.tertiaryFillColorHovered,
+      color: colors.tertiaryTextColor,
+    },
+    "&:active": {
+      backgroundColor: colors.tertiaryFillColorHovered,
+      color: colors.tertiaryTextColor,
+    },
+    "&:focus-visible": {
+      backgroundColor: colors.tertiaryFillColorHovered,
+      color: colors.tertiaryTextColor,
+    },
+  },
+} satisfies Record<string, StyleObject>;

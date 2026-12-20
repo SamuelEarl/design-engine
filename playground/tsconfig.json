@@ -23,6 +23,7 @@
     // The same aliases as vite.config.ts: an app's "@/components/..." and "@/design-engine" imports resolve to the
     // master components and the templates.
     "paths": {
+      "@/components": ["../components/index.tsx"],
       "@/components/*": ["../components/*"],
       "@/design-engine": ["../templates/index.ts"],
       "@/design-engine/*": ["../templates/*"]

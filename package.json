@@ -60,6 +60,7 @@
     "templates",
     "!templates/css/generated.css",
     "components",
+    "!components/index.tsx",
     "!components/**/*.test.*",
     "!components/**/*.test-d.*",
     "registry.json",

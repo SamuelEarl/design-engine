@@ -704,7 +704,7 @@ describe("copy and the app's npm packages", () => {
     const result = await runCli(["copy", "components"], appWithPackages({ dependencies: solid }));
 
     expect(result.exitCode).toBe(0);
-    expect(result.output).toContain("  solid-icons, imported by modals, tables\nRun `pnpm add solid-icons` in the app to install them.");
+    expect(result.output).toContain("  solid-icons, imported by modals, tables, theme-picker\nRun `pnpm add solid-icons` in the app to install them.");
   });
 
   it("warns about every package when the app has no package.json", async () => {
@@ -1238,7 +1238,7 @@ describe("arguments", () => {
     expect(result.exitCode).toBe(1);
     expect(result.output).toBe("");
     expect(result.errors).toContain("dsngn: unknown target \"carousel\"");
-    expect(result.errors).toContain("buttons, checkboxes, field-wrappers, inputs, links, modals, radio-buttons, tables");
+    expect(result.errors).toContain("buttons, checkboxes, field-wrappers, inputs, links, modals, radio-buttons, tables, theme-picker");
     expect(existsSync(join(root, "src/design-engine"))).toBe(false);
   });
 

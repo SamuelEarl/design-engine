@@ -537,7 +537,7 @@ The `tokens` layer has three blocks:
 - `[data-theme="dark"]` holds the dark variables.
 - `@media (prefers-color-scheme: dark)` holds the dark variables too, on `:root:not([data-theme="light"])`. It applies when the OS is set to dark and `data-theme="light"` is not set.
 
-The theme choice sets `data-theme` on `<html>`. System leaves it unset, so the OS setting decides. Light sets `data-theme="light"`, which the media query block skips. Dark sets `data-theme="dark"`. Until the theme toggle exists, you can see dark mode by setting `data-theme="dark"` on `<html>` in DevTools or by switching the OS to dark.
+The theme choice sets `data-theme` on `<html>`. System leaves it unset, so the OS setting decides. Light sets `data-theme="light"`, which the media query block skips. Dark sets `data-theme="dark"`. Without a theme picker, you can see dark mode by setting `data-theme="dark"` on `<html>` in DevTools or by switching the OS to dark.
 
 Each block also sets `color-scheme`, so the browser draws native controls, such as checkboxes and date pickers, and the standard scrollbars in the same mode. The `::-webkit-scrollbar` styles in `base.ts` use color tokens, so they follow the mode too.
 

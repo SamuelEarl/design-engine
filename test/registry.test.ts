@@ -15,6 +15,9 @@ const componentsDir = join(import.meta.dirname, "../components");
 
 const isTest = (file: string) => /\.test\.tsx?$/.test(file);
 
+// The barrel the playground imports the components from. `dsngn copy` writes each app its own, so it isn't a shared file.
+const barrel = "index.tsx";
+
 // Every file under a folder except tests, relative to src/components with "/" separators, such as "buttons/Button.tsx".
 function filesIn(dir: string): string[] {
   return readdirSync(join(componentsDir, dir), { recursive: true, withFileTypes: true })
@@ -116,9 +119,9 @@ describe("registry.json", () => {
     }
   });
 
-  it("lists shared files that exist, and every loose file in src/components is used by a component", () => {
+  it("lists shared files that exist, and every loose file in src/components except the barrel is used by a component", () => {
     const loose = readdirSync(componentsDir, { withFileTypes: true })
-      .filter((entry) => entry.isFile() && !isTest(entry.name))
+      .filter((entry) => entry.isFile() && !isTest(entry.name) && entry.name !== barrel)
       .map((entry) => entry.name)
       .sort();
     const shared = [...new Set(Object.values(components).flatMap((entry) => entry.sharedFiles))].sort();

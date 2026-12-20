@@ -7,6 +7,7 @@ import Playground from "./Playground";
 
 afterEach(() => {
   cleanup();
+  window.localStorage.clear();
   document.documentElement.removeAttribute("data-theme");
 });
 
@@ -16,11 +17,13 @@ describe("Playground", () => {
     expect(screen.getByRole("region", { name })).toBeInTheDocument();
   });
 
-  it("shows each button variant", () => {
+  // Each one shows twice: on the section's own background and on a primary-colored one.
+  it("shows each button variant, plain and hollow, on both backgrounds", () => {
     render(() => <Playground />);
     const buttons = within(screen.getByRole("region", { name: "buttons" }));
     for (const name of ["Primary", "Secondary", "Tertiary"]) {
-      expect(buttons.getByRole("button", { name })).toBeInTheDocument();
+      expect(buttons.getAllByRole("button", { name })).toHaveLength(2);
+      expect(buttons.getAllByRole("button", { name: `${name} hollow` })).toHaveLength(2);
     }
   });
 
@@ -47,9 +50,13 @@ describe("Playground", () => {
     expect(screen.getByRole("dialog", { name: "Restock order" })).toBeInTheDocument();
   });
 
-  it("switches the theme on <html>", () => {
+  it("switches the theme on <html> from the sidebar's theme picker", () => {
     render(() => <Playground />);
-    fireEvent.change(screen.getByRole("combobox", { name: "Theme" }), { target: { value: "dark" } });
+    flush();
+    const nav = within(screen.getByRole("navigation", { name: "Sections" }));
+    fireEvent.click(nav.getByRole("button", { name: /^theme:/i }));
+    flush();
+    fireEvent.click(nav.getByRole("menuitemradio", { name: "Dark" }));
     expect(document.documentElement).toHaveAttribute("data-theme", "dark");
   });
 
@@ -111,7 +118,7 @@ describe("Playground sidebar nav", () => {
     render(() => <Playground />);
     expect(linkNames(group("Components"))).toEqual(componentNames);
     expect(linkNames(group("Design Engine"))).toEqual(designEngineNames);
-    const headings = within(nav()).getAllByRole("heading").map((heading) => heading.textContent);
+    const headings = within(nav()).getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
     expect(headings).toEqual(["Components", "Design Engine"]);
   });
 

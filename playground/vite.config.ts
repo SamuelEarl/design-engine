@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 import solid from "@solidjs/vite-plugin";
 // A relative path, not "@thega/design-engine/vite": Vite's config loader leaves a package import to Node, which can't
 // load the package's .ts source, but bundles a relative one. An app imports the package's built dist/ instead, which
@@ -52,6 +52,8 @@ export default defineConfig({
     setupFiles: ["./vitest-setup.ts"],
     // The playground's own tests, and the master components' tests, which need Solid and so run here, not at the root.
     include: ["src/**/*.test.{ts,tsx}", "../components/**/*.test.{ts,tsx}"],
+    // Fixtures the components' tests share. They have a test file's name but no tests, which Vitest reports as a failure.
+    exclude: [...configDefaults.exclude, "../components/**/*-test-helpers.test.{ts,tsx}"],
   },
   build: {
     target: "esnext",
