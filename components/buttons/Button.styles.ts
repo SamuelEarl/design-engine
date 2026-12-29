@@ -11,10 +11,9 @@ export const btnBaseStyles = {
   borderRadius: theme.borders.borderRadius,
   borderWidth: theme.borders.borderWidth,
   borderStyle: theme.borders.borderStyle,
-  boxShadow: theme.boxShadows.button,
   outlineWidth: theme.outlines.outlineWidth,
   outlineStyle: theme.outlines.outlineStyle,
-  outlineColor: "transparent",
+  outlineColor: colors.transparent,
   outlineOffset: theme.outlines.outlineOffset,
   cursor: "pointer",
   transition: "outline-color 150ms ease",
@@ -32,60 +31,50 @@ export const btnVariantStyles = {
     color: colors.primaryTextColor,
     "&:hover": {
       backgroundColor: colors.primaryFillColorHovered,
-      boxShadow: theme.boxShadows.surface,
+      color: colors.primaryTextColorHovered,
+      // boxShadow: theme.boxShadows.surface,
     },
     "&:active": {
       backgroundColor: colors.primaryFillColorHovered,
-      boxShadow: theme.boxShadows.surface,
+      color: colors.primaryTextColorHovered,
+      // boxShadow: theme.boxShadows.surface,
     },
     "&:focus-visible": {
-      outlineColor: colors.primaryFillColor,
-      boxShadow: theme.boxShadows.surface,
+      backgroundColor: colors.primaryFillColorHovered,
+      color: colors.primaryTextColorHovered,
+      // boxShadow: theme.boxShadows.surface,
     },
   },
   secondary: {
     backgroundColor: colors.secondaryFillColor,
     borderColor: colors.secondaryFillColor,
     color: colors.secondaryTextColor,
-    "&:hover": {
+    boxShadow: theme.boxShadows.button,
+    "&:hover, &:active, &:focus-visible": {
       backgroundColor: colors.secondaryFillColorHovered,
-      boxShadow: theme.boxShadows.surface,
-    },
-    "&:active": {
-      backgroundColor: colors.secondaryFillColorHovered,
-      boxShadow: theme.boxShadows.surface,
-    },
-    "&:focus-visible": {
-      outlineColor: colors.secondaryTextColor,
-      boxShadow: theme.boxShadows.surface,
+      borderColor: colors.secondaryTextColor,
+      color: colors.secondaryTextColorHovered,
     },
   },
   tertiary: {
     backgroundColor: colors.tertiaryFillColor,
     borderColor: colors.tertiaryFillColor,
     color: colors.tertiaryTextColor,
-    "&:hover": {
-      backgroundColor: colors.tertiaryFillColorHovered,
-      boxShadow: theme.boxShadows.surface,
-    },
-    "&:active": {
-      backgroundColor: colors.tertiaryFillColorHovered,
-      boxShadow: theme.boxShadows.surface,
-    },
-    "&:focus-visible": {
-      outlineColor: colors.secondaryTextColor,
-      boxShadow: theme.boxShadows.surface,
+    "&:hover, &:active, &:focus-visible": {
+      backgroundColor: colors.transparent,
+      color: colors.tertiaryTextColorHovered,
+      // boxShadow: theme.boxShadows.surface,
     },
   },
 } satisfies Record<string, StyleObject>;
 
 export const hollowBtnStyles = {
   primary: { 
-    backgroundColor: "transparent",
+    backgroundColor: colors.primaryTextColor,
     color: colors.primaryFillColor,
     "&:hover": {
-      backgroundColor: colors.primaryFillColorHovered,
-      color: colors.primaryTextColor,
+      backgroundColor: colors.primaryTextColorHovered,
+      color: colors.primaryFillColorHovered,
     },
     "&:active": {
       backgroundColor: colors.primaryFillColorHovered,
@@ -97,34 +86,20 @@ export const hollowBtnStyles = {
     },
   },
   secondary: { 
-    backgroundColor: "transparent",
+    backgroundColor: colors.secondaryTextColor,
+    borderColor: colors.secondaryFillColor,
     color: colors.secondaryFillColor,
-    "&:hover": {
-      backgroundColor: colors.secondaryFillColorHovered,
-      color: colors.secondaryTextColor,
-    },
-    "&:active": {
-      backgroundColor: colors.secondaryFillColorHovered,
-      color: colors.secondaryTextColor,
-    },
-    "&:focus-visible": {
-      backgroundColor: colors.secondaryFillColorHovered,
-      color: colors.secondaryTextColor,
+    "&:hover, &:active, &:focus-visible": {
+      backgroundColor: colors.secondaryTextColorHovered,
+      borderColor: colors.secondaryFillColor,
+      color: colors.secondaryFillColorHovered,
     },
   },
   tertiary: {
-    backgroundColor: "transparent",
+    backgroundColor: colors.transparent,
     color: colors.tertiaryFillColor,
-    "&:hover": {
-      backgroundColor: colors.tertiaryFillColorHovered,
-      color: colors.tertiaryTextColor,
-    },
-    "&:active": {
-      backgroundColor: colors.tertiaryFillColorHovered,
-      color: colors.tertiaryTextColor,
-    },
-    "&:focus-visible": {
-      backgroundColor: colors.tertiaryFillColorHovered,
+    "&:hover, &:active, &:focus-visible": {
+      backgroundColor: colors.tertiaryFillColor,
       color: colors.tertiaryTextColor,
     },
   },
