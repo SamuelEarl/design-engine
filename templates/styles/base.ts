@@ -10,6 +10,7 @@ export const base = {
     fontSize: sizes.baseFontSize,
     // Reserves space for the scrollbar so 100vw and the page content don't shift when a scrollbar appears.
     scrollbarGutter: "stable",
+    scrollBehavior: "smooth",
   },
   body: {
     backgroundColor: colors.canvasBackgroundColor,
@@ -18,7 +19,6 @@ export const base = {
     lineHeight: sizes[6],
     color: colors.textColor,
     fontWeight: "normal",
-    scrollBehavior: "smooth",
     // For bookmark links: Put some margin above every section with an `id` attribute so the headings don't get hidden behind the header when a user clicks on a bookmark link.
     "& [id]": {
       // TODO: If you change the height of the header (mostly for desktop screens), then set the first value in this calc() function to match the height of your header.
