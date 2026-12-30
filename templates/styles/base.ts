@@ -8,6 +8,8 @@ export const base = {
     // Set the base font size on the html tag to ensure that the `sizes` values use a 16px base value.
     // Setting the base font size on the html tag will change the root size, so everything that is expressed in `rem` will scale with it.
     fontSize: sizes.baseFontSize,
+    // Reserves space for the scrollbar so 100vw and the page content don't shift when a scrollbar appears.
+    scrollbarGutter: "stable",
   },
   body: {
     backgroundColor: colors.canvasBackgroundColor,
@@ -17,8 +19,6 @@ export const base = {
     color: colors.textColor,
     fontWeight: "normal",
     scrollBehavior: "smooth",
-    // Reserves space for the scrollbar so 100vw and the page content don't shift when a scrollbar appears.
-    scrollbarGutter: "stable",
     // For bookmark links: Put some margin above every section with an `id` attribute so the headings don't get hidden behind the header when a user clicks on a bookmark link.
     "& [id]": {
       // TODO: If you change the height of the header (mostly for desktop screens), then set the first value in this calc() function to match the height of your header.
