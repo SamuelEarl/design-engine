@@ -1,6 +1,7 @@
 import { createEffect, createUniqueId, omit, Show } from "solid-js";
 import type { ComponentProps, JSX } from "@solidjs/web";
 import { RiSystemCloseLine } from "solid-icons/ri";
+import { Button } from "@/components";
 import { css, theme, type StyleObject } from "@/design-engine";
 
 const { colors, sizes } = theme;
@@ -66,33 +67,6 @@ const descriptionStyles = {
   marginTop: sizes[2],
   marginBottom: sizes[0],
   color: colors.mutedTextColor,
-} satisfies StyleObject;
-
-const closeButtonStyles = {
-  display: "grid",
-  placeContent: "center",
-  flexShrink: "0",
-  padding: sizes[1],
-  backgroundColor: colors.secondaryFillColor,
-  border: theme.borders.secondaryBorder,
-  borderRadius: "50%",
-  color: colors.secondaryTextColor,
-  outlineWidth: sizes[0],
-  outlineStyle: theme.outlines.outlineStyle,
-  outlineColor: colors.fieldOutlineColor,
-  outlineOffset: theme.outlines.outlineOffset,
-  cursor: "pointer",
-  "&:hover": {
-    backgroundColor: colors.secondaryFillColorHovered,
-    boxShadow: theme.boxShadows.surface,
-  },
-  "&:active": {
-    backgroundColor: colors.secondaryFillColorHovered,
-    boxShadow: theme.boxShadows.surface,
-  },
-  "&:focus-visible": {
-    outlineWidth: theme.outlines.outlineWidth,
-  },
 } satisfies StyleObject;
 
 const bodyStyles = {
@@ -243,14 +217,17 @@ export function Modal(props: ModalProps) {
             </Show>
           </div>
           <Show when={props.showCloseButton ?? true}>
-            <button
-              type="button"
+            <Button
+              variant="secondary" 
+              size="smIcon"
               aria-label="Close"
               onClick={animateClose}
-              class={css(closeButtonStyles)}
+              cssOverrides={{
+                borderRadius: "50%",
+              }}
             >
               <RiSystemCloseLine size={24} aria-hidden="true" />
-            </button>
+            </Button>
           </Show>
         </div>
         {props.children}
